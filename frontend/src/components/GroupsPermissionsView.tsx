@@ -18,6 +18,8 @@ import MenuIcon from "./MenuIcon";
 import Modal from "./Modal";
 import PermissionsBox from "./PermissionsBox";
 import RenameGroupModal from "./RenameGroupModal";
+import TablePagination from "./TablePagination";
+import { usePagination } from "../hooks/usePagination";
 
 interface Props {
   groups: Group[];
@@ -61,6 +63,7 @@ export default function GroupsPermissionsView({ groups, users, invites, grants, 
   const [confirmingRemove, setConfirmingRemove] = useState<{ group: Group; user: UserDirectoryEntry } | null>(null);
 
   const visible = groups.filter((group) => !filter || group.name.toLowerCase().includes(filter.toLowerCase()));
+  const pagination = usePagination(visible, filter);
   const membersOf = (group: Group) => users.filter((user) => user.groups.some((g) => g.id === group.id));
   const invitesOf = (group: Group) => invites.filter((invite) => invite.group_id === group.id);
   const grantsOf = (group: Group) => grants.find((g) => g.group_id === group.id);
@@ -139,7 +142,7 @@ export default function GroupsPermissionsView({ groups, users, invites, grants, 
             </tr>
           </thead>
           <tbody>
-            {visible.map((group) => {
+            {pagination.pageItems.map((group) => {
               const members = membersOf(group);
               const summary = summaryOf(group);
               return (
@@ -225,6 +228,13 @@ export default function GroupsPermissionsView({ groups, users, invites, grants, 
           </tbody>
         </table>
       </div>
+      <TablePagination
+        total={pagination.total}
+        page={pagination.page}
+        pageSize={pagination.pageSize}
+        onPageChange={pagination.setPage}
+        onPageSizeChange={pagination.setPageSize}
+      />
 
       {editing && (
         <Modal

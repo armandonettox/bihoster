@@ -10,7 +10,9 @@ import { Field, ToggleField } from "../../components/SettingsFields";
 import SettingsEditModal from "../../components/SettingsEditModal";
 import SettingsRowList, { type SettingsRow } from "../../components/SettingsRowList";
 import { SkeletonCard } from "../../components/Skeleton";
+import TablePagination from "../../components/TablePagination";
 import { useToast } from "../../context/ToastContext";
+import { usePagination } from "../../hooks/usePagination";
 import { formatDateTime } from "../../utils/datetime";
 import CapacityBody from "./CapacityBody";
 
@@ -191,6 +193,7 @@ function CacheOptionsModal({ settings, onSaved, onClose }: { settings: AppSettin
 function OpeningsBody() {
   const [data, setData] = useState<Openings | null>(null);
   const [failed, setFailed] = useState(false);
+  const pagination = usePagination(data?.reports ?? [], "");
 
   useEffect(() => {
     capacityApi.getOpenings(24).then(setData).catch(() => setFailed(true));
@@ -217,7 +220,7 @@ function OpeningsBody() {
             </tr>
           </thead>
           <tbody>
-            {data.reports.map((report) => (
+            {pagination.pageItems.map((report) => (
               <tr key={report.report_id}>
                 <td>{report.report_name}</td>
                 <td><strong>{report.total}</strong></td>
@@ -229,6 +232,13 @@ function OpeningsBody() {
           </tbody>
         </table>
       </div>
+      <TablePagination
+        total={pagination.total}
+        page={pagination.page}
+        pageSize={pagination.pageSize}
+        onPageChange={pagination.setPage}
+        onPageSizeChange={pagination.setPageSize}
+      />
     </>
   );
 }

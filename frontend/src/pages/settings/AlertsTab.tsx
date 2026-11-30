@@ -8,6 +8,8 @@ import KebabMenu from "../../components/KebabMenu";
 import MenuIcon from "../../components/MenuIcon";
 import Modal from "../../components/Modal";
 import { SkeletonList } from "../../components/Skeleton";
+import TablePagination from "../../components/TablePagination";
+import { usePagination } from "../../hooks/usePagination";
 import { useBranding } from "../../context/BrandingContext";
 import { formatDateTime } from "../../utils/datetime";
 import { formatPersonName } from "../../utils/personName";
@@ -119,6 +121,7 @@ export default function AlertsTab() {
     const haystack = `${a.collection_name ?? ""} ${a.report_name} ${a.name ?? ""} ${a.measure_name} ${a.created_by_name ?? ""}`.toLowerCase();
     return haystack.includes(filter.toLowerCase());
   });
+  const pagination = usePagination(filtered, filter);
   const active = alerts.filter((a) => a.enabled).length;
   const failing = alerts.filter((a) => a.last_status === "error").length;
 
@@ -215,6 +218,7 @@ export default function AlertsTab() {
           {alerts.length === 0 ? "Nenhum alerta cadastrado ainda." : "Nenhum alerta encontrado."}
         </p>
       ) : (
+        <>
         <div className="card" style={{ overflow: "auto" }}>
           <table className="table">
             <thead>
@@ -231,7 +235,7 @@ export default function AlertsTab() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((a) => (
+              {pagination.pageItems.map((a) => (
                 <tr key={a.id}>
                   <td>{a.collection_name ?? "--"}</td>
                   <td>{a.report_name}</td>
@@ -311,6 +315,14 @@ export default function AlertsTab() {
             </tbody>
           </table>
         </div>
+        <TablePagination
+          total={pagination.total}
+          page={pagination.page}
+          pageSize={pagination.pageSize}
+          onPageChange={pagination.setPage}
+          onPageSizeChange={pagination.setPageSize}
+        />
+        </>
       )}
 
       {toDelete && (

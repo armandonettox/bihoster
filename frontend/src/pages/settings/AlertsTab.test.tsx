@@ -189,3 +189,38 @@ describe("modulo Alertas", () => {
     expect(await screen.findByText("Nao foi possivel carregar os alertas.")).toBeTruthy();
   });
 });
+
+describe("Alertas paginadas", () => {
+  const muitas = () =>
+    Array.from({ length: 25 }, (_, i) => alerta({ id: i + 1, report_name: `Relatorio ${String(i + 1).padStart(2, "0")}` }));
+
+  it("mostra 20 por pagina e leva o resto para a segunda", async () => {
+    listar.mockResolvedValue(muitas());
+    render(<AlertsTab />);
+
+    expect(await screen.findByText("Relatorio 01")).toBeTruthy();
+    expect(screen.getByText("Relatorio 20")).toBeTruthy();
+    expect(screen.queryByText("Relatorio 21")).toBeNull();
+    expect(screen.getByText("1-20 de 25")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Página 2" }));
+
+    expect(screen.getByText("Relatorio 21")).toBeTruthy();
+    expect(screen.getByText("Relatorio 25")).toBeTruthy();
+    expect(screen.queryByText("Relatorio 01")).toBeNull();
+    expect(screen.getByText("21-25 de 25")).toBeTruthy();
+  });
+
+  it("deixa escolher quantas linhas ver e volta para a primeira pagina", async () => {
+    listar.mockResolvedValue(muitas());
+    render(<AlertsTab />);
+    await screen.findByText("Relatorio 01");
+
+    fireEvent.click(screen.getByRole("button", { name: "Página 2" }));
+    fireEvent.change(screen.getByLabelText("Linhas por página"), { target: { value: "50" } });
+
+    expect(screen.getByText("Relatorio 01")).toBeTruthy();
+    expect(screen.getByText("Relatorio 25")).toBeTruthy();
+    expect(screen.getByText("1-25 de 25")).toBeTruthy();
+  });
+});

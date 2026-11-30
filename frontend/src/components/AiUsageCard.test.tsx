@@ -135,3 +135,37 @@ describe("AiUsageCard", () => {
     expect(await screen.findByText("Nao foi possivel carregar o consumo.")).toBeTruthy();
   });
 });
+
+describe("AiUsageCard - uso por pessoa paginado", () => {
+  const pessoas = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      ...totais({ questions: 1 }),
+      user_id: i + 1,
+      email: `pessoa${String(i + 1).padStart(2, "0")}@example.com`,
+    }));
+
+  it("mostra 20 pessoas por pagina e leva o resto para a segunda", async () => {
+    getUsage.mockResolvedValue(resumo({ by_user: pessoas(25) }));
+    render(<AiUsageCard />);
+
+    expect(await screen.findByText("pessoa01@example.com")).toBeTruthy();
+    expect(screen.getByText("pessoa20@example.com")).toBeTruthy();
+    expect(screen.queryByText("pessoa21@example.com")).toBeNull();
+    expect(screen.getByText("1-20 de 25")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Página 2" }));
+    expect(screen.getByText("pessoa25@example.com")).toBeTruthy();
+    expect(screen.queryByText("pessoa01@example.com")).toBeNull();
+  });
+
+  it("deixa escolher quantas linhas ver", async () => {
+    getUsage.mockResolvedValue(resumo({ by_user: pessoas(25) }));
+    render(<AiUsageCard />);
+    await screen.findByText("pessoa01@example.com");
+
+    fireEvent.change(screen.getByLabelText("Linhas por página"), { target: { value: "50" } });
+
+    expect(screen.getByText("pessoa25@example.com")).toBeTruthy();
+    expect(screen.getByText("1-25 de 25")).toBeTruthy();
+  });
+});

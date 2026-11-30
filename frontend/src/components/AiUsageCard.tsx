@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import * as chatApi from "../api/aiChat";
 import type { AIUsageSummary } from "../api/aiChat";
+import { usePagination } from "../hooks/usePagination";
 import { formatUsd } from "../utils/chatFormat";
+import TablePagination from "./TablePagination";
 
 const PERIODS = [7, 30, 90];
 
@@ -33,6 +35,7 @@ export default function AiUsageCard() {
 
   // Dado de outro periodo conta como "ainda carregando"
   const data = state.data && state.data.period_days === days ? state.data : null;
+  const pagination = usePagination(data?.by_user ?? [], String(days));
 
   return (
     <section className="settings-section" aria-label="Consumo da IA">
@@ -92,6 +95,7 @@ export default function AiUsageCard() {
           {data.by_user.length === 0 ? (
             <p className="settings-section-desc">Nenhuma pergunta no periodo.</p>
           ) : (
+            <>
             <div className="chat-table-wrap">
               <table className="chat-table">
                 <thead>
@@ -103,7 +107,7 @@ export default function AiUsageCard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.by_user.map((row) => (
+                  {pagination.pageItems.map((row) => (
                     <tr key={`${row.user_id}-${row.email}`}>
                       <td>{row.email ?? "Conta excluida"}</td>
                       <td className="chat-table-number">{number(row.questions)}</td>
@@ -116,6 +120,14 @@ export default function AiUsageCard() {
                 </tbody>
               </table>
             </div>
+              <TablePagination
+                total={pagination.total}
+                page={pagination.page}
+                pageSize={pagination.pageSize}
+                onPageChange={pagination.setPage}
+                onPageSizeChange={pagination.setPageSize}
+              />
+            </>
           )}
 
           <h3 className="usage-subtitle">Por modelo</h3>

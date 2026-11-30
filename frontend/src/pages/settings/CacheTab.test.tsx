@@ -271,6 +271,33 @@ describe("CacheTab - cache e capacidade (v1.54.0)", () => {
     expect(screen.getByText(/nao guarda quem abriu/)).toBeTruthy();
   });
 
+  it("as aberturas por hora paginam e deixam escolher quantas linhas ver", async () => {
+    vi.mocked(capacityApi.getOpenings).mockResolvedValue({
+      hours: 24,
+      reports: Array.from({ length: 25 }, (_, i) => ({
+        report_id: i + 1,
+        report_name: `Relatorio ${String(i + 1).padStart(2, "0")}`,
+        total: 1,
+        by_hour: { "2026-11-25T14": 1 },
+      })),
+    });
+    await abrir();
+    fireEvent.click(botao("Abrir Aberturas por hora"));
+
+    const tabela = await screen.findByRole("table", { name: "Aberturas por relatorio e por hora" });
+    expect(within(tabela).getByText("Relatorio 20")).toBeTruthy();
+    expect(within(tabela).queryByText("Relatorio 21")).toBeNull();
+    expect(screen.getByText("1-20 de 25")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Página 2" }));
+    expect(within(tabela).getByText("Relatorio 25")).toBeTruthy();
+    expect(within(tabela).queryByText("Relatorio 01")).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Linhas por página"), { target: { value: "50" } });
+    expect(within(tabela).getByText("Relatorio 01")).toBeTruthy();
+    expect(within(tabela).getByText("Relatorio 25")).toBeTruthy();
+  });
+
   it("a orientacao do cache de consultas cita a fonte e diz que o sistema nao liga isso", async () => {
     await abrir();
 

@@ -12,6 +12,8 @@ import KebabMenu from "../../components/KebabMenu";
 import MenuIcon from "../../components/MenuIcon";
 import Modal from "../../components/Modal";
 import { SkeletonList } from "../../components/Skeleton";
+import TablePagination from "../../components/TablePagination";
+import { usePagination } from "../../hooks/usePagination";
 import SubscriptionForm from "../../components/SubscriptionForm";
 import RunProgress from "../../components/SubscriptionRunProgress";
 import { useBranding } from "../../context/BrandingContext";
@@ -151,6 +153,7 @@ export default function SubscriptionsTab() {
     const haystack = `${s.collection_name ?? ""} ${s.report_name} ${s.name ?? ""} ${s.created_by_name ?? ""} ${s.schedule_text}`.toLowerCase();
     return haystack.includes(filter.toLowerCase());
   });
+  const pagination = usePagination(filtered, filter);
   const active = subs.filter((s) => s.enabled).length;
   const failing = subs.filter((s) => s.last_status === "error").length;
 
@@ -249,6 +252,7 @@ export default function SubscriptionsTab() {
           {subs.length === 0 ? "Nenhuma assinatura cadastrada ainda." : "Nenhuma assinatura encontrada."}
         </p>
       ) : (
+        <>
         <div className="card" style={{ overflow: "auto" }}>
           <table className="table">
             <thead>
@@ -265,7 +269,7 @@ export default function SubscriptionsTab() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((s) => (
+              {pagination.pageItems.map((s) => (
                 <tr key={s.id}>
                   <td>{s.collection_name ?? "--"}</td>
                   <td>{s.report_name}</td>
@@ -375,6 +379,14 @@ export default function SubscriptionsTab() {
             </tbody>
           </table>
         </div>
+        <TablePagination
+          total={pagination.total}
+          page={pagination.page}
+          pageSize={pagination.pageSize}
+          onPageChange={pagination.setPage}
+          onPageSizeChange={pagination.setPageSize}
+        />
+        </>
       )}
 
       {toDelete && (
