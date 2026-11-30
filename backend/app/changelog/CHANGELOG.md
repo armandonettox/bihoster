@@ -12,6 +12,11 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.55.2 - 2026-11-30 - Mais tabelas com páginas e escolha de quantas linhas ver
+- As tabelas de **Assinaturas**, **Alertas**, **Grupos**, **Aberturas por hora** (aba Cache e capacidade) e **Uso da IA por pessoa** (aba IA) agora têm páginas, como a de Membros: **20 linhas por página**, com botões Anterior, Próxima e números de página.
+- Em cada uma, a opção **Linhas por página** deixa escolher 10, 20, 50 ou 100. Trocar a quantidade, a busca ou o período volta para a primeira página.
+- Ajuste só de tela (frontend): sem mudança de banco, de permissões ou de comportamento. A quantidade escolhida não fica salva: ao recarregar a página, volta para 20.
+
 ## 1.55.1 - 2026-11-28 - Título repetido no horário do relatório
 - Na seção de **horário de acesso do relatório** (painel de permissões), o título aparecia duas vezes. Agora aparece só uma.
 - Ajuste só de aparência (frontend): sem mudança de banco, de permissões ou de comportamento.
