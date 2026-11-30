@@ -1,0 +1,330 @@
+"""Tira as imagens do historico de versoes a partir da demonstracao local, com dados ficticios.
+
+Compila o frontend, sobe a demonstracao (Power BI de mentira, dados de seed_demo.py e seed_extra.py), fotografa as telas
+da lista SHOTS com o Chrome sem janela e grava cada uma em backend/app/changelog/img/ como JPG de 1000 px de largura.
+No fim monta uma folha de miniaturas para conferir tudo de uma vez e desliga o que ligou.
+
+Precisa de: pip install playwright pillow, do Chrome instalado e das portas 8000 e 5180 livres.
+
+Uso (a partir de qualquer pasta):
+    python docs/demo/capturar_imagens.py                  # todas as imagens
+    python docs/demo/capturar_imagens.py --so permissoes-do-relatorio,pastas-na-colecao
+    python docs/demo/capturar_imagens.py --listar         # mostra as imagens e a versao de cada uma
+    python docs/demo/capturar_imagens.py --sem-compilar   # usa o frontend/dist que ja existe
+    python docs/demo/capturar_imagens.py --manter         # deixa a demonstracao ligada no fim
+
+Tela nova ou mudada: acrescente uma entrada em SHOTS (nome do arquivo, versao e a funcao que chega na tela)."""
+
+import argparse
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DEMO = Path(__file__).resolve().parent
+IMG_DIR = ROOT / "backend" / "app" / "changelog" / "img"
+WEB = "http://localhost:5180"
+API_PORT, WEB_PORT = 8000, 5180
+EMAIL, PASSWORD = "demo@example.com", "DemoSenha123"
+WIDTH = 1000
+
+
+def _open_workspace(page):
+    page.goto(WEB + "/catalog")
+    page.wait_for_timeout(1200)
+    page.get_by_text("Workspace demo-wor").first.click()
+    page.wait_for_timeout(2200)
+
+
+def _open_report_panel(page):
+    _open_workspace(page)
+    page.locator("tr", has_text="Vendas por região").first.get_by_role("button", name="Compartilhar").click()
+    page.wait_for_timeout(1800)
+
+
+def _open_models_tab(page):
+    _open_workspace(page)
+    page.get_by_role("button", name="Modelos semânticos").click()
+    page.wait_for_timeout(1000)
+
+
+def _open_admin(page, tab):
+    page.goto(WEB + "/settings")
+    page.wait_for_timeout(1500)
+    page.get_by_text(tab, exact=True).first.click()
+    page.wait_for_timeout(1200)
+
+
+def shot_workspaces(page):
+    page.goto(WEB + "/catalog")
+    page.wait_for_timeout(1800)
+
+
+def shot_reports_list(page):
+    _open_workspace(page)
+
+
+def shot_report_permissions(page):
+    _open_report_panel(page)
+
+
+def shot_report_schedule(page):
+    _open_report_panel(page)
+    page.get_by_text("Horário de acesso do relatório").first.click()
+    page.wait_for_timeout(1200)
+
+
+def shot_folders(page):
+    page.goto(WEB + "/")
+    page.wait_for_timeout(1500)
+    page.get_by_text("Comercial", exact=True).first.click()
+    page.wait_for_timeout(2500)
+
+
+def shot_models_with_roles(page):
+    _open_models_tab(page)
+
+
+def shot_dataset_security(page):
+    _open_models_tab(page)
+    page.locator("tr", has_text="ds-venda").first.locator("button").last.click()
+    page.wait_for_timeout(500)
+    # O menu do ultimo item abre perto do rodape e o clique normal acha o botao fora da tela
+    page.locator(".kebab-menu-item", has_text="Segurança dos dados").first.evaluate("el => el.click()")
+    page.wait_for_timeout(1800)
+
+
+def shot_power_bi_account(page):
+    _open_admin(page, "Geral")
+
+
+def shot_account_permissions(page):
+    _open_admin(page, "Geral")
+    page.locator("button[aria-label='Mais opcoes']").last.click()
+    page.wait_for_timeout(500)
+    page.locator(".kebab-menu-item", has_text="Gerenciar permissões").first.evaluate("el => el.click()")
+    page.wait_for_timeout(1800)
+
+
+def shot_cache_capacity(page):
+    _open_admin(page, "Cache e capacidade")
+
+
+def shot_openings_by_hour(page):
+    _open_admin(page, "Cache e capacidade")
+    page.get_by_role("button", name="Abrir Aberturas por hora").click()
+    page.wait_for_timeout(1800)
+
+
+def shot_rls_output_switch(page):
+    _open_admin(page, "Geral")
+    page.get_by_role("button", name="Editar Saída de relatório com RLS").click()
+    page.wait_for_timeout(1500)
+
+
+def shot_paged_subscriptions(page):
+    page.goto(WEB + "/subscriptions")
+    page.wait_for_timeout(2000)
+    page.get_by_label("Linhas por página").select_option("10")
+    page.wait_for_timeout(1000)
+
+
+# (nome do arquivo, versao, largura e altura da tela, funcao que chega na tela)
+SHOTS = [
+    ("relatorios-workspaces", "1.47.0", (1280, 720), shot_workspaces),
+    ("permissoes-do-relatorio", "1.48.0", (1280, 860), shot_report_permissions),
+    ("pastas-na-colecao", "1.49.0", (1280, 720), shot_folders),
+    ("modelos-com-funcoes-de-rls", "1.50.0", (1280, 720), shot_models_with_roles),
+    ("seguranca-do-modelo", "1.50.0", (1280, 720), shot_dataset_security),
+    ("relatorios-lista", "1.51.0", (1280, 720), shot_reports_list),
+    ("conta-power-bi", "1.52.0", (1280, 940), shot_power_bi_account),
+    ("permissoes-da-conta", "1.52.0", (1280, 940), shot_account_permissions),
+    ("horario-do-relatorio", "1.53.0", (1280, 960), shot_report_schedule),
+    ("cache-e-capacidade", "1.54.0", (1280, 720), shot_cache_capacity),
+    ("aberturas-por-hora", "1.54.0", (1280, 720), shot_openings_by_hour),
+    ("chave-saida-com-rls", "1.55.0", (1280, 720), shot_rls_output_switch),
+    ("assinaturas-com-paginas", "1.55.2", (1280, 1180), shot_paged_subscriptions),
+]
+
+
+def port_in_use(port: int) -> bool:
+    with socket.socket() as sock:
+        sock.settimeout(0.5)
+        return sock.connect_ex(("127.0.0.1", port)) == 0
+
+
+def backend_python() -> str:
+    venv = ROOT / "backend" / ".venv" / ("Scripts" if os.name == "nt" else "bin") / ("python.exe" if os.name == "nt" else "python")
+    return str(venv) if venv.exists() else sys.executable
+
+
+def wait_for(url: str, seconds: int = 90):
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            with urllib.request.urlopen(url, timeout=3) as response:
+                if response.status == 200:
+                    return
+        except OSError:
+            time.sleep(1)
+    sys.exit(f"Nao subiu a tempo: {url}")
+
+
+def build_frontend():
+    # O valor vai pelo ambiente do processo, sem passar por um shell: o Git Bash trocaria "/api" por um caminho do Windows (L-642)
+    env = dict(os.environ, VITE_API_URL="/api")
+    npm = shutil.which("npm") or "npm"
+    result = subprocess.run([npm, "run", "build"], cwd=ROOT / "frontend", env=env, capture_output=True, text=True)
+    if result.returncode != 0:
+        sys.exit("Falhou o build do frontend:\n" + (result.stdout + result.stderr)[-1500:])
+    for js in (ROOT / "frontend" / "dist" / "assets").glob("*.js"):
+        if b"Program Files/Git" in js.read_bytes():
+            sys.exit("O build gravou um caminho do Git no lugar de /api. Rode a partir do PowerShell.")
+
+
+def start_demo(log_dir: Path):
+    py = backend_python()
+    procs = []
+
+    def launch(script, name):
+        out = (log_dir / f"{name}.log").open("w", encoding="utf-8")
+        proc = subprocess.Popen([py, str(DEMO / script)], cwd=ROOT, stdout=out, stderr=subprocess.STDOUT)
+        procs.append(proc)
+        return proc
+
+    launch("run_demo.py", "backend")
+    wait_for(f"http://127.0.0.1:{API_PORT}/health")
+    for script in ("seed_demo.py", "seed_extra.py"):
+        result = subprocess.run([py, str(DEMO / script)], cwd=ROOT, capture_output=True, text=True)
+        if result.returncode != 0:
+            stop_demo(procs)
+            sys.exit(f"Falhou {script}:\n" + (result.stdout + result.stderr)[-1500:])
+    launch("serve_demo.py", "frontend")
+    wait_for(WEB + "/")
+    return procs
+
+
+def stop_demo(procs):
+    for proc in procs:
+        proc.terminate()
+    for proc in procs:
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+
+def login(browser):
+    context = browser.new_context(viewport={"width": 1280, "height": 720}, locale="pt-BR", color_scheme="light")
+    page = context.new_page()
+    page.goto(WEB + "/login")
+    page.get_by_label("Email").fill(EMAIL)
+    page.locator("input[type=password]").first.fill(PASSWORD)
+    page.get_by_role("button", name="Entrar").click()
+    page.wait_for_url(lambda url: "/login" not in url, timeout=15000)
+    page.wait_for_timeout(1500)
+    return page
+
+
+def to_jpg(png: Path, target: Path):
+    from PIL import Image
+
+    image = Image.open(png).convert("RGB")
+    image = image.resize((WIDTH, round(image.height * WIDTH / image.width)), Image.LANCZOS)
+    image.save(target, "JPEG", quality=82, optimize=True)
+    return image.size, target.stat().st_size
+
+
+def contact_sheet(files, target: Path):
+    from PIL import Image, ImageDraw
+
+    thumbs = []
+    for file in files:
+        image = Image.open(file).convert("RGB")
+        image = image.resize((600, round(image.height * 600 / image.width)))
+        ImageDraw.Draw(image).text((6, 6), file.stem, fill=(220, 0, 0))
+        thumbs.append(image)
+    columns = 3
+    rows = [thumbs[i:i + columns] for i in range(0, len(thumbs), columns)]
+    sheet = Image.new("RGB", (600 * columns, sum(max(t.height for t in row) for row in rows)), "white")
+    y = 0
+    for row in rows:
+        for column, thumb in enumerate(row):
+            sheet.paste(thumb, (column * 600, y))
+        y += max(t.height for t in row)
+    sheet.save(target)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Tira as imagens do historico de versoes.")
+    parser.add_argument("--so", help="nomes das imagens separados por virgula")
+    parser.add_argument("--listar", action="store_true", help="mostra as imagens e a versao de cada uma")
+    parser.add_argument("--sem-compilar", action="store_true", help="usa o frontend/dist que ja existe")
+    parser.add_argument("--manter", action="store_true", help="deixa a demonstracao ligada no fim")
+    args = parser.parse_args()
+
+    if args.listar:
+        for name, version, _, _ in SHOTS:
+            print(f"{version:8} {name}")
+        return
+    wanted = {name.strip() for name in args.so.split(",")} if args.so else None
+    shots = [shot for shot in SHOTS if wanted is None or shot[0] in wanted]
+    unknown = (wanted or set()) - {shot[0] for shot in SHOTS}
+    if unknown:
+        sys.exit("Imagem desconhecida: " + ", ".join(sorted(unknown)))
+
+    for port in (API_PORT, WEB_PORT):
+        if port_in_use(port):
+            sys.exit(f"A porta {port} esta ocupada. Feche o que usa essa porta e rode de novo (nao desligo programa de outra pessoa).")
+
+    from playwright.sync_api import sync_playwright
+
+    work = Path(tempfile.mkdtemp(prefix="bihoster-capturas-"))
+    # A demonstracao usa a pasta bihoster-demo do temporario para o banco: os logs ficam fora dela
+    if not args.sem_compilar:
+        print("Compilando o frontend...")
+        build_frontend()
+    print("Subindo a demonstracao...")
+    procs = start_demo(work)
+    failures = []
+    saved = []
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel="chrome", headless=True)
+            page = login(browser)
+            for name, _, (width, height), action in shots:
+                try:
+                    page.set_viewport_size({"width": width, "height": height})
+                    action(page)
+                    png = work / f"{name}.png"
+                    page.screenshot(path=str(png))
+                    size, bytes_ = to_jpg(png, IMG_DIR / f"{name}.jpg")
+                    saved.append(IMG_DIR / f"{name}.jpg")
+                    print(f"ok  {name}.jpg {size[0]}x{size[1]} {bytes_ // 1024} KB")
+                except Exception as error:
+                    failures.append(name)
+                    page.screenshot(path=str(work / f"erro-{name}.png"))
+                    print(f"ERRO {name}: {str(error).splitlines()[0][:150]}")
+            browser.close()
+    finally:
+        if args.manter:
+            print("Demonstracao deixada ligada em " + WEB)
+        else:
+            stop_demo(procs)
+
+    if saved:
+        sheet = work / "folha.png"
+        contact_sheet(saved, sheet)
+        print(f"Folha de miniaturas para conferir: {sheet}")
+    if failures:
+        sys.exit("Falharam: " + ", ".join(failures) + f" (prints do erro em {work})")
+
+
+if __name__ == "__main__":
+    main()

@@ -12,14 +12,25 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.55.3 - 2026-11-30 - Dias do horário legíveis e imagens nas versões novas
+- No editor de **horário de acesso** (de uma pessoa, de um grupo ou de um relatório), os dias marcados apareciam **sem texto**: a letra tinha a mesma cor do fundo azul no tema claro. Agora aparecem em branco.
+- O histórico ganhou **imagens** das versões 1.47.0 a 1.55.2 (módulo Relatórios, permissões por relatório e por conta, pastas, segurança dos dados, horário do relatório, cache e capacidade, saída com RLS e as tabelas com páginas). Todas feitas com dados fictícios.
+- Ajuste só de tela (frontend): sem mudança de banco, de permissões ou de comportamento.
+
+![O horário de acesso do relatório, com os dias marcados legíveis (dados fictícios)](img/horario-do-relatorio.jpg)
+
 ## 1.55.2 - 2026-11-30 - Mais tabelas com páginas e escolha de quantas linhas ver
 - As tabelas de **Assinaturas**, **Alertas**, **Grupos**, **Aberturas por hora** (aba Cache e capacidade) e **Uso da IA por pessoa** (aba IA) agora têm páginas, como a de Membros: **20 linhas por página**, com botões Anterior, Próxima e números de página.
 - Em cada uma, a opção **Linhas por página** deixa escolher 10, 20, 50 ou 100. Trocar a quantidade, a busca ou o período volta para a primeira página.
 - Ajuste só de tela (frontend): sem mudança de banco, de permissões ou de comportamento. A quantidade escolhida não fica salva: ao recarregar a página, volta para 20.
 
+![A página Assinaturas com 10 linhas por página, a escolha de linhas por página e os números das páginas (dados fictícios)](img/assinaturas-com-paginas.jpg)
+
 ## 1.55.1 - 2026-11-28 - Título repetido no horário do relatório
 - Na seção de **horário de acesso do relatório** (painel de permissões), o título aparecia duas vezes. Agora aparece só uma.
 - Ajuste só de aparência (frontend): sem mudança de banco, de permissões ou de comportamento.
+
+![O horário de acesso do relatório, agora com o título uma vez só (dados fictícios)](img/horario-do-relatorio.jpg)
 
 ## 1.55.0 - 2026-11-25 - Saída de relatório com RLS (desligada por padrão)
 - Nova chave em **Administração > Geral: Permitir saída de relatório com RLS**. Ela vem **desligada** e, desligada, tudo continua como antes: relatório com segurança por linha (RLS) não sai por e-mail, arquivo nem TV.
@@ -27,21 +38,33 @@ Toda tag nova precisa de uma seção aqui antes de ser criada.
 - **Falha fechada**: sem função mapeada no modelo, ou com a pessoa sem nenhuma função, nada sai. O chat de IA continua fora.
 - Cada envio ou exportação com RLS vai para a **auditoria**, com o id de quem recebeu e as funções usadas (nunca os endereços de e-mail).
 
+![A chave Saída de relatório com RLS na Administração, desligada por padrão](img/chave-saida-com-rls.jpg)
+
 ## 1.54.0 - 2026-11-25 - Cache e capacidade: aberturas por hora, aquecimento só do que é usado e pausa da capacidade (desligada)
 - A aba **Cache** virou **Cache e capacidade**. Ela mostra as **aberturas por hora** de cada relatório (só a contagem; nunca quem abriu) e tem a opção **Aquecer só os relatórios abertos recentemente** (nas últimas 72 horas, ajustável). Ela vem **desligada**: por padrão tudo continua sendo aquecido, como antes.
 - O token de embed e os dados do relatório agora são guardados **por relatório**, e não pela pasta por onde a pessoa chegou. O mesmo relatório em várias pastas deixa de gerar um token por pasta, e quando o modelo tem funções de segurança mapeadas elas continuam fazendo parte da chave. O acesso continua sendo conferido antes de qualquer cache.
 - **Pré-carga do Power BI no navegador** ganhou uma chave (Administração > Cache e capacidade). Ela já rodava sempre, então **vem ligada**; desligue se a rede for restrita. Há ainda uma orientação sobre o **cache de consultas do modelo**, que é um ajuste do próprio Power BI (só modelos Import em capacidade Premium ou Embedded) e que o BIHoster não liga por você.
 - **Pausar e retomar a capacidade do Power BI pelo Azure**, por agenda ou por botão: tudo **desligado** por padrão e em **modo simulado**, que só registra o que seria feito. Só chama o Azure de verdade com a chave geral ligada, os campos do Azure da conta preenchidos e o modo real escolhido com confirmação. Cada ação fica na auditoria.
 
+![A aba Cache e capacidade da Administração (dados fictícios)](img/cache-e-capacidade.jpg)
+
+![A janela de aberturas por hora de cada relatório, só com a contagem (dados fictícios)](img/aberturas-por-hora.jpg)
+
 ## 1.53.0 - 2026-11-25 - Assinaturas e alertas por relatório e horário de acesso de cada relatório
 - **Assinaturas e alertas por relatório.** Quem recebe `assinatura.*` ou `alerta.*` **só num relatório** (por Gerenciar permissões ou por Gerenciar usuários) passa a poder usar ali: ver, criar, editar, excluir e enviar agora, sem abrir os outros relatórios da pasta. Vale a soma do que foi dado no relatório com o que a pasta dá. A regra do que é da própria pessoa continua: "editar" mexe só no que ela criou, e "editar as de outras pessoas" precisa estar dado **naquele relatório**. As listas do módulo Assinaturas e Alertas oferecem só os relatórios em que a pessoa pode criar.
 - **Horário de acesso por relatório.** Em Gerenciar permissões de um relatório (para quem pode definir horários), a seção **Horário de acesso do relatório** define os dias e horas em que ele pode ser **aberto ou exportado**. Fora das faixas, a pessoa vê o horário permitido e quando volta. Sem faixas, não há limite (o padrão). Administradores da plataforma nunca são limitados, uma liberação temporária aprovada abre o relatório até o prazo, e gerenciar ou editar o relatório não depende do horário. O horário soma-se ao horário de acesso de cada pessoa.
+
+![O horário de acesso de um relatório, dentro do painel de permissões dele (dados fictícios)](img/horario-do-relatorio.jpg)
 
 ## 1.52.0 - 2026-11-25 - Permissão por conta do Power BI e agenda da sincronização à vista
 - A permissão **Sincronizar o catálogo** agora pode ser dada **só numa conta do Power BI**, a grupos e a pessoas, além de continuar valendo em todas as contas quando é dada no geral. Quem recebe numa conta só sincroniza **aquela** conta: o botão Sincronizar, o acompanhamento, a escolha dos workspaces e a agenda dessa conta passam a conferir a permissão dela, e as outras contas continuam fechadas.
 - Dá para gerenciar isso no cartão da conta (menu **"..." > Gerenciar permissões**, para quem edita permissões) e também em **Gerenciar usuários**, na seção nova **Contas do Power BI** de cada pessoa e de cada grupo, com **Adicionar conta** por busca. É o mesmo dado nos dois lugares. Só se dá o que se tem, e o grupo Administradores não precisa de linhas. Contas **não** têm convite por e-mail: a pessoa precisa já ter conta no portal.
 - Cada cartão de conta mostra a **agenda da sincronização automática**: "desligada" (o padrão) ou "a cada 6 horas · próxima em ... · última em ...". A janela Sincronizar mostra a **próxima rodada automática**. A rotina de fundo continua **desligada por padrão**: só sincroniza sozinha a conta em que alguém escolheu um intervalo, e um erro numa rodada não derruba a rotina.
 - Excluir uma conta, uma pessoa ou um grupo apaga as permissões de conta que eles tinham.
+
+![O cartão da conta do Power BI, com a agenda da sincronização à vista (dados fictícios)](img/conta-power-bi.jpg)
+
+![O painel de permissões de uma conta do Power BI: quem pode sincronizar (dados fictícios)](img/permissoes-da-conta.jpg)
 
 ## 1.51.0 - 2026-11-25 - Módulo Relatórios refeito, com permissões de modelo semântico
 - O **Catálogo** e a tela **Acessos aos relatórios** viraram **um módulo só, Relatórios**, parecido com o Power BI Service. A entrada é a **lista dos workspaces do tenant** (nome, quantos relatórios e modelos, última sincronização) com busca; ao abrir um, aparecem os **relatórios e os modelos semânticos** dele numa tabela só. O endereço `/catalog` continua valendo e `/report-access` leva para ele.
@@ -54,6 +77,8 @@ Toda tag nova precisa de uma seção aqui antes de ser criada.
 - Em **Gerenciar usuários**, a tela de cada pessoa e de cada grupo ganhou as seções **Relatórios** e **Modelos semânticos**: a lista do que foi dado direto, o nível de cada um (edita no lugar, com desfazer) e **Adicionar relatório/modelo** por busca. É a **mesma informação** do painel do módulo: mudar num lugar muda no outro. Na pessoa, **"O que esta pessoa vê e por quê"** agora é paginado e com busca, **sem o limite de 2000**.
 - A pilha de rostos, o painel e a tabela foram revisados nos temas claro e escuro e no celular.
 
+![O módulo Relatórios com relatórios e modelos semânticos na mesma lista, as pastas de cada um e quem tem acesso (dados fictícios)](img/relatorios-lista.jpg)
+
 ## 1.50.0 - 2026-11-25 - Funções de RLS e OLS por grupo e por pessoa
 - No **Catálogo > Modelos semânticos**, cada modelo ganhou o botão **Segurança** (para quem tem a nova permissão **Configurar a segurança dos modelos**): dá para dizer que **função** do Power BI cada **grupo** e cada **pessoa** recebe naquele modelo. As funções (de RLS e, no Power BI, também de OLS) precisam existir no modelo: o portal **não cria nem altera** funções, só escolhe quem recebe qual.
 - Ao abrir um relatório do modelo, o portal manda no token a **soma das funções** dos grupos da pessoa e das dadas a ela, além do e-mail que já mandava. Quem recebe mais de uma função vê a soma delas, como no Power BI.
@@ -65,6 +90,10 @@ Toda tag nova precisa de uma seção aqui antes de ser criada.
 - Excluir um grupo ou uma pessoa apaga as funções mapeadas para eles. Cada mudança de segurança entra na auditoria.
 - **Continuam bloqueados** nos relatórios com RLS: assinatura por e-mail, exportação (PowerPoint, PDF e imagem), Modo TV e chat de IA. Liberar essas saídas exige identidade por destinatário e validação com dados reais, e fica para quando houver como testar.
 
+![A lista de modelos semânticos, com o selo das funções de RLS do modelo de vendas (dados fictícios)](img/modelos-com-funcoes-de-rls.jpg)
+
+![A janela Segurança dos dados de um modelo: quem recebe qual função do Power BI (dados fictícios)](img/seguranca-do-modelo.jpg)
+
 ## 1.49.0 - 2026-11-25 - Pastas dentro de pastas e relatório em várias pastas
 - As coleções agora podem ficar **dentro de outras coleções**, em até **5 níveis**. Ao criar ou editar uma coleção há o campo **Dentro de**; mover uma pasta leva junto tudo o que está dentro dela. Não dá para pôr uma pasta dentro dela mesma nem de uma pasta que ela contém.
 - **As pastas de dentro herdam o acesso da pasta de cima.** Quem vê "Financeiro" vê também "Financeiro > Faturamento" e os relatórios delas, e uma subpasta pode ter uma permissão extra, só dela. A herança **só soma**: por isso não existe jeito de esconder uma subpasta de quem vê a pasta de cima. Para ter uma pasta restrita, crie-a no topo ou dentro de uma pasta que essa pessoa não vê.
@@ -74,6 +103,8 @@ Toda tag nova precisa de uma seção aqui antes de ser criada.
 - **Excluir uma pasta nunca apaga relatório.** Os relatórios dela passam para a outra pasta em que já apareciam ou, sem outra, voltam para a **Raiz**, com as permissões dadas direto neles. Uma pasta com subpastas só é excluída depois de mover ou excluir as de dentro. Excluir um relatório pelo caminho de uma pasta onde ele só aparece tira apenas daquela pasta.
 - A busca encontra os relatórios pela pasta em que a pessoa os vê, e o aviso de quanto uma permissão de coleção libera agora conta as subpastas e os relatórios vinculados. "Redirecionar quando há uma coleção só" passa a contar as pastas de topo.
 - Tudo é inerte até alguém usar: nenhuma pasta fica dentro de outra e nenhum relatório aparece em mais de uma pasta por conta própria.
+
+![Uma coleção com as pastas de dentro dela e os seus relatórios (dados fictícios)](img/pastas-na-colecao.jpg)
 
 ## 1.48.0 - 2026-11-25 - Acesso por relatório
 - Agora dá para dar acesso a **um relatório só**, a grupos e a pessoas, sem abrir a coleção inteira. Quem recebe um relatório abre esse relatório e **nenhum outro** da mesma coleção: a coleção não aparece para ela e a lista dela continua escondida.
@@ -88,6 +119,8 @@ Toda tag nova precisa de uma seção aqui antes de ser criada.
 - Excluir um relatório, uma coleção, um grupo ou uma pessoa apaga também os acessos por relatório que eles tinham. Cada mudança de acesso entra na auditoria.
 - **Ainda não** vale por relatório: assinaturas e alertas (continuam pela coleção), horário de acesso por relatório e permissão por conta do Power BI. Ficam para uma versão seguinte.
 
+![O painel Gerenciar permissões de um relatório: cada grupo e pessoa com o seu acesso, e o horário de acesso do relatório (dados fictícios)](img/permissoes-do-relatorio.jpg)
+
 ## 1.47.0 - 2026-11-25 - Catálogo do Power BI e sincronização do tenant
 - Cada conta do Power BI ganhou o botão **Sincronizar** (Administração, Contas do Power BI). Ele traz para o portal os relatórios e os **modelos semânticos** publicados no tenant, em segundo plano e com andamento na tela. Rodar duas vezes seguidas não duplica nada.
 - O que vem do tenant entra numa coleção interna chamada **Raiz**, que **só administradores enxergam**. Ela não aparece como coleção em lista nenhuma, não pode ser editada nem excluída, e **ninguém recebe acesso a um relatório importado** até você dar a permissão: importar não publica nada.
@@ -98,6 +131,8 @@ Toda tag nova precisa de uma seção aqui antes de ser criada.
 - Três permissões novas, que só somam: **Sincronizar o catálogo** (`conexao.sincronizar`), **Ver o catálogo de relatórios** (`relatorio.catalogo`) e **Ver o catálogo de modelos semânticos** (`modelo.catalogo`). Nenhuma delas dá acesso ao conteúdo dos relatórios.
 - O aquecimento de cache **não** aquece os relatórios importados: o catálogo pode ter centenas e ninguém os abriu ainda.
 - Cada sincronização e cada mudança de configuração entram na auditoria.
+
+![A lista de workspaces do tenant no módulo Relatórios (dados fictícios)](img/relatorios-workspaces.jpg)
 
 ## 1.46.0 - 2026-11-24 - Modo TV sem recarregar
 - Na TV, páginas seguidas do mesmo relatório agora só trocam de página: o relatório não recarrega mais a cada troca.

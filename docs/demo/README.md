@@ -11,6 +11,8 @@ real. Tudo roda no seu computador e nada disso entra no sistema de produção.
 | `run_demo.py` | Sobe o backend com um banco temporário novo, apontado para o Power BI de mentira (troca só os dois endereços do Power BI, só nesta execução). |
 | `seed_demo.py` | Cria a conta, a conexão, 3 coleções, 6 relatórios e as miniaturas. |
 | `serve_demo.py` | Serve o frontend compilado e repassa `/api` e `/static` ao backend, como o nginx. Também injeta o trecho que redireciona o iframe do relatório (a biblioteca do Power BI só aceita HTTPS de um domínio `*.powerbi.com`). |
+| `seed_extra.py` | Completa os dados para as telas mais novas: pessoas, grupos, pastas, permissões por relatório e por conta, horário de relatório, funções de RLS, 27 assinaturas e 9 alertas. Roda depois do `seed_demo.py`. |
+| `capturar_imagens.py` | Tira as imagens do histórico de versões (ver "Imagens do histórico de versões" abaixo). Precisa de Playwright e Pillow. |
 | `otimiza_gif.py`, `quita_quadros.py` | Reduzem o GIF gravado (tamanho, ritmo e quadros indesejados). Precisam do Pillow. |
 
 ## Passo a passo
@@ -38,6 +40,26 @@ python docs/demo/quita_quadros.py demo-passo1.gif docs/demo.gif 2,4     # opcion
 
 O `otimiza_gif.py` troca a paleta (sem pontilhado), acelera o ritmo e descarta os quadros em que a ferramenta de gravação
 desenhou um rótulo no canto superior esquerdo. Ajuste a constante `REGIAO` dele se a sua ferramenta marcar outro canto.
+
+## Imagens do histórico de versões
+
+As imagens da aba Atualizações (`backend/app/changelog/img/`) saem de um script só, a cada versão com tela nova ou mudada:
+
+```bash
+pip install playwright pillow            # uma vez; usa o Chrome que já está instalado
+python docs/demo/capturar_imagens.py     # todas as imagens (rode pelo PowerShell no Windows)
+python docs/demo/capturar_imagens.py --listar                     # nome e versão de cada imagem
+python docs/demo/capturar_imagens.py --so permissoes-do-relatorio # só algumas
+```
+
+Ele compila o frontend, sobe a demonstração (banco temporário, Power BI de mentira, `seed_demo.py` e `seed_extra.py`),
+fotografa cada tela da lista `SHOTS` com o Chrome sem janela, grava JPG de 1000 px de largura e desliga tudo no fim. A
+última linha aponta uma folha de miniaturas: abra e confira cada imagem antes de usar. Depois é só referenciar a imagem
+na seção da versão do `CHANGELOG.md`.
+
+Tela nova: acrescente uma entrada em `SHOTS` (nome do arquivo, versão, tamanho da janela e a função que chega na tela)
+e, se faltar dado, complete o `seed_extra.py`. Se uma tela mudar de texto, o seletor correspondente falha com uma
+mensagem clara e um print do erro, e basta ajustar a função.
 
 ## Cuidados
 
