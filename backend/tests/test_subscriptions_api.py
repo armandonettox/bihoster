@@ -168,7 +168,7 @@ class TestCriacao:
         assert resp.status_code == 201
         s = resp.json()
         assert (s["format"], s["days"], s["times"], s["enabled"]) == ("PDF", [0, 2, 4], ["08:00"], True)
-        assert s["schedule_text"] == "seg, qua, sex as 08:00"
+        assert s["schedule_text"] == "seg, qua, sex às 08:00"
         assert s["report_name"] == "Relatorio A" and s["collection_name"] == "A"
         assert s["timezone"] == "America/Sao_Paulo"  # o fuso das Configuracoes
         assert s["consecutive_failures"] == 0 and s["last_status"] is None
@@ -272,7 +272,7 @@ class TestEdicaoPausaEExclusao:
         novo = client.put(self._base(cenario, sub), json={"times": ["23:30"], "days": [0, 1, 2, 3, 4, 5, 6]}, headers=cenario.admin).json()
 
         proximo = datetime.fromisoformat(novo["next_run_at"].replace("Z", "+00:00"))
-        assert novo["times"] == ["23:30"] and novo["schedule_text"] == "todos os dias as 23:30"
+        assert novo["times"] == ["23:30"] and novo["schedule_text"] == "todos os dias às 23:30"
         assert (proximo.hour, proximo.minute) == (2, 30)  # 23:30 em Sao Paulo = 02:30 UTC do dia seguinte
 
     def test_pausar_limpa_o_proximo_envio_e_reativar_volta_a_agendar(self, client, cenario):
@@ -407,7 +407,7 @@ class TestAuditoria:
         client.delete(base, headers=cenario.admin)
 
         logs = {l.action: l.details for l in db_session.query(AuditLog).filter(AuditLog.action.like("subscription_%"))}
-        assert logs["subscription_created"] == "PDF, 2 destinatario(s), seg, qua, sex as 08:00"
+        assert logs["subscription_created"] == "PDF, 2 destinatario(s), seg, qua, sex às 08:00"
         assert logs["subscription_updated"] == "name, recipients"
         assert "subscription_deleted" in logs
         todos = " ".join(l.details or "" for l in db_session.query(AuditLog))

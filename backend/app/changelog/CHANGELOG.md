@@ -12,6 +12,13 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.55.5 - 2026-11-30 - Agenda com acento e passeio pelo sistema atualizado
+- Na coluna **Agenda** das assinaturas, o texto agora vem com acento: "seg, qua, sex **às** 08:00" e "**sáb**" no lugar de "sab". O mesmo texto aparece nos registros novos da Auditoria. Os registros antigos continuam como foram gravados.
+- O **GIF do passeio pelo sistema** foi gravado de novo, com as telas atuais: pastas dentro da coleção, módulo Relatórios, assinaturas e alertas com acento, Modo TV com atualização de dados e Cache e capacidade.
+- Mudança só de texto (backend) e de imagem: sem mudança de banco, de permissões ou de comportamento.
+
+![Um passeio pelo sistema, com as telas atuais: coleções, um relatório, Exportar, menu de módulos, Alertas, Assinaturas, Modo TV, Gerenciar usuários, Auditoria e Administração (dados fictícios)](img/passeio-pelo-sistema.gif)
+
 ## 1.55.4 - 2026-11-30 - Linhas por página lembradas e acentos nas Assinaturas e Alertas
 - A quantidade de **Linhas por página** escolhida agora fica **guardada no navegador**: ao recarregar a página, ou ao abrir outra tabela, ela continua a mesma. Vale para todas as tabelas com páginas, e cada pessoa tem a sua escolha neste navegador.
 - As abas **Assinaturas** e **Alertas** da Administração ganharam os **acentos** que faltavam (Coleção, Relatório, Próximo envio, Último status, Situação, Ações e as mensagens de erro).

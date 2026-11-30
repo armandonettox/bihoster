@@ -93,10 +93,10 @@ def next_run_after(
 
 
 def describe(days: Sequence[int], times: Sequence[str]) -> str:
-    """Texto curto para mostrar a recorrencia (ex: 'seg, qua, sex as 08:00, 17:30')."""
-    short = {0: "seg", 1: "ter", 2: "qua", 3: "qui", 4: "sex", 5: "sab", 6: "dom"}
+    """Texto curto para mostrar a recorrencia (ex: 'seg, qua, sex às 08:00, 17:30')."""
+    short = {0: "seg", 1: "ter", 2: "qua", 3: "qui", 4: "sex", 5: "sáb", 6: "dom"}
     if list(days) == [0, 1, 2, 3, 4, 5, 6]:
         names = "todos os dias"
     else:
         names = ", ".join(short[d] for d in days)
-    return f"{names} as {', '.join(times)}"
+    return f"{names} às {', '.join(times)}"

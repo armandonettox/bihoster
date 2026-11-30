@@ -185,7 +185,7 @@ class TestValidacao:
 
 class TestDescricao:
     def test_dias_e_horarios(self):
-        assert sched.describe([0, 2, 4], ["08:00", "17:30"]) == "seg, qua, sex as 08:00, 17:30"
+        assert sched.describe([0, 2, 4], ["08:00", "17:30"]) == "seg, qua, sex às 08:00, 17:30"
 
     def test_todos_os_dias(self):
-        assert sched.describe(list(range(7)), ["06:00"]) == "todos os dias as 06:00"
+        assert sched.describe(list(range(7)), ["06:00"]) == "todos os dias às 06:00"

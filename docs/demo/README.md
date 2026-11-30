@@ -1,5 +1,7 @@
 # Como gravar o GIF de demonstração
 
+O jeito mais simples é `python docs/demo/gravar_gif.py` (pelo PowerShell): ele sobe a demonstração, passa pelas telas da lista `PASSOS`, monta o GIF e copia para `docs/demo.gif` e `backend/app/changelog/img/passeio-pelo-sistema.gif`. Use `--sem-copiar` para só gerar e conferir os quadros antes. O passo a passo manual abaixo vale se você preferir gravar a tela com outra ferramenta.
+
 O GIF do README (`docs/demo.gif`) é gravado com um **Power BI de mentira**, para mostrar relatórios sem usar nenhum dado
 real. Tudo roda no seu computador e nada disso entra no sistema de produção.
 
@@ -13,6 +15,7 @@ real. Tudo roda no seu computador e nada disso entra no sistema de produção.
 | `serve_demo.py` | Serve o frontend compilado e repassa `/api` e `/static` ao backend, como o nginx. Também injeta o trecho que redireciona o iframe do relatório (a biblioteca do Power BI só aceita HTTPS de um domínio `*.powerbi.com`). |
 | `seed_extra.py` | Completa os dados para as telas mais novas: pessoas, grupos, pastas, permissões por relatório e por conta, horário de relatório, funções de RLS, 27 assinaturas e 9 alertas. Roda depois do `seed_demo.py`. |
 | `capturar_imagens.py` | Tira as imagens do histórico de versões (ver "Imagens do histórico de versões" abaixo). Precisa de Playwright e Pillow. |
+| `gravar_gif.py` | Grava o GIF do passeio pelo sistema sozinho (Chrome sem janela, sem rótulo de ferramenta) e copia para `docs/demo.gif` e para o histórico de versões. Precisa de Playwright e Pillow. |
 | `otimiza_gif.py`, `quita_quadros.py` | Reduzem o GIF gravado (tamanho, ritmo e quadros indesejados). Precisam do Pillow. |
 
 ## Passo a passo
