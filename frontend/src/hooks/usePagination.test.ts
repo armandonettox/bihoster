@@ -96,4 +96,21 @@ describe("usePagination", () => {
     expect(result.current.pageSize).toBe(10);
     expect(result.current.pageItems).toHaveLength(10);
   });
+
+  it("guarda a quantidade escolhida e a usa na próxima vez", () => {
+    const primeira = renderHook(() => usePagination(linhas(120), ""));
+    act(() => primeira.result.current.setPageSize(50));
+    primeira.unmount();
+
+    const segunda = renderHook(() => usePagination(linhas(120), ""));
+    expect(segunda.result.current.pageSize).toBe(50);
+    expect(segunda.result.current.pageItems).toHaveLength(50);
+  });
+
+  it("ignora uma quantidade guardada que não é uma das opções", () => {
+    window.localStorage.setItem("bihoster.pageSize", "7");
+    const { result } = renderHook(() => usePagination(linhas(57), ""));
+
+    expect(result.current.pageSize).toBe(20);
+  });
 });

@@ -100,7 +100,7 @@ export default function AlertsTab() {
       closeForm();
       await load();
     } catch (err) {
-      setFormError(extractErrorMessage(err) || "Nao foi possivel salvar o alerta.");
+      setFormError(extractErrorMessage(err) || "Não foi possível salvar o alerta.");
     } finally {
       setSaving(false);
     }
@@ -125,19 +125,19 @@ export default function AlertsTab() {
   const active = alerts.filter((a) => a.enabled).length;
   const failing = alerts.filter((a) => a.last_status === "error").length;
 
-  if (loadError) return <p className="auth-error">Nao foi possivel carregar os alertas.</p>;
+  if (loadError) return <p className="auth-error">Não foi possível carregar os alertas.</p>;
 
   if (editing === "new" && chosenReport === null) {
     return (
       <Modal title="Novo alerta" onClose={closeForm}>
         <label className="field">
-          Em qual relatorio?
+          Em qual relatório?
           <select
             className="input"
             defaultValue=""
             onChange={(e) => setChosenReport(e.target.value ? Number(e.target.value) : null)}
           >
-            <option value="">Escolha um relatorio...</option>
+            <option value="">Escolha um relatório...</option>
             {choices.map((c) => (
               <option key={c.report_id} value={c.report_id}>
                 {c.collection_name} / {c.report_name}
@@ -180,7 +180,7 @@ export default function AlertsTab() {
     <div className="settings-section">
       <h2 className="settings-section-title">Alertas por e-mail</h2>
       <p className="settings-section-desc">
-        Todos os alertas do sistema: um e-mail e enviado quando a medida de um relatorio atinge a condicao configurada.
+        Todos os alertas do sistema: um e-mail é enviado quando a medida de um relatório atinge a condição configurada.
       </p>
 
       {!loading && alerts.length > 0 && (
@@ -193,7 +193,7 @@ export default function AlertsTab() {
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 16 }}>
         <input
           className="input"
-          placeholder="Filtrar por colecao, relatorio, medida..."
+          placeholder="Filtrar por coleção, relatório, medida..."
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           style={{ maxWidth: 360 }}
@@ -223,15 +223,15 @@ export default function AlertsTab() {
           <table className="table">
             <thead>
               <tr>
-                <th>Colecao</th>
-                <th>Relatorio</th>
+                <th>Coleção</th>
+                <th>Relatório</th>
                 <th>Alerta</th>
                 <th>Condicao</th>
-                <th>Ultimo valor</th>
+                <th>Último valor</th>
                 <th>Ultima verificacao</th>
-                <th>Situacao</th>
+                <th>Situação</th>
                 <th>Criado por</th>
-                <th aria-label="Acoes"></th>
+                <th aria-label="Ações"></th>
               </tr>
             </thead>
             <tbody>
@@ -271,7 +271,7 @@ export default function AlertsTab() {
                                   close();
                                 attempt(
                                   () => alertsApi.updateAlert(a.collection_id, a.id, { enabled: !a.enabled }),
-                                  "Nao foi possivel alterar o alerta.",
+                                  "Não foi possível alterar o alerta.",
                                 );
                                 }}
                               >
@@ -334,7 +334,7 @@ export default function AlertsTab() {
           onConfirm={() => {
             const t = toDelete;
             setToDelete(null);
-            attempt(() => alertsApi.deleteAlert(t.collection_id, t.id), "Nao foi possivel excluir o alerta.");
+            attempt(() => alertsApi.deleteAlert(t.collection_id, t.id), "Não foi possível excluir o alerta.");
           }}
         />
       )}

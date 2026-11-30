@@ -12,6 +12,11 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.55.4 - 2026-11-30 - Linhas por página lembradas e acentos nas Assinaturas e Alertas
+- A quantidade de **Linhas por página** escolhida agora fica **guardada no navegador**: ao recarregar a página, ou ao abrir outra tabela, ela continua a mesma. Vale para todas as tabelas com páginas, e cada pessoa tem a sua escolha neste navegador.
+- As abas **Assinaturas** e **Alertas** da Administração ganharam os **acentos** que faltavam (Coleção, Relatório, Próximo envio, Último status, Situação, Ações e as mensagens de erro).
+- Ajuste só de tela (frontend): sem mudança de banco, de permissões ou de comportamento.
+
 ## 1.55.3 - 2026-11-30 - Dias do horário legíveis e imagens nas versões novas
 - No editor de **horário de acesso** (de uma pessoa, de um grupo ou de um relatório), os dias marcados apareciam **sem texto**: a letra tinha a mesma cor do fundo azul no tema claro. Agora aparecem em branco.
 - O histórico ganhou **imagens** das versões 1.47.0 a 1.55.2 (módulo Relatórios, permissões por relatório e por conta, pastas, segurança dos dados, horário do relatório, cache e capacidade, saída com RLS e as tabelas com páginas). Todas feitas com dados fictícios.

@@ -4,6 +4,29 @@ export const DEFAULT_PAGE_SIZE = 20;
 /** Quantidades de linhas por página que a pessoa pode escolher */
 export const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 
+/** Chave do navegador onde fica a quantidade de linhas por página escolhida */
+export const PAGE_SIZE_STORAGE_KEY = "bihoster.pageSize";
+
+/** A quantidade guardada neste navegador, ou `fallback` se não houver ou se não for uma das opções. Vale para todas as
+ * tabelas: quem escolhe 50 numa delas passa a ver 50 nas outras e depois de recarregar. */
+export function readStoredPageSize(fallback: number): number {
+  try {
+    const value = Number(window.localStorage.getItem(PAGE_SIZE_STORAGE_KEY));
+    return PAGE_SIZE_OPTIONS.includes(value) ? value : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** Guarda a quantidade escolhida; se o navegador não deixar guardar, a escolha vale só até recarregar */
+export function storePageSize(size: number): void {
+  try {
+    window.localStorage.setItem(PAGE_SIZE_STORAGE_KEY, String(size));
+  } catch {
+    // sem armazenamento: segue só com o valor em memória
+  }
+}
+
 /** Quantas páginas há (sempre pelo menos uma, mesmo sem linhas) */
 export function totalPages(total: number, pageSize: number): number {
   return Math.max(1, Math.ceil(total / Math.max(1, pageSize)));

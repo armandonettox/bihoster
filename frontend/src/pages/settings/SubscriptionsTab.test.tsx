@@ -172,7 +172,7 @@ describe("modulo Assinaturas", () => {
     listar.mockRejectedValue(new Error("falhou"));
     render(<SubscriptionsTab />);
 
-    expect(await screen.findByText("Nao foi possivel carregar as assinaturas.")).toBeTruthy();
+    expect(await screen.findByText("Não foi possível carregar as assinaturas.")).toBeTruthy();
   });
 });
 

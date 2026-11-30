@@ -186,7 +186,7 @@ describe("modulo Alertas", () => {
     listar.mockRejectedValue(new Error("falhou"));
     render(<AlertsTab />);
 
-    expect(await screen.findByText("Nao foi possivel carregar os alertas.")).toBeTruthy();
+    expect(await screen.findByText("Não foi possível carregar os alertas.")).toBeTruthy();
   });
 });
 

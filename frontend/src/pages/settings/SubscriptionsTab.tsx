@@ -122,7 +122,7 @@ export default function SubscriptionsTab() {
       closeForm();
       await load();
     } catch (err) {
-      setFormError(extractErrorMessage(err) || "Nao foi possivel salvar a assinatura.");
+      setFormError(extractErrorMessage(err) || "Não foi possível salvar a assinatura.");
     } finally {
       setSaving(false);
     }
@@ -144,7 +144,7 @@ export default function SubscriptionsTab() {
       const jobId = await subscriptionsApi.runSubscriptionNow(sub.collection_id, sub.id);
       setRunning({ id: sub.id, collectionId: sub.collection_id, jobId });
     } catch (err) {
-      setActionError(extractErrorMessage(err) || "Nao foi possivel iniciar o envio.");
+      setActionError(extractErrorMessage(err) || "Não foi possível iniciar o envio.");
     }
   }
 
@@ -157,19 +157,19 @@ export default function SubscriptionsTab() {
   const active = subs.filter((s) => s.enabled).length;
   const failing = subs.filter((s) => s.last_status === "error").length;
 
-  if (loadError) return <p className="auth-error">Nao foi possivel carregar as assinaturas.</p>;
+  if (loadError) return <p className="auth-error">Não foi possível carregar as assinaturas.</p>;
 
   if (editing === "new" && chosenReport === null) {
     return (
       <Modal title="Nova assinatura" onClose={closeForm}>
         <label className="field">
-          Em qual relatorio?
+          Em qual relatório?
           <select
             className="input"
             defaultValue=""
             onChange={(e) => setChosenReport(e.target.value ? Number(e.target.value) : null)}
           >
-            <option value="">Escolha um relatorio...</option>
+            <option value="">Escolha um relatório...</option>
             {choices.map((c) => (
               <option key={c.report_id} value={c.report_id}>
                 {c.collection_name} / {c.report_name}
@@ -214,20 +214,20 @@ export default function SubscriptionsTab() {
     <div className="settings-section">
       <h2 className="settings-section-title">Assinaturas de e-mail</h2>
       <p className="settings-section-desc">
-        Todas as assinaturas do sistema: envio recorrente de relatorio por e-mail, em dias e horarios escolhidos.
+        Todas as assinaturas do sistema: envio recorrente de relatório por e-mail, em dias e horários escolhidos.
       </p>
 
       {!loading && subs.length > 0 && (
         <p style={{ fontSize: 13, color: "var(--color-text-muted)", margin: "0 0 12px" }}>
           {subs.length} assinatura(s), {active} ativa(s)
-          {failing > 0 ? `, ${failing} com erro no ultimo envio` : ""}.
+          {failing > 0 ? `, ${failing} com erro no último envio` : ""}.
         </p>
       )}
 
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 16 }}>
         <input
           className="input"
-          placeholder="Filtrar por colecao, relatorio, agenda..."
+          placeholder="Filtrar por coleção, relatório, agenda..."
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           style={{ maxWidth: 360 }}
@@ -257,15 +257,15 @@ export default function SubscriptionsTab() {
           <table className="table">
             <thead>
               <tr>
-                <th>Colecao</th>
-                <th>Relatorio</th>
+                <th>Coleção</th>
+                <th>Relatório</th>
                 <th>Agenda</th>
                 <th>Fuso</th>
-                <th>Proximo envio</th>
-                <th>Ultimo status</th>
-                <th>Situacao</th>
+                <th>Próximo envio</th>
+                <th>Último status</th>
+                <th>Situação</th>
                 <th>Criado por</th>
-                <th aria-label="Acoes"></th>
+                <th aria-label="Ações"></th>
               </tr>
             </thead>
             <tbody>
@@ -334,7 +334,7 @@ export default function SubscriptionsTab() {
                                     close();
                                   attempt(
                                     () => subscriptionsApi.updateSubscription(s.collection_id, s.id, { enabled: !s.enabled }),
-                                    "Nao foi possivel alterar a assinatura.",
+                                    "Não foi possível alterar a assinatura.",
                                   );
                                   }}
                                 >
@@ -392,7 +392,7 @@ export default function SubscriptionsTab() {
       {toDelete && (
         <ConfirmDialog
           title="Excluir assinatura"
-          message={`Excluir a assinatura "${subTitle(toDelete)}"? O historico de envios tambem sera apagado.`}
+          message={`Excluir a assinatura "${subTitle(toDelete)}"? O histórico de envios também será apagado.`}
           confirmLabel="Excluir"
           onCancel={() => setToDelete(null)}
           onConfirm={() => {
@@ -400,7 +400,7 @@ export default function SubscriptionsTab() {
             setToDelete(null);
             attempt(
               () => subscriptionsApi.deleteSubscription(t.collection_id, t.id),
-              "Nao foi possivel excluir a assinatura.",
+              "Não foi possível excluir a assinatura.",
             );
           }}
         />
