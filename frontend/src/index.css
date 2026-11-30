@@ -5842,7 +5842,7 @@ table.table tr:last-child td {
 .schedule-day-on {
   background: var(--color-primary);
   border-color: var(--color-primary);
-  color: var(--color-primary-text);
+  color: #fff;
 }
 
 .schedule-times {
