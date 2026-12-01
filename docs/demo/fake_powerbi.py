@@ -142,6 +142,8 @@ def render_thumbnail(report_id: str, width: int = 640, height: int = 360) -> byt
 
 # --- A API do Power BI e do Azure AD ------------------------------------------------------------------------
 
+WORKSPACES = ["Comercial", "Financeiro", "Operações", "Recursos Humanos", "Diretoria", "Marketing"]
+
 _REPORT = re.compile(r"^/v1\.0/myorg/groups/([^/]+)/reports/([^/]+)(/.*)?$")
 _DATASET = re.compile(r"^/v1\.0/myorg/groups/([^/]+)/datasets/([^/]+)(/.*)?$")
 
@@ -183,6 +185,9 @@ class Handler(BaseHTTPRequestHandler):
             report_id = path.rsplit("/", 1)[-1]
             if report_id in REPORTS:
                 return self._send(200, render_embed(report_id).encode("utf-8"), "text/html; charset=utf-8")
+        if path == "/v1.0/myorg/groups":
+            # Lista de workspaces do tenant (janela Sincronizar). Nomes ficticios
+            return self._json({"value": [{"id": f"ws-demo-{i}", "name": name} for i, name in enumerate(WORKSPACES, 1)]})
         report = _REPORT.match(path)
         if report:
             report_id, rest = report.group(2), report.group(3) or ""

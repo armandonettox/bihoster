@@ -148,6 +148,20 @@ def shot_paged_reports(page):
     page.wait_for_timeout(600)
 
 
+def shot_ai_usage(page):
+    _open_admin(page, "IA")
+    page.get_by_role("button", name="Abrir Consumo da IA").click()
+    page.wait_for_timeout(1800)
+
+
+def shot_sync_window(page):
+    _open_admin(page, "Geral")
+    page.get_by_role("button", name="Sincronizar", exact=True).first.click()
+    page.wait_for_timeout(800)
+    page.get_by_label("Só os que eu escolher").check()
+    page.wait_for_timeout(1500)
+
+
 # (nome do arquivo, versao, largura e altura da tela, funcao que chega na tela)
 SHOTS = [
     ("relatorios-workspaces", "1.47.0", (1280, 720), shot_workspaces),
@@ -165,6 +179,8 @@ SHOTS = [
     ("assinaturas-com-paginas", "1.55.2", (1280, 1180), shot_paged_subscriptions),
     ("auditoria-linhas-por-pagina", "1.55.6", (1280, 1360), shot_paged_audit),
     ("relatorios-linhas-por-pagina", "1.55.6", (1280, 900), shot_paged_reports),
+    ("consumo-da-ia", "1.55.7", (1280, 1000), shot_ai_usage),
+    ("janela-sincronizar", "1.55.7", (1280, 900), shot_sync_window),
 ]
 
 

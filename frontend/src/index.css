@@ -4231,15 +4231,6 @@ table.table tr:last-child td {
   font-size: 13px;
 }
 
-.audit-pager {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 12px;
-  font-size: 13px;
-  color: var(--color-text-muted);
-}
-
 .audit-empty {
   margin: 12px 0;
   font-size: 14px;

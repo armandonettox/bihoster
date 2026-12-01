@@ -42,6 +42,49 @@ MEASURES = [("Total de vendas", ">", 100000), ("Margem", "<", 0.15), ("Caixa fin
 
 token = None
 
+# Consumo da IA ficticio: (e-mail, perguntas, tokens de entrada por pergunta, tokens de saida por pergunta, dolares por pergunta)
+AI_USAGE = [
+    ("demo@example.com", 18, 2400, 520, 0.0081),
+    ("ana.souza@example.com", 42, 3100, 700, 0.0102),
+    ("bruno.lima@example.com", 27, 2800, 610, 0.0093),
+    ("carla.mendes@example.com", 13, 2200, 480, 0.0074),
+    ("diego.alves@example.com", 9, 2500, 560, 0.0085),
+    ("elisa.prado@example.com", 5, 2000, 450, 0.0068),
+]
+
+
+def seed_ai_usage():
+    """Grava linhas de consumo da IA direto no banco temporario da demonstracao: o consumo so nasce quando alguem
+    usa o chat com uma chave de verdade, e a demonstracao nao tem chave."""
+    import os
+    import random
+    import sqlite3
+    import tempfile
+    from datetime import datetime, timedelta, timezone
+    from pathlib import Path
+
+    demo_dir = Path(os.environ.get("DEMO_DIR") or Path(tempfile.gettempdir()) / "bihoster-demo")
+    connection = sqlite3.connect(demo_dir / "demo.db")
+    sorteio = random.Random(7)
+    agora = datetime.now(timezone.utc)
+    linhas = []
+    for email, perguntas, entrada, saida, custo in AI_USAGE:
+        for _ in range(perguntas):
+            quando = agora - timedelta(days=sorteio.randint(0, 25), hours=sorteio.randint(0, 20))
+            linhas.append(
+                (
+                    quando.strftime("%Y-%m-%d %H:%M:%S.%f"), email, "openrouter", "anthropic/claude-sonnet-4.5",
+                    sorteio.randint(1, 2), entrada + sorteio.randint(-300, 300), saida + sorteio.randint(-80, 80), custo,
+                )
+            )
+    connection.executemany(
+        "INSERT INTO ai_usage (created_at, user_email, provider, model, llm_calls, input_tokens, output_tokens, cost_usd) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        linhas,
+    )
+    connection.commit()
+    connection.close()
+
 
 def call(method: str, path: str, body=None):
     headers = {"Content-Type": "application/json"}
@@ -175,7 +218,9 @@ def main():
     for report_id, owner, _ in REPORTS:
         call("GET", f"/workspaces/{folders[owner]}/powerbi/reports/{report_id}/embed")
 
-    print("Dados extras criados: 5 pessoas, 3 grupos, 5 pastas, 27 assinaturas e 9 alertas.")
+    seed_ai_usage()
+
+    print("Dados extras criados: 5 pessoas, 3 grupos, 5 pastas, 27 assinaturas, 9 alertas e o consumo da IA.")
 
 
 if __name__ == "__main__":
