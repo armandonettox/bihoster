@@ -12,8 +12,10 @@ import KebabMenu from "../KebabMenu";
 import { AvatarStack } from "./Avatar";
 import PermissionsPanel from "./PermissionsPanel";
 import { BulkShareModal, FoldersModal, HistoryModal } from "./ReportsModals";
+import TablePagination from "../TablePagination";
+import { DEFAULT_PAGE_SIZE, readStoredPageSize, storePageSize } from "../../utils/pagination";
 
-const PAGE_SIZE = 25;
+const DEFAULT_ROWS = DEFAULT_PAGE_SIZE;
 
 function useDebounced<T>(value: T, delayMs: number): T {
   const [debounced, setDebounced] = useState(value);
@@ -57,6 +59,8 @@ export default function WorkspaceView({ workspace, onBack, onChanged }: { worksp
   const [order, setOrder] = useState<"asc" | "desc">("asc");
   const [pending, setPending] = useState(false);
   const [page, setPage] = useState(1);
+  // A quantidade por página escolhida fica guardada no navegador e vale para todas as tabelas
+  const [pageSize, setPageSize] = useState(() => readStoredPageSize(DEFAULT_ROWS));
   const [view, setView] = useState<"list" | "lineage">("list");
   const [data, setData] = useState<ItemsPage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -87,7 +91,7 @@ export default function WorkspaceView({ workspace, onBack, onChanged }: { worksp
         order,
         pending,
         page: view === "lineage" ? 1 : page,
-        pageSize: view === "lineage" ? 100 : PAGE_SIZE,
+        pageSize: view === "lineage" ? 100 : pageSize,
       })
       .then((result) => {
         if (current !== requestId.current) return;
@@ -95,7 +99,7 @@ export default function WorkspaceView({ workspace, onBack, onChanged }: { worksp
         setError(null);
       })
       .catch((err) => current === requestId.current && setError(extractErrorMessage(err) || "Não foi possível carregar os itens."));
-  }, [workspace, kind, debouncedSearch, sort, order, pending, page, view, reloadKey]);
+  }, [workspace, kind, debouncedSearch, sort, order, pending, page, pageSize, view, reloadKey]);
 
   function changed() {
     reload();
@@ -124,7 +128,7 @@ export default function WorkspaceView({ workspace, onBack, onChanged }: { worksp
   // A coluna so aparece quando ha dado: uma coluna de tracos so atrapalha
   const hasNext = items.some((i) => i.next_refresh_at);
   const allOnPage = items.length > 0 && items.every((i) => selected.has(keyOf(i)));
-  const pageCount = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
+  const pageCount = data ? Math.max(1, Math.ceil(data.total / pageSize)) : 1;
   const chosen = useMemo(() => Array.from(selected.values()), [selected]);
   const chosenReports = chosen.filter((i) => i.kind === "report");
   const canBulkShare = chosen.length > 0 && chosen.every((i) => i.can.share);
@@ -300,12 +304,18 @@ export default function WorkspaceView({ workspace, onBack, onChanged }: { worksp
         </div>
       )}
 
-      {data && view === "list" && data.total > PAGE_SIZE && (
-        <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "flex-end", marginTop: 12 }}>
-          <span className="rpt-muted" style={{ fontSize: 13 }}>{data.total} itens · página {data.page} de {pageCount}</span>
-          <button type="button" className="btn btn-secondary btn-sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Anterior</button>
-          <button type="button" className="btn btn-secondary btn-sm" disabled={page >= pageCount} onClick={() => setPage(page + 1)}>Próxima</button>
-        </div>
+      {data && view === "list" && data.total > 0 && (
+        <TablePagination
+          total={data.total}
+          page={Math.min(page, pageCount)}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            storePageSize(size);
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
       )}
 
       {data && view === "lineage" && (

@@ -15,8 +15,8 @@ import { todayIn } from "../../utils/auditPeriod";
 import FilterValue from "./FilterValue";
 import PersonHover from "./PersonHover";
 import RevertDialog from "./RevertDialog";
-
-const PAGE_SIZE = 25;
+import TablePagination from "../TablePagination";
+import { DEFAULT_PAGE_SIZE, readStoredPageSize, storePageSize, totalPages } from "../../utils/pagination";
 
 // Acoes que alteram algo. Quando uma delas nao tem como ser revertida (excluir, configuracao com
 // segredo, historico de antes da reversao existir), a coluna avisa em vez de ficar em branco.
@@ -66,6 +66,8 @@ export default function AuditTable({ filters, timezone, people, onFilterBy }: Pr
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   const [pageState, setPageState] = useState({ scope: "", page: 1 });
+  // A quantidade por página escolhida fica guardada no navegador e vale para todas as tabelas
+  const [pageSize, setPageSize] = useState(() => readStoredPageSize(DEFAULT_PAGE_SIZE));
   const [result, setResult] = useState<Result | null>(null);
   const [reverting, setReverting] = useState<AuditLogEntry | null>(null);
   // Sobe a cada reversao feita para a tabela buscar de novo e mostrar a acao como revertida
@@ -83,11 +85,11 @@ export default function AuditTable({ filters, timezone, people, onFilterBy }: Pr
   // Mudou filtro ou busca: volta para a pagina 1 (derivado, sem efeito extra)
   const scope = `${JSON.stringify(filters)}|${query}`;
   const page = pageState.scope === scope ? pageState.page : 1;
-  const requestKey = `${scope}|${page}|${refresh}`;
+  const requestKey = `${scope}|${page}|${pageSize}|${refresh}`;
 
   useEffect(() => {
     let cancelled = false;
-    searchAuditLogs(filters, query, page, PAGE_SIZE)
+    searchAuditLogs(filters, query, page, pageSize)
       .then((data) => !cancelled && setResult({ key: requestKey, data }))
       .catch(() => !cancelled && setResult({ key: requestKey, failed: true }));
     return () => {
@@ -100,9 +102,7 @@ export default function AuditTable({ filters, timezone, people, onFilterBy }: Pr
   const loading = result?.key !== requestKey;
   const data = result?.key === requestKey ? result.data : undefined;
   const total = data?.total ?? 0;
-  const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const firstItem = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
-  const lastItem = Math.min(page * PAGE_SIZE, total);
+  const lastPage = totalPages(total, pageSize);
 
   return (
     <div>
@@ -224,27 +224,17 @@ export default function AuditTable({ filters, timezone, people, onFilterBy }: Pr
       )}
 
       {data && total > 0 && (
-        <div className="audit-pager">
-          <span>
-            {firstItem}-{lastItem} de {total}
-          </span>
-          <div>
-            <button
-              className="btn btn-ghost"
-              disabled={page <= 1}
-              onClick={() => setPageState({ scope, page: page - 1 })}
-            >
-              Anterior
-            </button>
-            <button
-              className="btn btn-ghost"
-              disabled={page >= lastPage}
-              onClick={() => setPageState({ scope, page: page + 1 })}
-            >
-              Proxima
-            </button>
-          </div>
-        </div>
+        <TablePagination
+          total={total}
+          page={Math.min(page, lastPage)}
+          pageSize={pageSize}
+          onPageChange={(next) => setPageState({ scope, page: next })}
+          onPageSizeChange={(size) => {
+            storePageSize(size);
+            setPageSize(size);
+            setPageState({ scope, page: 1 });
+          }}
+        />
       )}
 
       {reverting && (

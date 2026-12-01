@@ -247,12 +247,29 @@ describe("Reports: dentro de um workspace", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/Falha qualquer/);
   });
 
-  it("paginacao aparece so quando ha mais de uma pagina", async () => {
+  it("mostra o rodapé com as linhas por página e troca de página", async () => {
     mocks.listItems.mockResolvedValue(page([item()], { total: 60 }));
     await abrir();
 
-    expect(screen.getByText(/60 itens · página 1 de 3/)).toBeTruthy();
+    expect(screen.getByText("1-20 de 60")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
+    await waitFor(() => expect(mocks.listItems).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, pageSize: 20 })));
+  });
+
+  it("deixa escolher quantas linhas ver e volta para a página 1", async () => {
+    mocks.listItems.mockResolvedValue(page([item()], { total: 60 }));
+    await abrir();
     fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
     await waitFor(() => expect(mocks.listItems).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 })));
+
+    fireEvent.change(screen.getByLabelText("Linhas por página"), { target: { value: "50" } });
+    await waitFor(() => expect(mocks.listItems).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, pageSize: 50 })));
+  });
+
+  it("o rodapé aparece mesmo com poucas linhas, para o controle estar à vista", async () => {
+    mocks.listItems.mockResolvedValue(page([item()], { total: 1 }));
+    await abrir();
+
+    expect(screen.getByLabelText("Linhas por página")).toBeTruthy();
   });
 });

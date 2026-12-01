@@ -135,6 +135,19 @@ def shot_paged_subscriptions(page):
     page.wait_for_timeout(1000)
 
 
+def shot_paged_audit(page):
+    page.goto(WEB + "/audit")
+    page.wait_for_timeout(2500)
+    page.get_by_label("Linhas por página").select_option("10")
+    page.wait_for_timeout(1500)
+
+
+def shot_paged_reports(page):
+    _open_workspace(page)
+    page.get_by_label("Linhas por página").scroll_into_view_if_needed()
+    page.wait_for_timeout(600)
+
+
 # (nome do arquivo, versao, largura e altura da tela, funcao que chega na tela)
 SHOTS = [
     ("relatorios-workspaces", "1.47.0", (1280, 720), shot_workspaces),
@@ -150,6 +163,8 @@ SHOTS = [
     ("aberturas-por-hora", "1.54.0", (1280, 720), shot_openings_by_hour),
     ("chave-saida-com-rls", "1.55.0", (1280, 720), shot_rls_output_switch),
     ("assinaturas-com-paginas", "1.55.2", (1280, 1180), shot_paged_subscriptions),
+    ("auditoria-linhas-por-pagina", "1.55.6", (1280, 1360), shot_paged_audit),
+    ("relatorios-linhas-por-pagina", "1.55.6", (1280, 900), shot_paged_reports),
 ]
 
 

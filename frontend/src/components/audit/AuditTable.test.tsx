@@ -37,7 +37,7 @@ function entry(id: number, over: Record<string, unknown> = {}) {
 }
 
 function page(items: ReturnType<typeof entry>[], total = items.length, pageNumber = 1) {
-  return { items, total, page: pageNumber, page_size: 25 };
+  return { items, total, page: pageNumber, page_size: 20 };
 }
 
 beforeEach(() => {
@@ -267,7 +267,7 @@ describe("AuditTable", () => {
     fireEvent.click(screen.getByRole("button", { name: "Relatorio de vendas" }));
 
     expect((screen.getByLabelText("Buscar na auditoria") as HTMLInputElement).value).toBe("Relatorio de vendas");
-    await waitFor(() => expect(mocks.search).toHaveBeenCalledWith({}, "Relatorio de vendas", 1, 25));
+    await waitFor(() => expect(mocks.search).toHaveBeenCalledWith({}, "Relatorio de vendas", 1, 20));
   });
 
   it("detalhe vazio nao vira botao", async () => {
@@ -285,7 +285,7 @@ describe("AuditTable", () => {
 
     fireEvent.change(screen.getByLabelText("Buscar na auditoria"), { target: { value: "ana@example.com" } });
 
-    await waitFor(() => expect(mocks.search).toHaveBeenCalledWith({}, "ana@example.com", 1, 25));
+    await waitFor(() => expect(mocks.search).toHaveBeenCalledWith({}, "ana@example.com", 1, 20));
   });
 
   it("login pelo Google fica legivel nos detalhes", async () => {
@@ -310,35 +310,50 @@ describe("AuditTable", () => {
     fireEvent.change(input, { target: { value: "b" } });
     fireEvent.change(input, { target: { value: "bloq" } });
 
-    await waitFor(() => expect(mocks.search).toHaveBeenCalledWith({}, "bloq", 1, 25));
+    await waitFor(() => expect(mocks.search).toHaveBeenCalledWith({}, "bloq", 1, 20));
     expect(mocks.search).toHaveBeenCalledTimes(1); // so a ultima digitacao busca
   });
 
   it("os filtros vao para o servidor e mudar de filtro volta para a pagina 1", async () => {
     mocks.search.mockResolvedValue(page([entry(1)], 60));
     const { rerender } = render(<AuditTable filters={{ action: ["login"] }} />);
-    await screen.findByText("1-25 de 60");
+    await screen.findByText("1-20 de 60");
 
-    fireEvent.click(screen.getByRole("button", { name: "Proxima" }));
-    await waitFor(() => expect(mocks.search).toHaveBeenLastCalledWith({ action: ["login"] }, "", 2, 25));
+    fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
+    await waitFor(() => expect(mocks.search).toHaveBeenLastCalledWith({ action: ["login"] }, "", 2, 20));
 
     rerender(<AuditTable filters={{ action: ["login"], user_id: [5, 6] }} />);
     await waitFor(() =>
-      expect(mocks.search).toHaveBeenLastCalledWith({ action: ["login"], user_id: [5, 6] }, "", 1, 25),
+      expect(mocks.search).toHaveBeenLastCalledWith({ action: ["login"], user_id: [5, 6] }, "", 1, 20),
     );
   });
 
   it("pagina: Anterior desabilitado na primeira e Proxima na ultima", async () => {
     mocks.search.mockResolvedValue(page([entry(1)], 26));
     render(<AuditTable filters={{}} />);
-    await screen.findByText("1-25 de 26");
+    await screen.findByText("1-20 de 26");
 
     expect((screen.getByRole("button", { name: "Anterior" }) as HTMLButtonElement).disabled).toBe(true);
     mocks.search.mockResolvedValue(page([entry(2)], 26, 2));
-    fireEvent.click(screen.getByRole("button", { name: "Proxima" }));
+    fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
 
-    await screen.findByText("26-26 de 26");
-    expect((screen.getByRole("button", { name: "Proxima" }) as HTMLButtonElement).disabled).toBe(true);
+    await screen.findByText("21-26 de 26");
+    expect((screen.getByRole("button", { name: "Próxima" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("deixa escolher quantas linhas ver, volta para a página 1 e guarda a escolha", async () => {
+    mocks.search.mockResolvedValue(page([entry(1)], 120));
+    const { unmount } = render(<AuditTable filters={{}} />);
+    await screen.findByText("1-20 de 120");
+    fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
+    await waitFor(() => expect(mocks.search).toHaveBeenLastCalledWith({}, "", 2, 20));
+
+    fireEvent.change(screen.getByLabelText("Linhas por página"), { target: { value: "50" } });
+    await waitFor(() => expect(mocks.search).toHaveBeenLastCalledWith({}, "", 1, 50));
+    unmount();
+
+    render(<AuditTable filters={{}} />);
+    await waitFor(() => expect(mocks.search).toHaveBeenLastCalledWith({}, "", 1, 50));
   });
 
   it("sem resultado e com erro mostra mensagem clara", async () => {

@@ -12,6 +12,16 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.55.6 - 2026-11-30 - Escolher quantas linhas ver na Auditoria e nos Relatórios
+- A **Auditoria** (aba Registros) e a lista de itens do módulo **Relatórios** ganharam o controle **Linhas por página** (10, 20, 50 ou 100) no fim da tabela, igual ao das outras tabelas. Antes mostravam sempre 25 linhas.
+- Em Relatórios, o rodapé agora aparece **sempre que há linhas**, e não só quando passava de uma página.
+- A quantidade escolhida fica guardada no navegador e vale para todas as tabelas. Trocar a quantidade volta para a primeira página. O padrão passou de 25 para **20** nessas duas telas, como nas demais.
+- Ajuste só de tela (frontend): sem mudança de banco, de permissões ou de comportamento.
+
+![A Auditoria com 10 linhas por página e a escolha de linhas no fim da tabela (dados fictícios)](img/auditoria-linhas-por-pagina.jpg)
+
+![A lista de itens de um workspace do módulo Relatórios, com o controle de linhas por página (dados fictícios)](img/relatorios-linhas-por-pagina.jpg)
+
 ## 1.55.5 - 2026-11-30 - Agenda com acento e passeio pelo sistema atualizado
 - Na coluna **Agenda** das assinaturas, o texto agora vem com acento: "seg, qua, sex **às** 08:00" e "**sáb**" no lugar de "sab". O mesmo texto aparece nos registros novos da Auditoria. Os registros antigos continuam como foram gravados.
 - O **GIF do passeio pelo sistema** foi gravado de novo, com as telas atuais: pastas dentro da coleção, módulo Relatórios, assinaturas e alertas com acento, Modo TV com atualização de dados e Cache e capacidade.
