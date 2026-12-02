@@ -9,8 +9,8 @@ const PERIODS = [7, 30, 90];
 
 const number = (value: number) => value.toLocaleString("pt-BR");
 
-/** Consumo da IA para o admin: perguntas, tokens e custo por pessoa e por modelo, e a situacao do
- * orcamento do mes. Nao mostra texto de conversa. So o OpenRouter tem custo calculado. */
+/** Consumo da IA para o admin: perguntas, tokens e custo por pessoa e por modelo, e a situação do
+ * orçamento do mês. Não mostra texto de conversa. Só o OpenRouter tem custo calculado. */
 export default function AiUsageCard() {
   const [days, setDays] = useState(30);
   const [state, setState] = useState<{ data: AIUsageSummary | null; errorDays: number | null }>({
@@ -41,17 +41,17 @@ export default function AiUsageCard() {
     <section className="settings-section" aria-label="Consumo da IA">
       <h2 className="settings-section-title">Consumo da IA</h2>
       <label className="field" style={{ maxWidth: 220 }}>
-        Periodo
+        Período
         <select className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}>
           {PERIODS.map((period) => (
             <option key={period} value={period}>
-              Ultimos {period} dias
+              Últimos {period} dias
             </option>
           ))}
         </select>
       </label>
 
-      {state.errorDays === days && <p className="auth-error">Nao foi possivel carregar o consumo.</p>}
+      {state.errorDays === days && <p className="auth-error">Não foi possível carregar o consumo.</p>}
       {!data && state.errorDays !== days && <p className="settings-section-desc">Carregando...</p>}
 
       {data && (
@@ -62,7 +62,7 @@ export default function AiUsageCard() {
             </li>
             <li>
               Tokens: <strong>{number(data.totals.input_tokens)}</strong> de entrada e{" "}
-              <strong>{number(data.totals.output_tokens)}</strong> de saida
+              <strong>{number(data.totals.output_tokens)}</strong> de saída
             </li>
             <li>
               Custo no OpenRouter: <strong>{formatUsd(data.totals.cost_usd)}</strong>
@@ -74,26 +74,26 @@ export default function AiUsageCard() {
           </ul>
           {data.totals.unpriced_questions > 0 && (
             <p className="settings-section-desc">
-              {data.totals.unpriced_questions} pergunta(s) do OpenRouter ficaram sem preco, porque o modelo nao esta na
-              lista de precos deles. O custo delas nao entra na soma. Os outros provedores nao tem custo calculado.
+              {data.totals.unpriced_questions} pergunta(s) do OpenRouter ficaram sem preço, porque o modelo não está na
+              lista de preços deles. O custo delas não entra na soma. Os outros provedores não têm custo calculado.
             </p>
           )}
 
-          <h3 className="usage-subtitle">Orcamento do mes (OpenRouter)</h3>
+          <h3 className="usage-subtitle">Orçamento do mês (OpenRouter)</h3>
           {data.openrouter_budget.monthly_usd === null ? (
-            <p className="settings-section-desc">Sem orcamento definido. Gasto no mes: {formatUsd(data.openrouter_budget.spent_month_usd)}.</p>
+            <p className="settings-section-desc">Sem orçamento definido. Gasto no mês: {formatUsd(data.openrouter_budget.spent_month_usd)}.</p>
           ) : (
             <p className={data.openrouter_budget.blocked ? "auth-error" : "settings-section-desc"}>
-              Gasto no mes: {formatUsd(data.openrouter_budget.spent_month_usd)} de {formatUsd(data.openrouter_budget.monthly_usd)}
+              Gasto no mês: {formatUsd(data.openrouter_budget.spent_month_usd)} de {formatUsd(data.openrouter_budget.monthly_usd)}
               {data.openrouter_budget.remaining_usd !== null && ` (restam ${formatUsd(data.openrouter_budget.remaining_usd)})`}.
               {data.openrouter_budget.blocked &&
-                " Orcamento atingido: o chat nao responde pelo OpenRouter ate o proximo mes ou ate o valor ser aumentado."}
+                " Orçamento atingido: o chat não responde pelo OpenRouter até o próximo mês ou até o valor ser aumentado."}
             </p>
           )}
 
           <h3 className="usage-subtitle">Por pessoa</h3>
           {data.by_user.length === 0 ? (
-            <p className="settings-section-desc">Nenhuma pergunta no periodo.</p>
+            <p className="settings-section-desc">Nenhuma pergunta no período.</p>
           ) : (
             <>
             <div className="chat-table-wrap">
@@ -102,14 +102,14 @@ export default function AiUsageCard() {
                   <tr>
                     <th>Pessoa</th>
                     <th className="chat-table-number">Perguntas</th>
-                    <th className="chat-table-number">Tokens (entrada / saida)</th>
+                    <th className="chat-table-number">Tokens (entrada / saída)</th>
                     <th className="chat-table-number">Custo</th>
                   </tr>
                 </thead>
                 <tbody>
                   {pagination.pageItems.map((row) => (
                     <tr key={`${row.user_id}-${row.email}`}>
-                      <td>{row.email ?? "Conta excluida"}</td>
+                      <td>{row.email ?? "Conta excluída"}</td>
                       <td className="chat-table-number">{number(row.questions)}</td>
                       <td className="chat-table-number">
                         {number(row.input_tokens)} / {number(row.output_tokens)}
@@ -132,7 +132,7 @@ export default function AiUsageCard() {
 
           <h3 className="usage-subtitle">Por modelo</h3>
           {data.by_model.length === 0 ? (
-            <p className="settings-section-desc">Nenhuma pergunta no periodo.</p>
+            <p className="settings-section-desc">Nenhuma pergunta no período.</p>
           ) : (
             <div className="chat-table-wrap">
               <table className="chat-table">

@@ -12,6 +12,14 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.55.7 - 2026-12-01 - Acentos na tela de Consumo da IA
+- A janela **Consumo da IA** (Administração > IA) agora está toda com acento: "Período", "Últimos 30 dias", "Orçamento do mês", "saída", "Não foi possível carregar o consumo" e os avisos sobre preço e orçamento atingido.
+- Mudança só de texto (frontend): sem mudança de banco, de permissões ou de comportamento.
+
+![A janela Consumo da IA com os textos acentuados, o consumo por pessoa e o controle de linhas por página (dados fictícios)](img/consumo-da-ia.jpg)
+
+![A janela Sincronizar do Power BI, com a escolha dos workspaces que entram no portal (dados fictícios)](img/janela-sincronizar.jpg)
+
 ## 1.55.6 - 2026-11-30 - Escolher quantas linhas ver na Auditoria e nos Relatórios
 - A **Auditoria** (aba Registros) e a lista de itens do módulo **Relatórios** ganharam o controle **Linhas por página** (10, 20, 50 ou 100) no fim da tabela, igual ao das outras tabelas. Antes mostravam sempre 25 linhas.
 - Em Relatórios, o rodapé agora aparece **sempre que há linhas**, e não só quando passava de uma página.

@@ -60,7 +60,7 @@ describe("AiUsageCard", () => {
     await screen.findByText("Perguntas:");
 
     expect(screen.getByText("ana@example.com")).toBeTruthy();
-    expect(screen.getByText("Conta excluida")).toBeTruthy();
+    expect(screen.getByText("Conta excluída")).toBeTruthy();
   });
 
   it("custo por modelo so aparece para o OpenRouter", async () => {
@@ -79,7 +79,7 @@ describe("AiUsageCard", () => {
     getUsage.mockResolvedValue(resumo());
     render(<AiUsageCard />);
 
-    expect(await screen.findByText(/Sem orcamento definido\. Gasto no mes: US\$ 0,00012\./)).toBeTruthy();
+    expect(await screen.findByText(/Sem orçamento definido\. Gasto no mês: US\$ 0,00012\./)).toBeTruthy();
   });
 
   it("com orcamento mostra gasto, limite e o que resta", async () => {
@@ -88,8 +88,8 @@ describe("AiUsageCard", () => {
     );
     render(<AiUsageCard />);
 
-    expect(await screen.findByText(/Gasto no mes: US\$ 2,50 de US\$ 10,00 \(restam US\$ 7,50\)/)).toBeTruthy();
-    expect(screen.queryByText(/Orcamento atingido/)).toBeNull();
+    expect(await screen.findByText(/Gasto no mês: US\$ 2,50 de US\$ 10,00 \(restam US\$ 7,50\)/)).toBeTruthy();
+    expect(screen.queryByText(/Orçamento atingido/)).toBeNull();
   });
 
   it("orcamento estourado vem como aviso", async () => {
@@ -98,14 +98,14 @@ describe("AiUsageCard", () => {
     );
     render(<AiUsageCard />);
 
-    expect((await screen.findByText(/Orcamento atingido/)).className).toContain("auth-error");
+    expect((await screen.findByText(/Orçamento atingido/)).className).toContain("auth-error");
   });
 
   it("avisa das perguntas do OpenRouter sem preco", async () => {
     getUsage.mockResolvedValue(resumo({ totals: totais({ questions: 3, unpriced_questions: 2 }) }));
     render(<AiUsageCard />);
 
-    expect(await screen.findByText(/2 pergunta\(s\) do OpenRouter ficaram sem preco/)).toBeTruthy();
+    expect(await screen.findByText(/2 pergunta\(s\) do OpenRouter ficaram sem preço/)).toBeTruthy();
   });
 
   it("trocar o periodo busca de novo e mostra Carregando ate chegar", async () => {
@@ -113,7 +113,7 @@ describe("AiUsageCard", () => {
     render(<AiUsageCard />);
     await screen.findByText("Perguntas:");
 
-    fireEvent.change(screen.getByLabelText("Periodo"), { target: { value: "7" } });
+    fireEvent.change(screen.getByLabelText("Período"), { target: { value: "7" } });
 
     expect(screen.getByText("Carregando...")).toBeTruthy();
     await waitFor(() => expect(getUsage).toHaveBeenLastCalledWith(7));
@@ -125,14 +125,14 @@ describe("AiUsageCard", () => {
     render(<AiUsageCard />);
     await screen.findByText("Perguntas:");
 
-    expect(screen.getAllByText("Nenhuma pergunta no periodo.")).toHaveLength(2);
+    expect(screen.getAllByText("Nenhuma pergunta no período.")).toHaveLength(2);
   });
 
   it("avisa quando nao consegue carregar", async () => {
     getUsage.mockRejectedValue(new Error("403"));
     render(<AiUsageCard />);
 
-    expect(await screen.findByText("Nao foi possivel carregar o consumo.")).toBeTruthy();
+    expect(await screen.findByText("Não foi possível carregar o consumo.")).toBeTruthy();
   });
 });
 
