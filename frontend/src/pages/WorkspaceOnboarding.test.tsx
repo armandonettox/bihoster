@@ -46,7 +46,7 @@ describe("WorkspaceOnboarding - textos da marca", () => {
   it("quem pode criar coleção vê o formulário de criar e não a mensagem personalizada", () => {
     abrir({ no_access_message: "Falta alguém liberar uma coleção." }, true);
 
-    expect(screen.getByRole("button", { name: "Criar colecao" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Criar coleção" })).toBeTruthy();
     expect(screen.queryByText("Falta alguém liberar uma coleção.")).toBeNull();
   });
 

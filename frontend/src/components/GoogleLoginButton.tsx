@@ -56,7 +56,7 @@ export default function GoogleLoginButton({
   if (loadFailed) {
     return (
       <p style={{ fontSize: 12, color: "var(--color-text-muted)", textAlign: "center" }}>
-        Nao foi possivel carregar o login do Google (verifique bloqueadores/rede). Use email e senha.
+        Não foi possível carregar o login do Google (verifique bloqueadores/rede). Use email e senha.
       </p>
     );
   }

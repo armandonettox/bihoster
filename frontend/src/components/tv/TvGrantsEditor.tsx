@@ -37,7 +37,7 @@ export default function TvGrantsEditor({ tvId }: { tvId: number }) {
         setSaved(JSON.stringify(loaded.map((g) => [subjectKey(g), g.level]).sort()));
         setPeople(all);
       })
-      .catch((err) => setError(extractErrorMessage(err) || "Nao foi possivel carregar as permissoes da TV."));
+      .catch((err) => setError(extractErrorMessage(err) || "Não foi possível carregar as permissoes da TV."));
   }, [tvId]);
 
   const dirty = useMemo(
@@ -76,7 +76,7 @@ export default function TvGrantsEditor({ tvId }: { tvId: number }) {
       setSaved(JSON.stringify(result.map((g) => [subjectKey(g), g.level]).sort()));
       showToast("Permissões da TV salvas.");
     } catch (err) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel salvar as permissoes.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível salvar as permissoes.", "error");
     } finally {
       setBusy(false);
     }

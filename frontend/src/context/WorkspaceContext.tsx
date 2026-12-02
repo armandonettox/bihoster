@@ -47,7 +47,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     reload()
-      .catch(() => showToast("Nao foi possivel carregar suas colecoes.", "error"))
+      .catch(() => showToast("Não foi possível carregar suas coleções.", "error"))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reload]);

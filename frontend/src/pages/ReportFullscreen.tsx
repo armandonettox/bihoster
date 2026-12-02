@@ -73,7 +73,7 @@ export default function ReportFullscreen() {
         if (!cancelled) setReport(data);
       })
       .catch((err) => {
-        if (!cancelled) setError(extractErrorMessage(err) || "Nao foi possivel abrir o relatorio.");
+        if (!cancelled) setError(extractErrorMessage(err) || "Não foi possível abrir o relatorio.");
       });
     return () => {
       cancelled = true;

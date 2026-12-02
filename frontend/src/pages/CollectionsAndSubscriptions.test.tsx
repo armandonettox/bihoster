@@ -28,7 +28,7 @@ function abrir(url: string, globais: string[], carregando = false) {
   );
 }
 
-describe("pagina de Colecoes", () => {
+describe("pagina de Coleções", () => {
   it("quem pode ver todas as colecoes ve o titulo e a lista", () => {
     abrir("/collections", ["colecao.todas"]);
 

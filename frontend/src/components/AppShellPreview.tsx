@@ -74,12 +74,12 @@ export default function AppShellPreview({
                     </div>
                   </div>
                   <div className="sidebar-section">
-                    <p className="sidebar-section-title">Colecoes</p>
+                    <p className="sidebar-section-title">Coleções</p>
                     <div className="tree-item tree-item-active">
-                      <span className="tree-item-link">Colecao ativa</span>
+                      <span className="tree-item-link">Coleção ativa</span>
                     </div>
                     <div className="tree-item">
-                      <span className="tree-item-link">Outra colecao</span>
+                      <span className="tree-item-link">Outra coleção</span>
                     </div>
                   </div>
                 </div>

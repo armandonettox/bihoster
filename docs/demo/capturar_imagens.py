@@ -162,6 +162,11 @@ def shot_sync_window(page):
     page.wait_for_timeout(1500)
 
 
+def shot_home_accents(page):
+    page.goto(WEB + "/")
+    page.wait_for_timeout(2500)
+
+
 # (nome do arquivo, versao, largura e altura da tela, funcao que chega na tela)
 SHOTS = [
     ("relatorios-workspaces", "1.47.0", (1280, 720), shot_workspaces),
@@ -181,6 +186,7 @@ SHOTS = [
     ("relatorios-linhas-por-pagina", "1.55.6", (1280, 900), shot_paged_reports),
     ("consumo-da-ia", "1.55.7", (1280, 1000), shot_ai_usage),
     ("janela-sincronizar", "1.55.7", (1280, 900), shot_sync_window),
+    ("inicio-com-acentos", "1.55.8", (1280, 760), shot_home_accents),
 ]
 
 

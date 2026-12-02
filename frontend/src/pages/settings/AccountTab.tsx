@@ -20,7 +20,7 @@ function GoogleLogo() {
 }
 
 const GOOGLE_LOCKED_HINT =
-  "Nao e possivel editar: o seu login e feito pelo Google, entao esta informacao vem da sua conta Google.";
+  "Não é possível editar: o seu login é feito pelo Google, então esta informação vem da sua conta Google.";
 
 export default function AccountTab() {
   const { user, updateName, changePassword } = useAuth();
@@ -52,7 +52,7 @@ export default function AccountTab() {
       setName(trimmedName);
       showToast("Nome atualizado.");
     } catch (err: unknown) {
-      setNameError(extractErrorMessage(err) || "Nao foi possivel salvar o nome.");
+      setNameError(extractErrorMessage(err) || "Não foi possível salvar o nome.");
     } finally {
       setSavingName(false);
     }
@@ -74,7 +74,7 @@ export default function AccountTab() {
       setConfirmPassword("");
       showToast("Senha alterada. Outras sessoes abertas com a senha antiga foram encerradas.");
     } catch (err: unknown) {
-      setPasswordError(extractErrorMessage(err) || "Nao foi possivel alterar a senha.");
+      setPasswordError(extractErrorMessage(err) || "Não foi possível alterar a senha.");
     } finally {
       setSavingPassword(false);
     }
@@ -102,8 +102,8 @@ export default function AccountTab() {
         <h2 className="settings-section-title">Meus dados</h2>
         <p className="settings-section-desc">
           {viaGoogle
-            ? "O nome e o email vem da sua conta Google e nao podem ser alterados aqui."
-            : "O nome aparece no menu da conta e nas listas de membros. O email identifica a sua conta e nao pode ser alterado aqui."}
+            ? "O nome e o email vêm da sua conta Google e não podem ser alterados aqui."
+            : "O nome aparece no menu da conta e nas listas de membros. O email identifica a sua conta e não pode ser alterado aqui."}
         </p>
 
         <form onSubmit={handleSaveName} style={{ maxWidth: 420, display: "flex", flexDirection: "column", gap: 12 }}>
@@ -122,7 +122,7 @@ export default function AccountTab() {
           </label>
           <label
             className="field"
-            title={viaGoogle ? GOOGLE_LOCKED_HINT : "O email identifica a sua conta e nao pode ser alterado."}
+            title={viaGoogle ? GOOGLE_LOCKED_HINT : "O email identifica a sua conta e não pode ser alterado."}
           >
             Email
             <input className="input" value={user?.email ?? ""} readOnly disabled />
@@ -203,7 +203,7 @@ export default function AccountTab() {
           </>
         ) : (
           <p className="settings-section-desc">
-            A sua conta entra pelo Google, entao nao ha senha do BIHoster para trocar. A senha e gerenciada na sua
+            A sua conta entra pelo Google, então não há senha do BIHoster para trocar. A senha é gerenciada na sua
             conta Google.
           </p>
         )}

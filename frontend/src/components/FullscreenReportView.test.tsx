@@ -27,7 +27,7 @@ describe("FullscreenReportView", () => {
   it("nao mostra mais o nome da colecao no cabecalho", () => {
     abrir();
 
-    expect(screen.queryByText("Colecao Vendas")).toBeNull();
+    expect(screen.queryByText("Coleção Vendas")).toBeNull();
   });
 
   it("a seta para a frente passa para o proximo relatorio", () => {

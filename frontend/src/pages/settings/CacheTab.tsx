@@ -58,7 +58,7 @@ function CacheWarmupModal({
       showToast("Configuracoes de cache salvas.");
       onClose();
     } catch (err) {
-      setError(extractErrorMessage(err) || "Nao foi possivel salvar.");
+      setError(extractErrorMessage(err) || "Não foi possível salvar.");
     } finally {
       setSaving(false);
     }
@@ -140,7 +140,7 @@ function CacheOptionsModal({ settings, onSaved, onClose }: { settings: AppSettin
       showToast("Opcoes de cache salvas.");
       onClose();
     } catch (err) {
-      setError(extractErrorMessage(err) || "Nao foi possivel salvar.");
+      setError(extractErrorMessage(err) || "Não foi possível salvar.");
     } finally {
       setSaving(false);
     }
@@ -199,7 +199,7 @@ function OpeningsBody() {
     capacityApi.getOpenings(24).then(setData).catch(() => setFailed(true));
   }, []);
 
-  if (failed) return <p className="auth-error" role="alert">Nao foi possivel carregar as aberturas.</p>;
+  if (failed) return <p className="auth-error" role="alert">Não foi possível carregar as aberturas.</p>;
   if (!data) return <p className="field-hint">Carregando...</p>;
   if (data.reports.length === 0) return <p className="field-hint">Nenhum relatorio foi aberto nas ultimas {data.hours} horas.</p>;
   const hoursList = Array.from(new Set(data.reports.flatMap((r) => Object.keys(r.by_hour)))).sort();
@@ -271,7 +271,7 @@ function QueryCacheBody() {
 
 /** Os números do cache e o estado da tarefa de aquecimento, que se atualizam sozinhos */
 function CacheStatusBody({ stats }: { stats: CacheStats | null }) {
-  if (!stats) return <p style={{ color: "var(--color-text-muted)" }}>Nao foi possivel carregar o status.</p>;
+  if (!stats) return <p style={{ color: "var(--color-text-muted)" }}>Não foi possível carregar o status.</p>;
   return (
     <>
       <p className="field-hint" style={{ marginTop: 0 }}>Atualiza a cada 30s</p>
@@ -352,7 +352,7 @@ export default function CacheTab() {
       setStats(freshStats);
       showToast("Cache limpo. Os tokens serao gerados novamente ao proximo acesso.");
     } catch (err) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel limpar o cache.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível limpar o cache.", "error");
     } finally {
       setResetting(false);
     }
@@ -461,7 +461,7 @@ export default function CacheTab() {
                 setSettings(await settingsApi.updateSettings({ capacity_control_enabled: value }));
                 showToast(value ? "Controle da capacidade permitido." : "Controle da capacidade desligado.");
               } catch (err) {
-                showToast(extractErrorMessage(err) || "Nao foi possivel salvar.", "error");
+                showToast(extractErrorMessage(err) || "Não foi possível salvar.", "error");
               }
             }}
           />

@@ -105,7 +105,7 @@ export default function GroupsPermissionsView({ groups, users, invites, grants, 
       onChanged();
       showToast("Grupo excluido.");
     } catch (err: any) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel excluir o grupo.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível excluir o grupo.", "error");
     }
   }
 
@@ -115,7 +115,7 @@ export default function GroupsPermissionsView({ groups, users, invites, grants, 
       onChanged();
       showToast("Membro removido do grupo.");
     } catch (err: any) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel remover do grupo.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível remover do grupo.", "error");
     }
   }
 
@@ -125,7 +125,7 @@ export default function GroupsPermissionsView({ groups, users, invites, grants, 
       onChanged();
       showToast("Convite cancelado.");
     } catch (err: any) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel cancelar o convite.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível cancelar o convite.", "error");
     }
   }
 

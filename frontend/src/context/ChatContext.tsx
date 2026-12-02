@@ -111,7 +111,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     try {
       setConversations(await chatApi.listConversations());
     } catch {
-      showToast("Nao foi possivel carregar o historico.", "error");
+      showToast("Não foi possível carregar o historico.", "error");
     }
   }
 
@@ -151,7 +151,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         {
           key: newKey(),
           role: "assistant",
-          content: extractErrorMessage(err) || "Nao foi possivel obter a resposta. Tente de novo.",
+          content: extractErrorMessage(err) || "Não foi possível obter a resposta. Tente de novo.",
           error: true,
         },
       ]);
@@ -182,7 +182,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         })),
       );
     } catch (err: any) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel abrir a conversa.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível abrir a conversa.", "error");
     }
   }
 
@@ -193,7 +193,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       await loadConversations();
       showToast("Conversa apagada.");
     } catch (err: any) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel apagar a conversa.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível apagar a conversa.", "error");
     }
   }
 
@@ -204,7 +204,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       setConversations([]);
       showToast("Historico apagado.");
     } catch (err: any) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel apagar o historico.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível apagar o historico.", "error");
     }
   }
 

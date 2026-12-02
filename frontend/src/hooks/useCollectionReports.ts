@@ -31,7 +31,7 @@ export function useCollectionReports(workspaceId: number | undefined) {
     try {
       await loadReports();
     } catch {
-      showToast("Nao foi possivel atualizar a lista de relatorios.", "error");
+      showToast("Não foi possível atualizar a lista de relatórios.", "error");
     }
   }, [loadReports, showToast]);
 
@@ -39,7 +39,7 @@ export function useCollectionReports(workspaceId: number | undefined) {
     setLoading(true);
     setActiveReportId(null);
     loadReports()
-      .catch(() => showToast("Nao foi possivel carregar os relatorios desta colecao.", "error"))
+      .catch(() => showToast("Não foi possível carregar os relatórios desta coleção.", "error"))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadReports]);
@@ -53,14 +53,14 @@ export function useCollectionReports(workspaceId: number | undefined) {
     try {
       await reportsApi.deleteReport(workspaceId, reportId);
     } catch (err: any) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel excluir o relatorio.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível excluir o relatório.", "error");
       return;
     }
     if (activeReportId === reportId) setActiveReportId(null);
     // O servidor ja confirmou: tira da lista na hora, sem esperar uma segunda ida a rede, e
     // recarrega em segundo plano so pra alinhar com o servidor.
     setReports((current) => current.filter((r) => r.id !== reportId));
-    showToast("Relatorio excluido.");
+    showToast("Relatório excluído.");
     refreshReports();
   }
 
@@ -73,7 +73,7 @@ export function useCollectionReports(workspaceId: number | undefined) {
     try {
       setReports(await reportsApi.moveReport(workspaceId, report.id, direction));
     } catch (err: any) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel mudar a ordem do relatorio.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível mudar a ordem do relatório.", "error");
     } finally {
       setMovingReportId(null);
     }

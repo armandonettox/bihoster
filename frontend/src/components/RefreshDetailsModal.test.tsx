@@ -128,7 +128,7 @@ describe("RefreshDetailsModal", () => {
     getInfo.mockRejectedValueOnce(new Error("502"));
     renderModal();
 
-    expect(await screen.findByText(/Nao foi possivel carregar/)).toBeTruthy();
+    expect(await screen.findByText(/Não foi possível carregar/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
 

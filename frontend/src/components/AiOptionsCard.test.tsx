@@ -56,7 +56,7 @@ describe("AiOptionsCard - carregar", () => {
     get.mockRejectedValue(new Error("403"));
     render(<AiOptionsCard />);
 
-    expect(await screen.findByText("Nao foi possivel carregar as opcoes do chat.")).toBeTruthy();
+    expect(await screen.findByText("Não foi possível carregar as opcoes do chat.")).toBeTruthy();
   });
 });
 

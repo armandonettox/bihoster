@@ -8,7 +8,7 @@ const RELATORIO = makeReport(5, { name: "Vendas" });
 // Sem nenhuma funcao de acao, o menu so tem os favoritos: cada item aparece so quando a tela entrega a funcao dele
 function abrir(props: Partial<Parameters<typeof ReportActionsMenu>[0]> = {}) {
   render(<ReportActionsMenu report={RELATORIO} isFavorite={false} onToggleFavorite={vi.fn()} {...props} />);
-  fireEvent.click(screen.getByLabelText("Mais opcoes"));
+  fireEvent.click(screen.getByLabelText("Mais opções"));
 }
 
 describe("ReportActionsMenu", () => {
@@ -77,7 +77,7 @@ describe("ReportActionsMenu", () => {
     fireEvent.click(screen.getByRole("button", { name: "Editar" }));
     expect(editar).toHaveBeenCalledWith(RELATORIO);
 
-    fireEvent.click(screen.getByLabelText("Mais opcoes"));
+    fireEvent.click(screen.getByLabelText("Mais opções"));
     fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
     expect(excluir).toHaveBeenCalledWith(RELATORIO.id);
   });

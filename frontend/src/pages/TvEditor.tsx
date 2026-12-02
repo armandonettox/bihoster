@@ -84,7 +84,7 @@ export default function TvEditor() {
       showToast("Nome da TV salvo.");
     } catch (err) {
       setName(tv!.name);
-      showToast(extractErrorMessage(err) || "Nao foi possivel salvar o nome.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível salvar o nome.", "error");
     }
   }
 
@@ -95,7 +95,7 @@ export default function TvEditor() {
       setTv((current) => (current ? { ...current, refresh_minutes: detail.refresh_minutes } : current));
       showToast("Atualização dos dados salva.");
     } catch (err) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel salvar a atualizacao dos dados.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível salvar a atualizacao dos dados.", "error");
     }
   }
 
@@ -106,7 +106,7 @@ export default function TvEditor() {
       setTv((current) => (current ? { ...current, session_hours: detail.session_hours } : current));
       showToast("Tempo de conexão salvo.");
     } catch (err) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel salvar o tempo de conexao.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível salvar o tempo de conexao.", "error");
     }
   }
 
@@ -115,7 +115,7 @@ export default function TvEditor() {
       await copyText(link);
       showToast("Link da TV copiado.");
     } catch {
-      showToast("Nao foi possivel copiar. Selecione o link e copie na mao.", "error");
+      showToast("Não foi possível copiar. Selecione o link e copie na mao.", "error");
     }
   }
 
@@ -125,7 +125,7 @@ export default function TvEditor() {
       apply(await replaceTvItems(id, inputsFromDrafts(drafts)));
       showToast("Programação da TV salva.");
     } catch (err) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel salvar a programacao.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível salvar a programacao.", "error");
     } finally {
       setSavingItems(false);
     }
@@ -149,7 +149,7 @@ export default function TvEditor() {
         navigate("/tv");
       }
     } catch (err) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel concluir a acao.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível concluir a acao.", "error");
     }
   }
 

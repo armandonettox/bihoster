@@ -95,13 +95,13 @@ describe("PowerBiConnectionsSection: permissoes por conta", () => {
   it("so quem edita permissoes tem Gerenciar permissoes no menu da conta, e abre o painel dela", async () => {
     const { unmount } = renderSection({ global_permissions: ["conexao.ver"] });
     await screen.findByTestId("agenda-1");
-    fireEvent.click(within(screen.getByText("Conta A").closest(".card") as HTMLElement).getByRole("button", { name: "Mais opcoes" }));
+    fireEvent.click(within(screen.getByText("Conta A").closest(".card") as HTMLElement).getByRole("button", { name: "Mais opções" }));
     expect(screen.queryByText("Gerenciar permissões")).toBeNull();
     unmount();
 
     renderSection({ global_permissions: ["conexao.ver", "permissoes.editar"] });
     await screen.findByTestId("agenda-1");
-    fireEvent.click(within(screen.getByText("Conta A").closest(".card") as HTMLElement).getByRole("button", { name: "Mais opcoes" }));
+    fireEvent.click(within(screen.getByText("Conta A").closest(".card") as HTMLElement).getByRole("button", { name: "Mais opções" }));
     fireEvent.click(await screen.findByText("Gerenciar permissões"));
 
     await waitFor(() => expect(screen.getByTestId("painel").textContent).toBe("connection:Conta A"));

@@ -47,7 +47,7 @@ describe("AppsMenu", () => {
     expect(screen.queryByRole("button", { name: "Módulos" })).toBeNull();
   });
 
-  it.each([["relatorio.catalogo"], ["modelo.catalogo"], ["membros.ver"], ["permissoes.editar"]])("quem tem %s ve Relatorios, o modulo unico, que abre /catalog", (permissao) => {
+  it.each([["relatorio.catalogo"], ["modelo.catalogo"], ["membros.ver"], ["permissoes.editar"]])("quem tem %s ve Relatórios, o modulo unico, que abre /catalog", (permissao) => {
     renderMenu([permissao]);
     openMenu();
 
@@ -58,7 +58,7 @@ describe("AppsMenu", () => {
     expect(mocks.navigate).toHaveBeenCalledWith("/catalog");
   });
 
-  it("quem so recebeu um relatorio ou um modelo direto tambem ve Relatorios", () => {
+  it("quem so recebeu um relatorio ou um modelo direto tambem ve Relatórios", () => {
     const me: MyAccess = { is_admin: false, global_permissions: [], workspace_permissions: {}, report_permissions: { "7": ["relatorio.ver"] } };
     const { unmount } = render(
       <AccessContext.Provider value={buildAccess(me)}>
@@ -79,7 +79,7 @@ describe("AppsMenu", () => {
     expect(screen.getByRole("button", { name: "Relatórios" })).toBeTruthy();
   });
 
-  it("quem so tem acesso a uma colecao nao ve Relatorios", () => {
+  it("quem so tem acesso a uma colecao nao ve Relatórios", () => {
     renderMenu([], { colecoes: { "1": ["colecao.ver"] } });
 
     expect(screen.queryByRole("button", { name: "Módulos" })).toBeNull();

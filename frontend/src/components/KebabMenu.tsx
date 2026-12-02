@@ -74,8 +74,8 @@ export default function KebabMenu({
         ref={triggerRef}
         className="kebab-menu-trigger"
         onClick={toggle}
-        title="Mais opcoes"
-        aria-label="Mais opcoes"
+        title="Mais opções"
+        aria-label="Mais opções"
         aria-haspopup="true"
         aria-expanded={open}
       >

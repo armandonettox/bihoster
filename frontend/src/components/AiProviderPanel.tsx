@@ -58,7 +58,7 @@ export default function AiProviderPanel({ provider, onSaved, models, onModels }:
       onSaved(saved);
       showToast(`${provider.label} salvo.`);
     } catch (err: any) {
-      setError(extractErrorMessage(err) || "Nao foi possivel salvar.");
+      setError(extractErrorMessage(err) || "Não foi possível salvar.");
     } finally {
       setSaving(false);
     }
@@ -71,7 +71,7 @@ export default function AiProviderPanel({ provider, onSaved, models, onModels }:
       const result = await aiApi.testAIProvider(provider.provider);
       setTestResult({ ok: true, text: `Conexao ok com o modelo ${result.model} (${result.latency_ms} ms).` });
     } catch (err: any) {
-      setTestResult({ ok: false, text: extractErrorMessage(err) || "Nao foi possivel testar a conexao." });
+      setTestResult({ ok: false, text: extractErrorMessage(err) || "Não foi possível testar a conexao." });
     } finally {
       setTesting(false);
     }

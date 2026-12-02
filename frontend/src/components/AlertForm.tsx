@@ -86,7 +86,7 @@ export default function AlertForm({
         ) : measures.length === 0 ? (
           <>
             <p style={{ margin: "4px 0", fontSize: 13, color: "var(--color-text-muted)" }}>
-              Nao foi possivel listar as medidas do relatorio. Digite o nome exato da medida.
+              Não foi possível listar as medidas do relatorio. Digite o nome exato da medida.
             </p>
             <input
               className="input"

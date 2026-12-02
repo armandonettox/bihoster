@@ -25,7 +25,7 @@ export default function WorkspaceOnboarding() {
       await workspacesApi.createWorkspace({ name });
       await reload();
     } catch (err: any) {
-      setError(extractErrorMessage(err) || "Nao foi possivel criar a colecao.");
+      setError(extractErrorMessage(err) || "Não foi possível criar a coleção.");
     } finally {
       setLoading(false);
     }
@@ -48,7 +48,7 @@ export default function WorkspaceOnboarding() {
 
         {canCreateCollection ? (
           <form onSubmit={handleSubmit}>
-            <p className="auth-subtitle">Voce ainda nao tem acesso a nenhuma colecao. Crie uma nova para comecar.</p>
+            <p className="auth-subtitle">Você ainda não tem acesso a nenhuma coleção. Crie uma nova para começar.</p>
             <label className="field">
               Nome da colecao
               <input
@@ -62,7 +62,7 @@ export default function WorkspaceOnboarding() {
             </label>
             {error && <p className="auth-error">{error}</p>}
             <button type="submit" className="btn btn-primary btn-block" disabled={loading} style={{ marginTop: 8 }}>
-              {loading ? "Criando..." : "Criar colecao"}
+              {loading ? "Criando..." : "Criar coleção"}
             </button>
           </form>
         ) : (

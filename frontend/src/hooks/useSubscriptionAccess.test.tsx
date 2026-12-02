@@ -19,7 +19,7 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 // O que a pessoa tem na colecao WS; "colecao.ver" ja vem junto
-function naColecao(...chaves: string[]): MyAccess {
+function naColeção(...chaves: string[]): MyAccess {
   return { is_admin: false, global_permissions: [], workspace_permissions: { [String(WS)]: ["colecao.ver", ...chaves] } };
 }
 
@@ -47,7 +47,7 @@ async function esperarStatus() {
 
 beforeEach(() => {
   mocks.user = { id: 1 };
-  mocks.me = naColecao(...PERMISSOES_DE_EDITOR, "assinatura.qualquer-dominio");
+  mocks.me = naColeção(...PERMISSOES_DE_EDITOR, "assinatura.qualquer-dominio");
   getEmailStatus.mockReset();
   getEmailStatus.mockResolvedValue({ configured: true, allowed_domains: [] });
 });
@@ -70,7 +70,7 @@ describe("useSubscriptionAccess", () => {
   });
 
   it("sem a permissao de qualquer dominio e sem lista de dominios, ve as assinaturas mas nao cria, edita nem envia", async () => {
-    mocks.me = naColecao(...PERMISSOES_DE_EDITOR);
+    mocks.me = naColeção(...PERMISSOES_DE_EDITOR);
     const { result } = usar();
 
     await esperarStatus();
@@ -82,7 +82,7 @@ describe("useSubscriptionAccess", () => {
   });
 
   it("com lista de dominios o editor cria, e recebe a lista", async () => {
-    mocks.me = naColecao(...PERMISSOES_DE_EDITOR);
+    mocks.me = naColeção(...PERMISSOES_DE_EDITOR);
     getEmailStatus.mockResolvedValue({ configured: true, allowed_domains: ["empresa.com"] });
     const { result } = usar();
 
@@ -93,7 +93,7 @@ describe("useSubscriptionAccess", () => {
   });
 
   it("leitor nao ve nada e nem consulta o servidor", () => {
-    mocks.me = naColecao();
+    mocks.me = naColeção();
     const { result } = usar();
 
     expect(result.current.canSubscribe).toBe(false);
@@ -102,7 +102,7 @@ describe("useSubscriptionAccess", () => {
   });
 
   it("cada acao segue a sua permissao: so ver nao da criar, editar, excluir nem enviar", async () => {
-    mocks.me = naColecao("assinatura.ver", "alerta.ver");
+    mocks.me = naColeção("assinatura.ver", "alerta.ver");
     const { result } = usar();
 
     await esperarStatus();
@@ -113,7 +113,7 @@ describe("useSubscriptionAccess", () => {
   });
 
   it("assinaturas e alertas sao independentes", async () => {
-    mocks.me = naColecao("assinatura.ver");
+    mocks.me = naColeção("assinatura.ver");
     const { result } = usar();
 
     await esperarStatus();

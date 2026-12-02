@@ -260,7 +260,7 @@ function AddReport({ onAdd }: { onAdd: (draft: DraftItem) => void }) {
   useEffect(() => {
     listTvReports()
       .then(setReports)
-      .catch((err) => setError(extractErrorMessage(err) || "Nao foi possivel listar os relatorios."));
+      .catch((err) => setError(extractErrorMessage(err) || "Não foi possível listar os relatorios."));
   }, []);
 
   useEffect(() => {
@@ -294,7 +294,7 @@ function AddReport({ onAdd }: { onAdd: (draft: DraftItem) => void }) {
       .catch((err) => {
         if (!cancelled) {
           setPages([]);
-          setError(extractErrorMessage(err) || "Nao foi possivel listar as paginas do relatorio.");
+          setError(extractErrorMessage(err) || "Não foi possível listar as paginas do relatorio.");
         }
       });
     return () => {
@@ -431,7 +431,7 @@ function AddImage({ tvId, onAdd }: { tvId: number; onAdd: (draft: DraftItem) => 
         subtitle: "",
       });
     } catch (err) {
-      setError(extractErrorMessage(err) || "Nao foi possivel enviar a imagem.");
+      setError(extractErrorMessage(err) || "Não foi possível enviar a imagem.");
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";

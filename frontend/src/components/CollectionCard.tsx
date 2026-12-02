@@ -36,9 +36,9 @@ export default function CollectionCard({
     try {
       await workspacesApi.deleteWorkspace(workspace.id);
       onChanged();
-      showToast("Colecao excluida.");
+      showToast("Coleção excluída.");
     } catch (err: any) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel excluir a colecao.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível excluir a coleção.", "error");
     } finally {
       setDeleting(false);
     }
@@ -106,7 +106,7 @@ export default function CollectionCard({
                   }}
                 >
                   <MenuIcon name="delete_forever" />
-                  {deleting ? "Excluindo..." : "Confirmar exclusao"}
+                  {deleting ? "Excluindo..." : "Confirmar exclusão"}
                 </button>
                 <button
                   className="kebab-menu-item kebab-menu-item-with-icon"

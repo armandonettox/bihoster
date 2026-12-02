@@ -118,7 +118,7 @@ describe("ChatPage - tela inicial", () => {
     list.mockRejectedValue(new Error("500"));
     renderChat();
 
-    await waitFor(() => expect(mocks.showToast).toHaveBeenCalledWith("Nao foi possivel carregar o historico.", "error"));
+    await waitFor(() => expect(mocks.showToast).toHaveBeenCalledWith("Não foi possível carregar o historico.", "error"));
   });
 });
 
@@ -233,7 +233,7 @@ describe("ChatPage - enviar", () => {
 
     fireEvent.click(botaoEnviar());
 
-    expect((await screen.findByRole("alert")).textContent).toContain("Nao foi possivel obter a resposta");
+    expect((await screen.findByRole("alert")).textContent).toContain("Não foi possível obter a resposta");
   });
 
   it("resposta sem tabela nem DAX (recusa ou bloqueio) nao mostra esses blocos", async () => {

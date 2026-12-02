@@ -140,8 +140,8 @@ export default function SearchBar() {
       <input
         ref={inputRef}
         className="input search-bar-input"
-        placeholder="Buscar relatorios e colecoes..."
-        aria-label="Buscar relatorios e colecoes"
+        placeholder="Buscar relatórios e coleções..."
+        aria-label="Buscar relatórios e coleções"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onFocus={() => query.trim() && setOpen(true)}
@@ -160,7 +160,7 @@ export default function SearchBar() {
               <div className="skeleton skeleton-line" style={{ width: "60%" }} />
             </div>
           ) : searchFailed ? (
-            <p className="search-bar-empty">Nao foi possivel buscar agora. Tente de novo.</p>
+            <p className="search-bar-empty">Não foi possível buscar agora. Tente de novo.</p>
           ) : results.length === 0 ? (
             <p className="search-bar-empty">Nenhum resultado encontrado.</p>
           ) : (
@@ -176,7 +176,7 @@ export default function SearchBar() {
               >
                 <span style={{ fontWeight: 600 }}>{highlightMatch(entry.name, query)}</span>
                 {entry.kind === "colecao" ? (
-                  <span className="badge search-bar-kind-collection">Colecao</span>
+                  <span className="badge search-bar-kind-collection">Coleção</span>
                 ) : (
                   <span className="badge badge-name">{entry.workspace_name}</span>
                 )}

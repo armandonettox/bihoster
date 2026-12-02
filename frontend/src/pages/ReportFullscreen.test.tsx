@@ -175,7 +175,7 @@ describe("ReportFullscreen - sair", () => {
   it("sair funciona mesmo quando o relatorio deu erro", async () => {
     getReport.mockRejectedValue(new Error("rede"));
     abrir(["/collection", "/collection/3/report/34"]);
-    await screen.findByText("Nao foi possivel abrir o relatorio.");
+    await screen.findByText("Não foi possível abrir o relatorio.");
 
     fireEvent.click(screen.getByRole("button", { name: "Sair da tela cheia (Esc)" }));
 

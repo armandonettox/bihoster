@@ -133,7 +133,7 @@ describe("Tvs - criar", () => {
 describe("Tvs - o menu de cada TV", () => {
   const menuDe = (nome: string) => {
     const card = screen.getByText(nome).closest("li") as HTMLElement;
-    fireEvent.click(card.querySelector("button[aria-label='Mais opcoes']") as HTMLElement);
+    fireEvent.click(card.querySelector("button[aria-label='Mais opções']") as HTMLElement);
   };
 
   it("quem pode modificar ve Editar e Excluir; quem so ve, Ver detalhes e sem Excluir", async () => {

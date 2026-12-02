@@ -75,7 +75,7 @@ export default function AiTab() {
     });
   }
 
-  if (canKeys && loadError) return <p className="auth-error">Nao foi possivel carregar as configuracoes de IA.</p>;
+  if (canKeys && loadError) return <p className="auth-error">Não foi possível carregar as configuracoes de IA.</p>;
   if (canKeys && !providers) return <SkeletonList count={3} />;
 
   const current = providers ? (providers.find((p) => p.provider === selected) ?? providers[0]) : null;

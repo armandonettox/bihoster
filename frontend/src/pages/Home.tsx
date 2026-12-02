@@ -51,8 +51,8 @@ export default function Home() {
   return (
     <div>
       <div className="settings-header">
-        <h1>Ola, {firstName(formatPersonName(user?.name ?? "")) || "tudo bem"}</h1>
-        <p>Suas colecoes, recomendacoes e relatorios recentes.</p>
+        <h1>Olá, {firstName(formatPersonName(user?.name ?? "")) || "tudo bem"}</h1>
+        <p>Suas coleções, recomendações e relatórios recentes.</p>
       </div>
       <HomeDashboard />
     </div>

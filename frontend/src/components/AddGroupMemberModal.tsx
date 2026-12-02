@@ -33,7 +33,7 @@ export default function AddGroupMemberModal({
           : "Convite criado -- a pessoa entra no grupo automaticamente quando se cadastrar."
       );
     } catch (err: any) {
-      setError(extractErrorMessage(err) || "Nao foi possivel adicionar ao grupo.");
+      setError(extractErrorMessage(err) || "Não foi possível adicionar ao grupo.");
     } finally {
       setSaving(false);
     }

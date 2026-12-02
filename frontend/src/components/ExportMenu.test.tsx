@@ -241,12 +241,12 @@ describe("ExportMenu - Excel das tabelas", () => {
   });
 
   it("erro ao exportar as tabelas aparece no aviso do canto da tela, com a janela ja fechada", async () => {
-    exportTableData.mockRejectedValue(new Error("Nao foi possivel exportar os dados."));
+    exportTableData.mockRejectedValue(new Error("Não foi possível exportar os dados."));
     await abrirJanela("Excel");
 
     fireEvent.click(confirmar());
 
-    expect((await screen.findByRole("alert")).textContent).toContain("Nao foi possivel exportar os dados.");
+    expect((await screen.findByRole("alert")).textContent).toContain("Não foi possível exportar os dados.");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -604,7 +604,7 @@ describe("ExportMenu - gerar o arquivo em segundo plano", () => {
   });
 
   it("pedido recusado pelo servidor (ex.: relatorio com RLS) mostra o motivo no aviso", async () => {
-    iniciar.mockRejectedValue({ response: { data: { detail: "Relatorios com seguranca por linha (RLS) ainda nao podem ser exportados." } } });
+    iniciar.mockRejectedValue({ response: { data: { detail: "Relatórios com seguranca por linha (RLS) ainda nao podem ser exportados." } } });
 
     await exportar("PDF");
 

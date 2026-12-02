@@ -31,7 +31,7 @@ export default function ThumbnailPickerModal({
     reportsApi
       .getReportPages(workspaceId, report.id)
       .then(setPages)
-      .catch((err) => setError(extractErrorMessage(err) || "Nao foi possivel carregar as paginas."))
+      .catch((err) => setError(extractErrorMessage(err) || "Não foi possível carregar as paginas."))
       .finally(() => setLoading(false));
   }, [workspaceId, report.id]);
 
@@ -70,7 +70,7 @@ export default function ThumbnailPickerModal({
       setJobStatus("queued");
       setJobMessage("Na fila.");
     } catch (err) {
-      setError(extractErrorMessage(err) || "Nao foi possivel iniciar a geracao.");
+      setError(extractErrorMessage(err) || "Não foi possível iniciar a geracao.");
     }
   }
 
@@ -81,7 +81,7 @@ export default function ThumbnailPickerModal({
       await reportsApi.clearThumbnail(workspaceId, report.id);
       onDone();
     } catch (err) {
-      setError(extractErrorMessage(err) || "Nao foi possivel remover o thumbnail.");
+      setError(extractErrorMessage(err) || "Não foi possível remover o thumbnail.");
       setClearing(false);
     }
   }

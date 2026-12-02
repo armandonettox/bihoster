@@ -16,7 +16,7 @@ export default function TvCodePanel({ tvId }: { tvId: number }) {
       setLeft(next.expires_in_seconds);
       setError(null);
     } catch (err) {
-      setError(extractErrorMessage(err) || "Nao foi possivel buscar o codigo.");
+      setError(extractErrorMessage(err) || "Não foi possível buscar o codigo.");
     }
   }, [tvId]);
 

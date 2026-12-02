@@ -12,6 +12,15 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.55.8 - 2026-12-02 - Acentos nas telas de entrada, Início, Coleções e Conta
+- **Login, Cadastro e Redefinir senha**: textos com acento ("Você já pode entrar", "Mínimo 8 caracteres", "Link inválido", "As senhas não coincidem").
+- **Início e Coleções**: "Olá", "Coleções", "+ Nova coleção", "Nenhuma coleção disponível", "Você ainda não visitou nenhuma coleção", avisos de exclusão e de relatório adicionado, busca e menu "Mais opções".
+- **Conta**: "Usuário", "Último login", avisos sobre senha e e-mail e a regra de senha ("A confirmação não é igual a nova senha").
+- Em **todas as telas**, as mensagens de erro "Não foi possível..." agora têm acento. As demais telas (Administração, Auditoria, TVs, chat) ainda têm textos sem acento e saem nas próximas versões.
+- Mudança só de texto (frontend): sem mudança de banco, de permissões ou de comportamento.
+
+![A tela Início com os textos acentuados: Olá, Coleções, Nova coleção e menu lateral (dados fictícios)](img/inicio-com-acentos.jpg)
+
 ## 1.55.7 - 2026-12-01 - Acentos na tela de Consumo da IA
 - A janela **Consumo da IA** (Administração > IA) agora está toda com acento: "Período", "Últimos 30 dias", "Orçamento do mês", "saída", "Não foi possível carregar o consumo" e os avisos sobre preço e orçamento atingido.
 - Mudança só de texto (frontend): sem mudança de banco, de permissões ou de comportamento.

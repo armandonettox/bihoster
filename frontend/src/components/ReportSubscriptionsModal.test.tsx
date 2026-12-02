@@ -99,7 +99,7 @@ describe("ReportSubscriptionsModal - lista", () => {
     listar.mockRejectedValue(new Error("rede"));
     await abrir();
 
-    expect(await screen.findByText("Nao foi possivel carregar as assinaturas.")).toBeTruthy();
+    expect(await screen.findByText("Não foi possível carregar as assinaturas.")).toBeTruthy();
   });
 });
 

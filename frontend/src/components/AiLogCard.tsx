@@ -69,7 +69,7 @@ export default function AiLogCard() {
       setEntries((current) => (beforeId === undefined ? data.entries : [...current, ...data.entries]));
     } catch (err: any) {
       if (request !== requestRef.current) return;
-      setError(extractErrorMessage(err) || "Nao foi possivel carregar o registro.");
+      setError(extractErrorMessage(err) || "Não foi possível carregar o registro.");
     } finally {
       if (request === requestRef.current) setLoading(false);
     }

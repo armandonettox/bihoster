@@ -21,7 +21,7 @@ export default function CreateGroupModal({ onCreated, onClose }: { onCreated: ()
       onClose();
       showToast("Grupo criado.");
     } catch (err: any) {
-      setError(extractErrorMessage(err) || "Nao foi possivel criar o grupo.");
+      setError(extractErrorMessage(err) || "Não foi possível criar o grupo.");
     } finally {
       setSaving(false);
     }

@@ -51,7 +51,7 @@ const COLECOES = [
 ];
 
 const linha = (nome: string) => screen.getByText(nome).closest(".collection-row") as HTMLElement;
-const abrirMenu = (nome: string) => fireEvent.click(within(linha(nome)).getByLabelText("Mais opcoes"));
+const abrirMenu = (nome: string) => fireEvent.click(within(linha(nome)).getByLabelText("Mais opções"));
 
 beforeEach(() => {
   mocks.showToast.mockClear();
@@ -254,14 +254,14 @@ describe("CollectionsTab - cada acao pela sua permissao na coleção", () => {
     mocks.permissoes = { "1": ["colecao.ver"], "2": ["colecao.ver"] };
     await abrir();
 
-    expect(within(linha("Comercial")).queryByLabelText("Mais opcoes")).toBeNull();
+    expect(within(linha("Comercial")).queryByLabelText("Mais opções")).toBeNull();
   });
 
   it("a permissão vale só na coleção em que foi dada", async () => {
     mocks.permissoes = { "1": EDITAR_E_EXCLUIR, "2": ["colecao.ver"] };
     await abrir();
 
-    expect(within(linha("Comercial")).queryByLabelText("Mais opcoes")).not.toBeNull();
-    expect(within(linha("Saúde")).queryByLabelText("Mais opcoes")).toBeNull();
+    expect(within(linha("Comercial")).queryByLabelText("Mais opções")).not.toBeNull();
+    expect(within(linha("Saúde")).queryByLabelText("Mais opções")).toBeNull();
   });
 });

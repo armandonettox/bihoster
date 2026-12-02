@@ -28,12 +28,12 @@ export default function AccountSummary({ user }: { user: User }) {
   const memberSince = formatDate(user.created_at, false);
   if (memberSince) rows.push({ label: "Membro desde", value: memberSince });
 
-  rows.push({ label: "Tipo de acesso", value: user.is_platform_admin ? "Administrador da plataforma" : "Usuario" });
+  rows.push({ label: "Tipo de acesso", value: user.is_platform_admin ? "Administrador da plataforma" : "Usuário" });
 
   if (user.groups && user.groups.length > 0) rows.push({ label: "Grupos", value: user.groups.join(", ") });
 
   const lastLogin = formatDate(user.last_login_at, true);
-  if (lastLogin) rows.push({ label: "Ultimo login", value: lastLogin });
+  if (lastLogin) rows.push({ label: "Último login", value: lastLogin });
 
   if (viaGoogle) {
     if (user.google_domain) {

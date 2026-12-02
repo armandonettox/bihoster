@@ -24,7 +24,7 @@ export default function Register() {
       await register(name, email, password);
       navigate("/login");
     } catch (err: any) {
-      setError(extractErrorMessage(err) || "Nao foi possivel criar a conta.");
+      setError(extractErrorMessage(err) || "Não foi possível criar a conta.");
     } finally {
       setLoading(false);
     }
@@ -38,10 +38,10 @@ export default function Register() {
         <DefaultBrandLogo className="auth-logo" />
       )}
       <h1 className="auth-title">Criar conta</h1>
-      <p className="auth-subtitle">Comece a hospedar seus relatorios</p>
+      <p className="auth-subtitle">Comece a hospedar seus relatórios</p>
 
       {registrationDisabled ? (
-        <p className="auth-error">Criacao de conta esta desabilitada nesta instancia.</p>
+        <p className="auth-error">Criação de conta esta desabilitada nesta instancia.</p>
       ) : (
       <form onSubmit={handleSubmit} className="auth-form">
         <label className="field">
@@ -66,7 +66,7 @@ export default function Register() {
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Minimo 8 caracteres"
+            placeholder="Mínimo 8 caracteres"
             minLength={8}
             required
           />

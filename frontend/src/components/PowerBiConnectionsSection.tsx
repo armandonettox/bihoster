@@ -64,7 +64,7 @@ function ConnectionForm({
       onSaved();
       onClose();
     } catch (err: any) {
-      setError(extractErrorMessage(err) || "Nao foi possivel salvar a conta.");
+      setError(extractErrorMessage(err) || "Não foi possível salvar a conta.");
     } finally {
       setSaving(false);
     }
@@ -166,7 +166,7 @@ export default function PowerBiConnectionsSection() {
       await load();
       showToast("Conta removida.");
     } catch (err: any) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel remover a conta.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível remover a conta.", "error");
     }
   }
 
@@ -180,7 +180,7 @@ export default function PowerBiConnectionsSection() {
           : "Conexao funcionando, mas a service principal nao enxerga nenhum workspace ainda."
       );
     } catch (err: any) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel conectar ao Power BI.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível conectar ao Power BI.", "error");
     } finally {
       setTestingId(null);
     }

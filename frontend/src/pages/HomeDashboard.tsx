@@ -25,7 +25,7 @@ type Tab = "collections" | "recommended" | "recent" | "favorites" | "shared";
 const HOME_VIEW_MODE_KEY = "home_view_mode";
 
 const TABS: { key: Tab; label: string }[] = [
-  { key: "collections", label: "Colecoes" },
+  { key: "collections", label: "Coleções" },
   { key: "recommended", label: "Recomendado" },
   { key: "recent", label: "Recentes" },
   { key: "favorites", label: "Favoritos" },
@@ -73,7 +73,7 @@ export default function HomeDashboard() {
         setRecent(recentList);
       })
       .catch(() => {
-        if (!cancelled) showToast("Nao foi possivel carregar os dados da pagina inicial.", "error");
+        if (!cancelled) showToast("Não foi possível carregar os dados da página inicial.", "error");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -138,10 +138,10 @@ export default function HomeDashboard() {
           {tab === "collections" && (
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-                <p style={{ color: "var(--color-text-muted)", fontSize: 14, margin: 0 }}>Colecoes que voce tem acesso.</p>
+                <p style={{ color: "var(--color-text-muted)", fontSize: 14, margin: 0 }}>Coleções que você tem acesso.</p>
                 {canCreateCollection && !creating && (
                   <button className="btn btn-secondary btn-sm" onClick={() => setCreating(true)}>
-                    + Nova colecao
+                    + Nova coleção
                   </button>
                 )}
               </div>
@@ -149,7 +149,7 @@ export default function HomeDashboard() {
               {creating && <NewCollectionModal onClose={() => setCreating(false)} />}
 
               {workspaces.length === 0 ? (
-                <p style={{ color: "var(--color-text-muted)" }}>Nenhuma colecao disponivel.</p>
+                <p style={{ color: "var(--color-text-muted)" }}>Nenhuma coleção disponível.</p>
               ) : visibleWorkspaces.length === 0 ? (
                 <>
                   <ListFilter value={collectionFilter} onChange={setCollectionFilter} total={workspaces.length} resultCount={0} />
@@ -198,7 +198,7 @@ export default function HomeDashboard() {
           {tab === "recent" && (
             <CollectionEntryList
               entries={recent}
-              emptyMessage="Voce ainda nao visitou nenhuma colecao."
+              emptyMessage="Você ainda não visitou nenhuma coleção."
               viewMode={viewMode}
               onOpen={openCollection}
             />
@@ -208,7 +208,7 @@ export default function HomeDashboard() {
             <FavoriteReportList
               reports={favorites}
               workspaces={workspaces}
-              emptyMessage="Voce ainda nao favoritou nenhum relatorio."
+              emptyMessage="Você ainda não favoritou nenhum relatório."
               viewMode={viewMode}
               onOpen={openReportCollection}
             />

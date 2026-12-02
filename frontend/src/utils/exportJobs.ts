@@ -48,7 +48,7 @@ export function startExportJob(label: string, run: (update: ProgressUpdate) => P
       setTimeout(() => dismissExportJob(id), DONE_VISIBLE_MS);
     },
     (err: unknown) => {
-      const message = extractErrorMessage(err) || (err instanceof Error && err.message) || "Nao foi possivel exportar.";
+      const message = extractErrorMessage(err) || (err instanceof Error && err.message) || "Não foi possível exportar.";
       patchJob(id, { state: "error", message, progress: null });
     },
   );

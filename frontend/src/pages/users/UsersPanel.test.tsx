@@ -270,7 +270,7 @@ describe("UsersPanel - linhas por página", () => {
     expect(nomesNaTabela()[0]).toContain("Pessoa 21");
 
     listUsers.mockResolvedValue(pessoas(20));
-    fireEvent.click(within(linha("Pessoa 21")).getByLabelText("Mais opcoes"));
+    fireEvent.click(within(linha("Pessoa 21")).getByLabelText("Mais opções"));
     fireEvent.click(screen.getByRole("button", { name: "Remover membro" }));
     fireEvent.click(screen.getByRole("button", { name: "Remover" }));
 
@@ -392,7 +392,7 @@ describe("UsersPanel - quadrado de grupos", () => {
 });
 
 describe("UsersPanel - menu dos 3 pontinhos", () => {
-  const abrirMenu = (texto: string) => fireEvent.click(within(linha(texto)).getByLabelText("Mais opcoes"));
+  const abrirMenu = (texto: string) => fireEvent.click(within(linha(texto)).getByLabelText("Mais opções"));
   const icone = (botao: HTMLElement) => botao.querySelector(".material-symbols-outlined");
 
   it("Gerar link e Remover membro têm ícone, escondido do leitor de tela", async () => {
@@ -855,14 +855,14 @@ describe("UsersPanel - permissões", () => {
     });
     await abrir([pessoa(1), pessoa(2)]);
 
-    fireEvent.click(within(linha("Pessoa 02")).getByLabelText("Mais opcoes"));
+    fireEvent.click(within(linha("Pessoa 02")).getByLabelText("Mais opções"));
     fireEvent.click(screen.getByRole("button", { name: "Editar" }));
 
     expect(await screen.findByText("Editar membro")).toBeTruthy();
     expect(vi.mocked(accessApi.getGrants)).toHaveBeenCalledWith("user", 2);
-    const verColecao = (await screen.findByLabelText(/^Ver a coleção/)) as HTMLInputElement;
-    expect(verColecao.checked).toBe(true);
-    expect(verColecao.disabled).toBe(true);
+    const verColeção = (await screen.findByLabelText(/^Ver a coleção/)) as HTMLInputElement;
+    expect(verColeção.checked).toBe(true);
+    expect(verColeção.disabled).toBe(true);
     expect(screen.getByText(/Vem do grupo Dados/)).toBeTruthy();
     // O que é só da pessoa continua livre
     expect((screen.getByLabelText(/^Excluir relatório/) as HTMLInputElement).disabled).toBe(false);
@@ -870,7 +870,7 @@ describe("UsersPanel - permissões", () => {
 });
 
 describe("UsersPanel - editar pelo menu e visão por grupo", () => {
-  const abrirMenu = (texto: string) => fireEvent.click(within(linha(texto)).getByLabelText("Mais opcoes"));
+  const abrirMenu = (texto: string) => fireEvent.click(within(linha(texto)).getByLabelText("Mais opções"));
 
   it("não há linha que expande: cada linha só tem o menu dos três pontinhos", async () => {
     await abrir([pessoa(1), pessoa(2)]);
@@ -970,7 +970,7 @@ describe("UsersPanel - editar pelo menu e visão por grupo", () => {
     vi.mocked(accessApi.getGrants).mockResolvedValue({ blocks: [{ workspace_id: null, permissions: ["ia.usar"] }], editable: true });
     await abrirPorGrupo();
 
-    fireEvent.click(within(linhaDoGrupo("Dados")).getByLabelText("Mais opcoes"));
+    fireEvent.click(within(linhaDoGrupo("Dados")).getByLabelText("Mais opções"));
     fireEvent.click(screen.getByRole("button", { name: "Editar" }));
 
     expect(await screen.findByText("Editar grupo")).toBeTruthy();
@@ -1076,7 +1076,7 @@ describe("UsersPanel - cada acao pela sua permissao", () => {
   const como = (...globais: string[]) => {
     mocks.me = { is_admin: false, global_permissions: ["membros.ver", ...globais], workspace_permissions: {} };
   };
-  const abrirMenuDe = (nome: string) => fireEvent.click(within(linha(nome)).getByLabelText("Mais opcoes"));
+  const abrirMenuDe = (nome: string) => fireEvent.click(within(linha(nome)).getByLabelText("Mais opções"));
   const botao = (nome: string) => screen.queryByRole("button", { name: nome });
 
   it("so ver os membros: sem Adicionar membro, grupos travados e menu so com Ver permissoes", async () => {
@@ -1219,7 +1219,7 @@ describe("UsersPanel - gerenciar grupos (a antiga aba Grupos agora vive aqui)", 
     fireEvent.click(screen.getByRole("button", { name: "Por grupo" }));
   }
   const linhaDoGrupo = (nome: string) => screen.getByText(nome, { selector: "strong" }).closest("tr") as HTMLElement;
-  const abrirMenuDoGrupo = (nome: string) => fireEvent.click(within(linhaDoGrupo(nome)).getByLabelText("Mais opcoes"));
+  const abrirMenuDoGrupo = (nome: string) => fireEvent.click(within(linhaDoGrupo(nome)).getByLabelText("Mais opções"));
   const botao = (nome: string) => screen.queryByRole("button", { name: nome });
 
   beforeEach(() => {
@@ -1495,7 +1495,7 @@ describe("UsersPanel - a visao por grupo na URL e por permissao", () => {
 });
 
 describe("UsersPanel - bloquear e e-mails de conta", () => {
-  const abrirMenuDe = (nome: string) => fireEvent.click(within(linha(nome)).getByLabelText("Mais opcoes"));
+  const abrirMenuDe = (nome: string) => fireEvent.click(within(linha(nome)).getByLabelText("Mais opções"));
   const botao = (nome: string) => screen.queryByRole("button", { name: nome });
 
   it("o menu tem enviar e-mail de acesso, enviar link por e-mail e bloquear, com icone", async () => {
@@ -1636,7 +1636,7 @@ describe("UsersPanel - nome formatado e foto", () => {
 
 describe("UsersPanel - horario de acesso na janela da pessoa", () => {
   const abrirEdicao = async (nome: string) => {
-    fireEvent.click(within(linha(nome)).getByLabelText("Mais opcoes"));
+    fireEvent.click(within(linha(nome)).getByLabelText("Mais opções"));
     fireEvent.click(screen.getByRole("button", { name: /^(Editar|Ver permissões)$/ }));
     await screen.findByText("Editar membro");
   };
@@ -1697,7 +1697,7 @@ describe("UsersPanel - horario de acesso na janela do grupo", () => {
     );
     await screen.findByText("Dados", { selector: "strong" });
 
-    fireEvent.click(within(screen.getByText("Dados", { selector: "strong" }).closest("tr") as HTMLElement).getByLabelText("Mais opcoes"));
+    fireEvent.click(within(screen.getByText("Dados", { selector: "strong" }).closest("tr") as HTMLElement).getByLabelText("Mais opções"));
     fireEvent.click(screen.getByRole("button", { name: "Editar" }));
     expect(await screen.findByRole("region", { name: "Horário de acesso" })).toBeTruthy();
     expect(getSchedule).toHaveBeenCalledWith("group", 20);
@@ -1717,7 +1717,7 @@ describe("UsersPanel - horario de acesso na janela do grupo", () => {
     );
     await screen.findByText("Administradores", { selector: "strong" });
 
-    fireEvent.click(within(screen.getByText("Administradores", { selector: "strong" }).closest("tr") as HTMLElement).getByLabelText("Mais opcoes"));
+    fireEvent.click(within(screen.getByText("Administradores", { selector: "strong" }).closest("tr") as HTMLElement).getByLabelText("Mais opções"));
     fireEvent.click(screen.getByRole("button", { name: /^(Editar|Ver permissões)$/ }));
 
     expect(await screen.findByText(/nunca são limitados por horário de acesso/)).toBeTruthy();

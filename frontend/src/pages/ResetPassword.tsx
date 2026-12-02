@@ -20,7 +20,7 @@ export default function ResetPassword() {
     setError(null);
 
     if (password !== confirmPassword) {
-      setError("As senhas nao coincidem.");
+      setError("As senhas não coincidem.");
       return;
     }
 
@@ -29,7 +29,7 @@ export default function ResetPassword() {
       await resetPassword(token, password);
       setDone(true);
     } catch (err: any) {
-      setError(extractErrorMessage(err) || "Nao foi possivel redefinir a senha.");
+      setError(extractErrorMessage(err) || "Não foi possível redefinir a senha.");
     } finally {
       setLoading(false);
     }
@@ -38,8 +38,8 @@ export default function ResetPassword() {
   if (!token) {
     return (
       <AuthLayout>
-        <h1 className="auth-title">Link invalido</h1>
-        <p className="auth-subtitle">Esse link de redefinicao de senha esta incompleto ou invalido.</p>
+        <h1 className="auth-title">Link inválido</h1>
+        <p className="auth-subtitle">Esse link de redefinição de senha esta incompleto ou inválido.</p>
         <p className="auth-footer">
           <Link to="/login">Voltar para o login</Link>
         </p>
@@ -51,7 +51,7 @@ export default function ResetPassword() {
     return (
       <AuthLayout>
         <h1 className="auth-title">Senha redefinida</h1>
-        <p className="auth-subtitle">Sua senha foi atualizada. Voce ja pode entrar com ela.</p>
+        <p className="auth-subtitle">Sua senha foi atualizada. Você já pode entrar com ela.</p>
         <button className="btn btn-primary btn-block" onClick={() => navigate("/login")}>
           Ir para o login
         </button>
@@ -72,7 +72,7 @@ export default function ResetPassword() {
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Minimo 8 caracteres"
+            placeholder="Mínimo 8 caracteres"
             minLength={8}
             required
           />

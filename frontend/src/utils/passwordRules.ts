@@ -9,6 +9,6 @@ export function validateNewPassword(current: string, next: string, confirm: stri
     return `A nova senha e longa demais (maximo ${MAX_PASSWORD_BYTES} bytes).`;
   }
   if (next === current) return "A nova senha deve ser diferente da atual.";
-  if (next !== confirm) return "A confirmacao nao e igual a nova senha.";
+  if (next !== confirm) return "A confirmação não é igual a nova senha.";
   return null;
 }

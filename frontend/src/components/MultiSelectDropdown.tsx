@@ -83,7 +83,7 @@ export default function MultiSelectDropdown({
       {open && (
         <div id={listId} className="multi-select-panel" role="listbox" aria-multiselectable="true">
           {options.length === 0 ? (
-            <p className="multi-select-empty">Nenhuma opcao disponivel.</p>
+            <p className="multi-select-empty">Nenhuma opção disponível.</p>
           ) : (
             options.map((opt) => (
               <label key={opt.value} className="multi-select-option" role="option" aria-selected={selected.includes(opt.value)}>

@@ -282,7 +282,7 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
       }
 
       if (exported.length === 0) {
-        throw new Error("Nao foi possivel exportar os dados. Verifique as permissoes do relatorio.");
+        throw new Error("Não foi possível exportar os dados. Verifique as permissoes do relatorio.");
       }
 
       if (format === "xlsx") {
@@ -458,7 +458,7 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
       .catch((err) => {
         if (cancelled) return;
         timer.finish(true);
-        setError(extractErrorMessage(err) || "Nao foi possivel carregar o relatorio do Power BI.");
+        setError(extractErrorMessage(err) || "Não foi possível carregar o relatorio do Power BI.");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -499,7 +499,7 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
   if (error) {
     return (
       <div className="embed-error">
-        <p className="embed-error-title">Nao foi possivel exibir o relatorio</p>
+        <p className="embed-error-title">Não foi possível exibir o relatorio</p>
         <p className="embed-error-message">{error}</p>
         <p className="embed-error-hint">
           Verifique a conexao com o Power BI em Administração {`>`} Geral, e as configuracoes do

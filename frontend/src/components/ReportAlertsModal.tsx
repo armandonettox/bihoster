@@ -59,7 +59,7 @@ export default function ReportAlertsModal({
       setItems(await alertsApi.listReportAlerts(workspaceId, report.id));
       setLoadError(null);
     } catch (err) {
-      setLoadError(extractErrorMessage(err) || "Nao foi possivel carregar os alertas.");
+      setLoadError(extractErrorMessage(err) || "Não foi possível carregar os alertas.");
     }
   }, [workspaceId, report.id]);
 
@@ -80,7 +80,7 @@ export default function ReportAlertsModal({
         setMeasures(asMeasures);
         if (asMeasures.length === 0) setMeasuresError("Nenhum campo encontrado na pagina atual. Navegue ate uma pagina com visuais e tente novamente.");
       })
-      .catch(() => setMeasuresError("Nao foi possivel ler os campos do relatorio. O relatorio precisa estar carregado."))
+      .catch(() => setMeasuresError("Não foi possível ler os campos do relatorio. O relatorio precisa estar carregado."))
       .finally(() => setLoadingMeasures(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -97,7 +97,7 @@ export default function ReportAlertsModal({
       setEditing(null);
       await load();
     } catch (err) {
-      setFormError(extractErrorMessage(err) || "Nao foi possivel salvar o alerta.");
+      setFormError(extractErrorMessage(err) || "Não foi possível salvar o alerta.");
     } finally {
       setSaving(false);
     }
@@ -194,7 +194,7 @@ export default function ReportAlertsModal({
                 onClick={() =>
                   attempt(
                     () => alertsApi.updateAlert(workspaceId, alert.id, { enabled: !alert.enabled }),
-                    "Nao foi possivel alterar o alerta.",
+                    "Não foi possível alterar o alerta.",
                   )
                 }
               >
@@ -237,7 +237,7 @@ export default function ReportAlertsModal({
             setToDelete(null);
             attempt(
               () => alertsApi.deleteAlert(workspaceId, target.id),
-              "Nao foi possivel excluir o alerta.",
+              "Não foi possível excluir o alerta.",
             );
           }}
         />

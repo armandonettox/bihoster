@@ -31,6 +31,6 @@ describe("validateNewPassword", () => {
   });
 
   it("recusa confirmacao diferente", () => {
-    expect(validateNewPassword("SenhaAntiga1", "SenhaNova123", "SenhaNova124")).toMatch(/confirmacao/);
+    expect(validateNewPassword("SenhaAntiga1", "SenhaNova123", "SenhaNova124")).toMatch(/confirmação/);
   });
 });

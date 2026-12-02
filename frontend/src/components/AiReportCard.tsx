@@ -112,7 +112,7 @@ export default function AiReportCard() {
       if (request !== requestRef.current) return;
       setSchema(null);
       setSaved(null);
-      setError(extractErrorMessage(err) || "Nao foi possivel carregar este relatorio.");
+      setError(extractErrorMessage(err) || "Não foi possível carregar este relatorio.");
     } finally {
       if (request === requestRef.current) setLoading(false);
     }
@@ -176,7 +176,7 @@ export default function AiReportCard() {
       setSchema(refreshed);
       showToast("Configuracao do relatorio salva.");
     } catch (err: any) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel salvar.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível salvar.", "error");
     } finally {
       setSaving(false);
     }
@@ -190,7 +190,7 @@ export default function AiReportCard() {
       fillForm(settings);
       showToast("Colunas revisadas. O chat ja pode consultar este relatorio.");
     } catch (err: any) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel marcar como revisado.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível marcar como revisado.", "error");
     } finally {
       setReviewing(false);
     }

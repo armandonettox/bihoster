@@ -119,19 +119,19 @@ function montar(entrada: string | { pathname: string; state?: unknown } = "/coll
 }
 
 function comRole(role: Workspace["role"]) {
-  mocks.workspace = makeWorkspace({ id: 3, name: "Colecao Vendas", role });
+  mocks.workspace = makeWorkspace({ id: 3, name: "Coleção Vendas", role });
   mocks.permissoes = PERMISSOES_POR_PAPEL[role];
 }
 
 /** A colecao com so as permissoes escolhidas (alem de ver a colecao) */
 function comPermissoes(...chaves: string[]) {
-  mocks.workspace = makeWorkspace({ id: 3, name: "Colecao Vendas", role: "viewer" });
+  mocks.workspace = makeWorkspace({ id: 3, name: "Coleção Vendas", role: "viewer" });
   mocks.permissoes = ["colecao.ver", ...chaves];
 }
 
 async function renderLoaded() {
   const utils = render(montar());
-  await screen.findByRole("heading", { name: "Relatorios" });
+  await screen.findByRole("heading", { name: "Relatórios" });
   return utils;
 }
 
@@ -163,8 +163,8 @@ describe("CollectionHome - carga e secoes", () => {
   it("mostra o nome da colecao e uma secao por tipo de relatorio", async () => {
     await renderLoaded();
 
-    expect(screen.getByRole("heading", { name: "Colecao Vendas" })).toBeTruthy();
-    for (const titulo of ["Relatorios", "Painel", "Apresentacao"]) {
+    expect(screen.getByRole("heading", { name: "Coleção Vendas" })).toBeTruthy();
+    for (const titulo of ["Relatórios", "Painel", "Apresentacao"]) {
       expect(screen.getByRole("heading", { name: titulo })).toBeTruthy();
     }
     expect(listReports).toHaveBeenCalledWith(3);
@@ -181,7 +181,7 @@ describe("CollectionHome - carga e secoes", () => {
     listReports.mockResolvedValue([]);
     render(montar());
 
-    expect(await screen.findByText("Nenhum relatorio nesta colecao ainda.")).toBeTruthy();
+    expect(await screen.findByText("Nenhum relatório nesta coleção ainda.")).toBeTruthy();
   });
 
   it("avisa com um toast quando a lista nao carrega", async () => {
@@ -189,7 +189,7 @@ describe("CollectionHome - carga e secoes", () => {
     render(montar());
 
     await waitFor(() =>
-      expect(mocks.showToast).toHaveBeenCalledWith("Nao foi possivel carregar os relatorios desta colecao.", "error"),
+      expect(mocks.showToast).toHaveBeenCalledWith("Não foi possível carregar os relatórios desta coleção.", "error"),
     );
   });
 });
@@ -205,7 +205,7 @@ describe("CollectionHome - carregar menos coisas ao mesmo tempo", () => {
     vi.mocked(preloadPowerBi).mockClear();
     const marca = { settings: { embed_preload_enabled: false }, loaded: true, reload: async () => {} } as unknown as BrandingContextValue;
     render(<BrandingContext.Provider value={marca}>{montar()}</BrandingContext.Provider>);
-    await screen.findByRole("heading", { name: "Relatorios" });
+    await screen.findByRole("heading", { name: "Relatórios" });
     await new Promise((resolve) => setTimeout(resolve, 450));
 
     expect(preloadPowerBi).not.toHaveBeenCalled();
@@ -215,7 +215,7 @@ describe("CollectionHome - carregar menos coisas ao mesmo tempo", () => {
     vi.mocked(preloadPowerBi).mockClear();
     const marca = { settings: null, loaded: false, reload: async () => {} } as unknown as BrandingContextValue;
     render(<BrandingContext.Provider value={marca}>{montar()}</BrandingContext.Provider>);
-    await screen.findByRole("heading", { name: "Relatorios" });
+    await screen.findByRole("heading", { name: "Relatórios" });
     await new Promise((resolve) => setTimeout(resolve, 450));
 
     expect(preloadPowerBi).not.toHaveBeenCalled();
@@ -250,7 +250,7 @@ describe("CollectionHome - carregar menos coisas ao mesmo tempo", () => {
 describe("CollectionHome - enviar relatorio por e-mail", () => {
   // O menu do primeiro cartao (Vendas Mensal): vem depois do menu da colecao
   function abrirMenuDoPrimeiroCartao() {
-    fireEvent.click(screen.getAllByLabelText("Mais opcoes")[1]);
+    fireEvent.click(screen.getAllByLabelText("Mais opções")[1]);
   }
 
   it("sem permissao ou sem e-mail configurado o item nao aparece", async () => {
@@ -283,9 +283,9 @@ describe("CollectionHome - enviar relatorio por e-mail", () => {
   });
 });
 
-// O primeiro "Mais opcoes" da pagina e o menu da colecao (vem antes dos menus dos cards)
-function abrirMenuDaColecao() {
-  fireEvent.click(screen.getAllByLabelText("Mais opcoes")[0]);
+// O primeiro "Mais opções" da pagina e o menu da colecao (vem antes dos menus dos cards)
+function abrirMenuDaColeção() {
+  fireEvent.click(screen.getAllByLabelText("Mais opções")[0]);
 }
 
 describe("CollectionHome - atualizacoes dos relatorios", () => {
@@ -305,7 +305,7 @@ describe("CollectionHome - atualizacoes dos relatorios", () => {
     });
     await renderLoaded();
 
-    abrirMenuDaColecao();
+    abrirMenuDaColeção();
     fireEvent.click(screen.getByRole("button", { name: "Atualizacoes" }));
 
     expect(await screen.findByRole("table")).toBeTruthy();
@@ -320,7 +320,7 @@ describe("CollectionHome - atualizacoes dos relatorios", () => {
     comRole("viewer");
     await renderLoaded();
 
-    abrirMenuDaColecao();
+    abrirMenuDaColeção();
 
     expect(screen.getByRole("button", { name: "Atualizacoes" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "+ Adicionar" })).toBeNull();
@@ -331,7 +331,7 @@ describe("CollectionHome - atualizacoes dos relatorios", () => {
     await renderLoaded();
     digitarFiltro("Estoque");
 
-    abrirMenuDaColecao();
+    abrirMenuDaColeção();
     fireEvent.click(screen.getByRole("button", { name: "Atualizacoes" }));
 
     await screen.findByRole("table");
@@ -340,14 +340,14 @@ describe("CollectionHome - atualizacoes dos relatorios", () => {
 
   it("fecha a janela e volta para a colecao", async () => {
     await renderLoaded();
-    abrirMenuDaColecao();
+    abrirMenuDaColeção();
     fireEvent.click(screen.getByRole("button", { name: "Atualizacoes" }));
     await screen.findByRole("table");
 
     fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
 
     expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Colecao Vendas" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Coleção Vendas" })).toBeTruthy();
   });
 });
 
@@ -375,7 +375,7 @@ describe("CollectionHome - filtro por nome", () => {
     digitarFiltro("Estoque");
     expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("Estoque");
 
-    mocks.workspace = makeWorkspace({ id: 9, name: "Outra colecao" });
+    mocks.workspace = makeWorkspace({ id: 9, name: "Outra coleção" });
     rerender(montar());
 
     await waitFor(() => expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe(""));
@@ -429,7 +429,7 @@ describe("CollectionHome - tela cheia", () => {
     fireEvent.click(screen.getByText("Vendas Mensal").closest('[role="button"]') as HTMLElement);
 
     expect(screen.getByTestId("pagina-relatorio").textContent).toBe("3/1");
-    expect(screen.queryByRole("heading", { name: "Colecao Vendas" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Coleção Vendas" })).toBeNull();
   });
 
   it("no modo lista, o botao de tela cheia do relatorio aberto tambem vai para a pagina dele", async () => {
@@ -451,21 +451,21 @@ describe("CollectionHome - tela cheia", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "sair da secao" }));
     expect(screen.queryByTestId("fullscreen-section")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Colecao Vendas" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Coleção Vendas" })).toBeTruthy();
   });
 
 });
 
 describe("CollectionHome - cada acao pela sua permissao", () => {
-  // O menu da colecao e o primeiro "Mais opcoes" da pagina; os menus dos relatorios vem depois
-  const menuDaColecao = () => fireEvent.click(screen.getAllByLabelText("Mais opcoes")[0]);
-  const menuDoPrimeiroRelatorio = () => fireEvent.click(screen.getAllByLabelText("Mais opcoes")[1]);
+  // O menu da colecao e o primeiro "Mais opções" da pagina; os menus dos relatorios vem depois
+  const menuDaColeção = () => fireEvent.click(screen.getAllByLabelText("Mais opções")[0]);
+  const menuDoPrimeiroRelatorio = () => fireEvent.click(screen.getAllByLabelText("Mais opções")[1]);
   const botao = (nome: string) => screen.queryByRole("button", { name: nome });
 
   it("so publicar mostra Adicionar e nao mostra Editar colecao", async () => {
     comPermissoes("relatorio.publicar");
     await renderLoaded();
-    menuDaColecao();
+    menuDaColeção();
 
     expect(botao("+ Adicionar")).not.toBeNull();
     expect(botao("Editar colecao")).toBeNull();
@@ -474,7 +474,7 @@ describe("CollectionHome - cada acao pela sua permissao", () => {
   it("so editar a colecao mostra Editar colecao e nao mostra Adicionar", async () => {
     comPermissoes("colecao.editar");
     await renderLoaded();
-    menuDaColecao();
+    menuDaColeção();
 
     expect(botao("Editar colecao")).not.toBeNull();
     expect(botao("+ Adicionar")).toBeNull();
@@ -527,11 +527,11 @@ describe("CollectionHome - cada acao pela sua permissao", () => {
   });
 
   it("a permissao dada em outra colecao nao vale nesta", async () => {
-    mocks.workspace = makeWorkspace({ id: 3, name: "Colecao Vendas", role: "viewer" });
+    mocks.workspace = makeWorkspace({ id: 3, name: "Coleção Vendas", role: "viewer" });
     mocks.permissoes = ["colecao.ver"];
     await renderLoaded();
 
-    fireEvent.click(screen.getAllByLabelText("Mais opcoes")[0]);
+    fireEvent.click(screen.getAllByLabelText("Mais opções")[0]);
     expect(botao("+ Adicionar")).toBeNull();
     expect(botao("Editar colecao")).toBeNull();
   });

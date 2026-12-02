@@ -135,7 +135,7 @@ describe("AiTab - lista de provedores", () => {
     list.mockRejectedValue(new Error("403"));
     renderAi();
 
-    expect(await screen.findByText("Nao foi possivel carregar as configuracoes de IA.")).toBeTruthy();
+    expect(await screen.findByText("Não foi possível carregar as configuracoes de IA.")).toBeTruthy();
   });
 });
 

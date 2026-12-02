@@ -31,7 +31,7 @@ import { preloadPowerBi } from "../utils/powerbiService";
 import { BrandingContext } from "../context/brandingContextObject";
 
 const SECTION_TITLES: Record<DisplayType, string> = {
-  relatorio: "Relatorios",
+  relatorio: "Relatórios",
   painel: "Painel",
   apresentacao: "Apresentacao",
 };
@@ -263,8 +263,8 @@ export default function CollectionHome() {
         <SkeletonList count={2} />
       ) : reports.length === 0 ? (
         <>
-          <h3 style={{ marginTop: 32, marginBottom: 12 }}>Relatorios</h3>
-          <p style={{ color: "var(--color-text-muted)" }}>Nenhum relatorio nesta colecao ainda.</p>
+          <h3 style={{ marginTop: 32, marginBottom: 12 }}>Relatórios</h3>
+          <p style={{ color: "var(--color-text-muted)" }}>Nenhum relatório nesta coleção ainda.</p>
         </>
       ) : (
         <>
@@ -293,7 +293,7 @@ export default function CollectionHome() {
         <NewReportForm
           onCreated={() => {
             refreshReports();
-            showToast("Relatorio adicionado.");
+            showToast("Relatório adicionado.");
           }}
           onClose={() => setCreatingReport(false)}
         />
@@ -305,7 +305,7 @@ export default function CollectionHome() {
           editingReport={editingReport}
           onCreated={() => {
             refreshReports();
-            showToast("Relatorio atualizado.");
+            showToast("Relatório atualizado.");
           }}
           onClose={() => setEditingReport(null)}
         />
@@ -353,8 +353,8 @@ export default function CollectionHome() {
 
       {confirmingDeleteReportId !== null && (
         <ConfirmDialog
-          title="Excluir relatorio"
-          message="Tem certeza que deseja excluir este relatorio?"
+          title="Excluir relatório"
+          message="Tem certeza que deseja excluir este relatório?"
           confirmLabel="Excluir"
           onConfirm={() => {
             const reportId = confirmingDeleteReportId;

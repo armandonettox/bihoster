@@ -22,7 +22,7 @@ function acesso(globais: string[] = [], opcoes: { carregando?: boolean; admin?: 
 }
 
 // Pagina de mentira de Gerenciar usuarios: mostra para onde o link antigo levou (caminho e consulta)
-function PaginaDeUsuarios() {
+function PaginaDeUsuários() {
   const { pathname, search } = useLocation();
   return <div data-testid="users-page">{`${pathname}${search}`}</div>;
 }
@@ -34,7 +34,7 @@ function renderAt(url: string, access = acesso()) {
         <Routes>
           <Route path="/settings" element={<Settings />} />
           <Route path="/account" element={<div data-testid="account-page">pagina da conta</div>} />
-          <Route path="/users" element={<PaginaDeUsuarios />} />
+          <Route path="/users" element={<PaginaDeUsuários />} />
           <Route path="/audit" element={<div data-testid="audit-page">pagina da auditoria</div>} />
           <Route path="/collections" element={<div data-testid="collections-page">pagina das colecoes</div>} />
           <Route path="/subscriptions" element={<div data-testid="subscriptions-page">pagina das assinaturas</div>} />
@@ -183,7 +183,7 @@ describe("Settings - administrador da plataforma", () => {
     expect(screen.queryByTestId("tab-content")).toBeNull();
   });
 
-  it("link antigo ?tab=collections vai para a pagina de Colecoes", () => {
+  it("link antigo ?tab=collections vai para a pagina de Coleções", () => {
     renderAt("/settings?tab=collections", admin());
     expect(screen.queryByTestId("collections-page")).not.toBeNull();
     expect(screen.queryByTestId("tab-content")).toBeNull();

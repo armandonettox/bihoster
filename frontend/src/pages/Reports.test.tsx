@@ -188,7 +188,7 @@ describe("Reports: dentro de um workspace", () => {
     await abrir();
 
     const linha = screen.getByText("Modelo financeiro").closest("tr") as HTMLElement;
-    fireEvent.click(within(linha).getByRole("button", { name: "Mais opcoes" }));
+    fireEvent.click(within(linha).getByRole("button", { name: "Mais opções" }));
     fireEvent.click(await screen.findByText("Atualizar agora"));
 
     await waitFor(() => expect(mocks.refreshDataset).toHaveBeenCalledWith(9));

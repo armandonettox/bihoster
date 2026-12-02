@@ -56,7 +56,7 @@ function alerta(extra: Partial<Alert> = {}): Alert {
 /** Abre o menu dos 3 pontinhos da linha que traz o texto dado */
 function abrirMenu(textoDaLinha: string) {
   const linha = screen.getByText(textoDaLinha).closest("tr") as HTMLElement;
-  fireEvent.click(within(linha).getByRole("button", { name: "Mais opcoes" }));
+  fireEvent.click(within(linha).getByRole("button", { name: "Mais opções" }));
 }
 
 const ESCOLHA = { report_id: 34, report_name: "Vendas Mensal", collection_id: 3, collection_name: "Comercial" };
@@ -94,7 +94,7 @@ describe("modulo Alertas", () => {
     render(<AlertsTab />);
     await screen.findByText("Meta batida");
 
-    expect(screen.queryByRole("button", { name: "Mais opcoes" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mais opções" })).toBeNull();
   });
 
   it("pausa um alerta pela colecao dele e recarrega a lista", async () => {

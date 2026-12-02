@@ -116,7 +116,7 @@ export default function RefreshDetailsModal({
     <Modal title="Atualizacoes dos relatorios" onClose={onClose} wide>
       {error ? (
         <div>
-          <p style={{ color: "var(--color-text-muted)" }}>Nao foi possivel carregar as informacoes de atualizacao.</p>
+          <p style={{ color: "var(--color-text-muted)" }}>Não foi possível carregar as informacoes de atualizacao.</p>
           <button
             type="button"
             className="btn btn-secondary btn-sm"

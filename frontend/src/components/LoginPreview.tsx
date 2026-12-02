@@ -40,7 +40,7 @@ export default function LoginPreview({
         <DefaultBrandLogo className="auth-logo" />
       )}
       <h1 className="auth-title">Entrar no {companyName}</h1>
-      <p className="auth-subtitle">Acesse seus relatorios e workspaces</p>
+      <p className="auth-subtitle">Acesse seus relatórios e workspaces</p>
 
       <div className="auth-form">
         <label className="field">
@@ -56,7 +56,7 @@ export default function LoginPreview({
         </button>
       </div>
 
-      <p className="auth-footer">Nao tem conta? Criar conta</p>
+      <p className="auth-footer">Não tem conta? Criar conta</p>
     </div>
   );
 

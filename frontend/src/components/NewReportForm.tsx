@@ -62,7 +62,7 @@ export default function NewReportForm({
       .catch((err) => {
         setCatalogError(
           extractErrorMessage(err) ||
-            "Nao foi possivel listar as contas do Power BI. Peca a um administrador para configurar em Administração > Geral."
+            "Não foi possível listar as contas do Power BI. Peca a um administrador para configurar em Administração > Geral."
         );
       })
       .finally(() => setLoadingConnections(false));
@@ -83,7 +83,7 @@ export default function NewReportForm({
         if (!cancelled) setPbiWorkspaces(data);
       })
       .catch((err) => {
-        if (!cancelled) setCatalogError(extractErrorMessage(err) || "Nao foi possivel conectar a essa conta do Power BI.");
+        if (!cancelled) setCatalogError(extractErrorMessage(err) || "Não foi possível conectar a essa conta do Power BI.");
       })
       .finally(() => {
         if (!cancelled) setLoadingWorkspaces(false);
@@ -106,7 +106,7 @@ export default function NewReportForm({
         if (!cancelled) setPbiReports(data);
       })
       .catch((err) => {
-        if (!cancelled) setCatalogError(extractErrorMessage(err) || "Nao foi possivel listar os relatorios.");
+        if (!cancelled) setCatalogError(extractErrorMessage(err) || "Não foi possível listar os relatorios.");
       })
       .finally(() => {
         if (!cancelled) setLoadingReports(false);
@@ -129,7 +129,7 @@ export default function NewReportForm({
         if (!cancelled) setPages(data);
       })
       .catch((err) => {
-        if (!cancelled) setCatalogError(extractErrorMessage(err) || "Nao foi possivel listar as abas do relatorio.");
+        if (!cancelled) setCatalogError(extractErrorMessage(err) || "Não foi possível listar as abas do relatorio.");
       })
       .finally(() => {
         if (!cancelled) setLoadingPages(false);
@@ -197,7 +197,7 @@ export default function NewReportForm({
       onCreated();
       onClose();
     } catch (err: any) {
-      setError(extractErrorMessage(err) || "Nao foi possivel salvar o relatorio.");
+      setError(extractErrorMessage(err) || "Não foi possível salvar o relatorio.");
     } finally {
       setLoading(false);
     }

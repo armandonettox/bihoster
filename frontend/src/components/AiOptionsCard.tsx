@@ -54,13 +54,13 @@ export default function AiOptionsCard() {
       fill(saved);
       showToast("Opcoes do chat salvas.");
     } catch (err: any) {
-      setError(extractErrorMessage(err) || "Nao foi possivel salvar.");
+      setError(extractErrorMessage(err) || "Não foi possível salvar.");
     } finally {
       setSaving(false);
     }
   }
 
-  if (loadError) return <p className="auth-error">Nao foi possivel carregar as opcoes do chat.</p>;
+  if (loadError) return <p className="auth-error">Não foi possível carregar as opcoes do chat.</p>;
   if (!loaded) return null;
 
   return (

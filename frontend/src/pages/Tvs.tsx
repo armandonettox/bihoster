@@ -29,7 +29,7 @@ export default function Tvs() {
       setTvs(await listTvs());
       setError(null);
     } catch (err) {
-      setError(extractErrorMessage(err) || "Nao foi possivel carregar as TVs.");
+      setError(extractErrorMessage(err) || "Não foi possível carregar as TVs.");
     }
   }, []);
 
@@ -48,7 +48,7 @@ export default function Tvs() {
       const tv = await createTv(name.trim());
       navigate(`/tv/${tv.id}`);
     } catch (err) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel criar a TV.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível criar a TV.", "error");
       setCreating(false);
     }
   }
@@ -60,7 +60,7 @@ export default function Tvs() {
       await copyText(tvLinkUrl(detail.link_secret));
       showToast("Link da TV copiado.");
     } catch (err) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel copiar o link.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível copiar o link.", "error");
     }
   }
 
@@ -70,7 +70,7 @@ export default function Tvs() {
       const detail = await getTv(tv.id);
       window.open(tvLinkUrl(detail.link_secret), "_blank", "noopener");
     } catch (err) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel abrir a TV.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível abrir a TV.", "error");
     }
   }
 
@@ -83,7 +83,7 @@ export default function Tvs() {
       showToast("TV excluída.");
       load();
     } catch (err) {
-      showToast(extractErrorMessage(err) || "Nao foi possivel excluir a TV.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível excluir a TV.", "error");
     }
   }
 

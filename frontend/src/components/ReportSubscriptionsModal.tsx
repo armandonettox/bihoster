@@ -81,7 +81,7 @@ export default function ReportSubscriptionsModal({
       setItems(await api.listReportSubscriptions(workspaceId, report.id));
       setLoadError(null);
     } catch (err) {
-      setLoadError(extractErrorMessage(err) || "Nao foi possivel carregar as assinaturas.");
+      setLoadError(extractErrorMessage(err) || "Não foi possível carregar as assinaturas.");
     }
   }, [workspaceId, report.id]);
 
@@ -106,7 +106,7 @@ export default function ReportSubscriptionsModal({
       setEditing(null);
       await load();
     } catch (err) {
-      setFormError(extractErrorMessage(err) || "Nao foi possivel salvar a assinatura.");
+      setFormError(extractErrorMessage(err) || "Não foi possível salvar a assinatura.");
     } finally {
       setSaving(false);
     }
@@ -127,7 +127,7 @@ export default function ReportSubscriptionsModal({
     try {
       setRunning({ id: sub.id, jobId: await api.runSubscriptionNow(workspaceId, sub.id) });
     } catch (err) {
-      setActionError(extractErrorMessage(err) || "Nao foi possivel iniciar o envio.");
+      setActionError(extractErrorMessage(err) || "Não foi possível iniciar o envio.");
     }
   }
 
@@ -205,7 +205,7 @@ export default function ReportSubscriptionsModal({
                   onClick={() =>
                     attempt(
                       () => api.updateSubscription(workspaceId, sub.id, { enabled: !sub.enabled }),
-                      "Nao foi possivel alterar a assinatura.",
+                      "Não foi possível alterar a assinatura.",
                     )
                   }
                 >
@@ -255,7 +255,7 @@ export default function ReportSubscriptionsModal({
           onConfirm={() => {
             const target = toDelete;
             setToDelete(null);
-            attempt(() => api.deleteSubscription(workspaceId, target.id), "Nao foi possivel excluir a assinatura.");
+            attempt(() => api.deleteSubscription(workspaceId, target.id), "Não foi possível excluir a assinatura.");
           }}
         />
       )}

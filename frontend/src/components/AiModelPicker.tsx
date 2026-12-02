@@ -36,7 +36,7 @@ export default function AiModelPicker({ provider, keyConfigured, example, value,
     try {
       onModelsLoaded(provider, await aiApi.listAIProviderModels(provider));
     } catch (err: any) {
-      setError(extractErrorMessage(err) || "Nao foi possivel carregar a lista de modelos.");
+      setError(extractErrorMessage(err) || "Não foi possível carregar a lista de modelos.");
     } finally {
       setLoading(false);
     }
@@ -55,7 +55,7 @@ export default function AiModelPicker({ provider, keyConfigured, example, value,
         if (!cancelled) onModelsLoaded(provider, list);
       })
       .catch((err: any) => {
-        if (!cancelled) setError(extractErrorMessage(err) || "Nao foi possivel carregar a lista de modelos.");
+        if (!cancelled) setError(extractErrorMessage(err) || "Não foi possível carregar a lista de modelos.");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

@@ -149,7 +149,7 @@ describe("CacheTab - aquecimento automático", () => {
     fireEvent.change(intervalo(), { target: { value: "600" } });
     fireEvent.click(salvar());
 
-    expect((await screen.findByRole("alert")).textContent).toBe("Nao foi possivel salvar.");
+    expect((await screen.findByRole("alert")).textContent).toBe("Não foi possível salvar.");
     expect(intervalo().value).toBe("600");
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
@@ -184,7 +184,7 @@ describe("CacheTab - status", () => {
     await abrir();
     fireEvent.click(botao("Abrir Status do cache"));
 
-    expect(within(screen.getByRole("dialog")).getByText("Nao foi possivel carregar o status.")).toBeTruthy();
+    expect(within(screen.getByRole("dialog")).getByText("Não foi possível carregar o status.")).toBeTruthy();
   });
 });
 
@@ -226,7 +226,7 @@ describe("CacheTab - resetar", () => {
     fireEvent.click(botao("Resetar o cache agora"));
     fireEvent.click(screen.getByRole("button", { name: "Resetar cache" }));
 
-    await waitFor(() => expect(mocks.showToast).toHaveBeenCalledWith("Nao foi possivel limpar o cache.", "error"));
+    await waitFor(() => expect(mocks.showToast).toHaveBeenCalledWith("Não foi possível limpar o cache.", "error"));
   });
 });
 

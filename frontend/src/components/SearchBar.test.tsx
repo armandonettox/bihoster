@@ -59,7 +59,7 @@ describe("SearchBar", () => {
 
     const options = screen.getAllByRole("option");
     expect(options).toHaveLength(2);
-    expect(options[0].textContent).toContain("Colecao");
+    expect(options[0].textContent).toContain("Coleção");
     // Relatorio mostra o nome da colecao a que pertence
     expect(options[1].textContent).toContain("Comercial");
   });
@@ -121,7 +121,7 @@ describe("SearchBar", () => {
     render(<SearchBar />);
     await typeAndWaitForResults("gestao");
 
-    expect(screen.getByText("Nao foi possivel buscar agora. Tente de novo.")).toBeTruthy();
+    expect(screen.getByText("Não foi possível buscar agora. Tente de novo.")).toBeTruthy();
     expect(screen.queryByText("Nenhum resultado encontrado.")).toBeNull();
   });
 
@@ -134,6 +134,6 @@ describe("SearchBar", () => {
 
     const option = screen.getByRole("option");
     expect(option.textContent).toContain("Comercial");
-    expect(option.textContent).not.toContain("Colecao");
+    expect(option.textContent).not.toContain("Coleção");
   });
 });

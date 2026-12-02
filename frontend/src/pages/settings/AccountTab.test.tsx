@@ -112,7 +112,7 @@ describe("AccountTab - senha", () => {
     fillPasswords("SenhaAntiga1", "SenhaNova123", "SenhaNova999");
     fireEvent.click(screen.getByRole("button", { name: "Alterar senha" }));
 
-    expect(screen.getByRole("alert").textContent).toMatch(/confirmacao/);
+    expect(screen.getByRole("alert").textContent).toMatch(/confirmação/);
     expect(mocks.changePassword).not.toHaveBeenCalled();
   });
 
@@ -185,7 +185,7 @@ describe("AccountTab - senha", () => {
 
     for (const label of ["Nome", "Email"]) {
       const title = screen.getByLabelText(label).closest("label")?.getAttribute("title") ?? "";
-      expect(title).toMatch(/Nao e possivel editar/);
+      expect(title).toMatch(/Não é possível editar/);
       expect(title).toMatch(/Google/);
     }
   });
@@ -204,7 +204,7 @@ describe("AccountTab - senha", () => {
     expect(screen.getByText("Administrador da plataforma")).toBeTruthy();
     expect(screen.getByText("Todos os usuarios, Administradores")).toBeTruthy();
     expect(screen.getByText("Membro desde")).toBeTruthy();
-    expect(screen.getByText("Ultimo login")).toBeTruthy();
+    expect(screen.getByText("Último login")).toBeTruthy();
     // Conta com senha nao tem as linhas do Google
     expect(screen.queryByText("Dominio Google")).toBeNull();
     expect(screen.queryByText("Idioma da conta Google")).toBeNull();
@@ -227,7 +227,7 @@ describe("AccountTab - senha", () => {
 
   it("backend antigo, sem os dados do resumo, ainda mostra o tipo de acesso sem quebrar", () => {
     render(<AccountTab />);
-    expect(screen.getByText("Usuario")).toBeTruthy();
+    expect(screen.getByText("Usuário")).toBeTruthy();
     expect(screen.queryByText("Membro desde")).toBeNull();
   });
 

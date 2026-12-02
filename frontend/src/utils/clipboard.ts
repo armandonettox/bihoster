@@ -15,7 +15,7 @@ export async function copyText(text: string): Promise<void> {
   document.body.appendChild(field);
   field.select();
   try {
-    if (!document.execCommand("copy")) throw new Error("Nao foi possivel copiar");
+    if (!document.execCommand("copy")) throw new Error("Não foi possível copiar");
   } finally {
     document.body.removeChild(field);
   }

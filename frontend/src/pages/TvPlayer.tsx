@@ -114,7 +114,7 @@ export default function TvPlayer() {
             setNotice(null);
             setPhase("playing");
           } catch {
-            askForCode("Nao foi possivel carregar a programacao. Tente de novo.");
+            askForCode("Não foi possível carregar a programacao. Tente de novo.");
           }
         }}
       />
@@ -155,7 +155,7 @@ function CodeScreen({
           ? "Muitas tentativas erradas. Espere alguns minutos e tente de novo."
           : status === 403
             ? "Código incorreto. Confira o código atual no cadastro desta TV, ele muda com o tempo."
-            : "Nao foi possivel conectar. Confira a internet da TV e tente de novo.",
+            : "Não foi possível conectar. Confira a internet da TV e tente de novo.",
       );
       setCode("");
     } finally {

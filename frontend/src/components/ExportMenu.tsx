@@ -58,7 +58,7 @@ async function runFileExport(opts: {
     }
     if (status) {
       update({ message: status.message || "Exportando...", progress: status.progress || null });
-      if (status.status === "error") throw new Error(status.message || "Nao foi possivel exportar o relatorio.");
+      if (status.status === "error") throw new Error(status.message || "Não foi possível exportar o relatorio.");
       if (status.status === "done") {
         update({ message: "Baixando o arquivo...", progress: 100 });
         await deliveryApi.downloadExportedFile(workspaceId, jobId, status.file_name || `relatorio.${FILE_EXTENSION[format]}`);

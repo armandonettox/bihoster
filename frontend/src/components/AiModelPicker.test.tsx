@@ -175,7 +175,7 @@ describe("AiModelPicker - falha", () => {
     listModels.mockRejectedValue(new Error("rede"));
     render(<Wrapper />);
 
-    expect(await screen.findByText("Nao foi possivel carregar a lista de modelos.")).toBeTruthy();
+    expect(await screen.findByText("Não foi possível carregar a lista de modelos.")).toBeTruthy();
     await waitFor(() => expect(listModels).toHaveBeenCalledTimes(1));
   });
 });

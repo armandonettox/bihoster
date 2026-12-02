@@ -23,7 +23,7 @@ function renderWithId(initialId: number | undefined) {
   });
 }
 
-// Colecao 7 por padrao. Um parametro com valor padrao nao serve pro caso "sem colecao", porque
+// Coleção 7 por padrao. Um parametro com valor padrao nao serve pro caso "sem colecao", porque
 // passar undefined cairia no padrao -- por isso o caso sem colecao usa renderWithId direto.
 function setup(initialId = 7) {
   return renderWithId(initialId);
@@ -58,7 +58,7 @@ describe("useCollectionReports - carga", () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    expect(mocks.showToast).toHaveBeenCalledWith("Nao foi possivel carregar os relatorios desta colecao.", "error");
+    expect(mocks.showToast).toHaveBeenCalledWith("Não foi possível carregar os relatórios desta coleção.", "error");
     expect(result.current.reports).toEqual([]);
   });
 
@@ -107,7 +107,7 @@ describe("useCollectionReports - excluir", () => {
 
     expect(deleteReport).toHaveBeenCalledWith(7, 1);
     expect(result.current.reports.map((r) => r.id)).toEqual([2]);
-    expect(mocks.showToast).toHaveBeenCalledWith("Relatorio excluido.");
+    expect(mocks.showToast).toHaveBeenCalledWith("Relatório excluído.");
     await waitFor(() => expect(listReports).toHaveBeenCalledTimes(2));
   });
 
@@ -120,7 +120,7 @@ describe("useCollectionReports - excluir", () => {
     });
 
     expect(result.current.reports.map((r) => r.id)).toEqual([1, 2]);
-    expect(mocks.showToast).toHaveBeenCalledWith("Nao foi possivel excluir o relatorio.", "error");
+    expect(mocks.showToast).toHaveBeenCalledWith("Não foi possível excluir o relatório.", "error");
     expect(listReports).toHaveBeenCalledTimes(1);
   });
 
@@ -203,7 +203,7 @@ describe("useCollectionReports - reordenar", () => {
       await result.current.moveReport(r1, "down");
     });
 
-    expect(mocks.showToast).toHaveBeenCalledWith("Nao foi possivel mudar a ordem do relatorio.", "error");
+    expect(mocks.showToast).toHaveBeenCalledWith("Não foi possível mudar a ordem do relatório.", "error");
     expect(result.current.movingReportId).toBeNull();
     expect(result.current.reports.map((r) => r.id)).toEqual([1, 2]);
   });

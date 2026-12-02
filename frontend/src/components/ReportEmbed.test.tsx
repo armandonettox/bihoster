@@ -77,7 +77,7 @@ describe("ReportEmbed", () => {
     getEmbedConfig.mockRejectedValue(new Error("502"));
     render(<ReportEmbed reportId={34} />);
 
-    expect(await screen.findByText("Nao foi possivel exibir o relatorio")).toBeTruthy();
+    expect(await screen.findByText("Não foi possível exibir o relatorio")).toBeTruthy();
     expect(mocks.service.embed).not.toHaveBeenCalled();
   });
 
@@ -308,7 +308,7 @@ describe("ReportEmbed - baixar os dados das tabelas", () => {
   it("se todas falharem, avisa em vez de baixar um arquivo vazio", async () => {
     const ref = await abrir([tabela("Vendas", new Error("sem permissao"))]);
 
-    await expect(ref.current!.exportTableData(undefined, "xlsx")).rejects.toThrow("Nao foi possivel exportar os dados");
+    await expect(ref.current!.exportTableData(undefined, "xlsx")).rejects.toThrow("Não foi possível exportar os dados");
     expect(baixar).not.toHaveBeenCalled();
   });
 

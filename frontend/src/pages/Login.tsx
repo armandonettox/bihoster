@@ -30,7 +30,7 @@ export default function Login() {
         await loginWithGoogle(idToken);
         navigate(nextPath);
       } catch (err: any) {
-        setError(extractErrorMessage(err) || "Nao foi possivel entrar com o Google.");
+        setError(extractErrorMessage(err) || "Não foi possível entrar com o Google.");
       }
     },
     [loginWithGoogle, navigate, nextPath]
@@ -68,7 +68,7 @@ export default function Login() {
         <DefaultBrandLogo className="auth-logo" />
       )}
       <h1 className="auth-title">Entrar no {settings?.company_name || "BIHoster"}</h1>
-      <p className="auth-subtitle">Acesse seus relatorios e workspaces</p>
+      <p className="auth-subtitle">Acesse seus relatórios e workspaces</p>
 
       {googleEnabled && (
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16 }}>

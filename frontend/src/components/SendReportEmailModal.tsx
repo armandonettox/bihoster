@@ -74,7 +74,7 @@ export default function SendReportEmailModal({
     try {
       setJobId(await deliveryApi.exportReportByEmail(workspaceId, report.id, to.trim(), format));
     } catch (err: any) {
-      setError(extractErrorMessage(err) || "Nao foi possivel iniciar o envio.");
+      setError(extractErrorMessage(err) || "Não foi possível iniciar o envio.");
     } finally {
       setSubmitting(false);
     }

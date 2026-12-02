@@ -305,18 +305,18 @@ describe("AccessEditor - grupos de itens", () => {
   it("criar assinaturas liga ver as assinaturas e a coleção, e desligar ver leva o criar", async () => {
     await abrir([{ workspace_id: 1, permissions: ["colecao.ver"] }]);
     const bloco = () => screen.getByRole("region", { name: "Permissões em Vendas" });
-    const daColecao = (nome: string) => within(bloco()).getByRole("switch", { name: nome }) as HTMLInputElement;
+    const daColeção = (nome: string) => within(bloco()).getByRole("switch", { name: nome }) as HTMLInputElement;
 
-    fireEvent.click(daColecao("Criar assinaturas"));
-    expect(daColecao("Criar assinaturas").checked).toBe(true);
-    expect(daColecao("Ver as assinaturas").checked).toBe(true);
-    expect(daColecao("Assinaturas por e-mail").checked).toBe(true);
+    fireEvent.click(daColeção("Criar assinaturas"));
+    expect(daColeção("Criar assinaturas").checked).toBe(true);
+    expect(daColeção("Ver as assinaturas").checked).toBe(true);
+    expect(daColeção("Assinaturas por e-mail").checked).toBe(true);
 
-    fireEvent.click(daColecao("Ver as assinaturas"));
-    expect(daColecao("Criar assinaturas").checked).toBe(false);
-    expect(daColecao("Ver as assinaturas").checked).toBe(false);
+    fireEvent.click(daColeção("Ver as assinaturas"));
+    expect(daColeção("Criar assinaturas").checked).toBe(false);
+    expect(daColeção("Ver as assinaturas").checked).toBe(false);
     // Ver a coleção continua, porque ela não depende das assinaturas
-    expect(daColecao("Ver a coleção").checked).toBe(true);
+    expect(daColeção("Ver a coleção").checked).toBe(true);
   });
 
   it("cada coleção tem os seus grupos de itens, ligados de forma independente", async () => {

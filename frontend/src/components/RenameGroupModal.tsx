@@ -29,7 +29,7 @@ export default function RenameGroupModal({
       onClose();
       showToast("Grupo renomeado.");
     } catch (err: any) {
-      setSaveError(extractErrorMessage(err) || "Nao foi possivel renomear o grupo.");
+      setSaveError(extractErrorMessage(err) || "Não foi possível renomear o grupo.");
     } finally {
       setSaving(false);
     }

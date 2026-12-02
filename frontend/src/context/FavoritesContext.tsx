@@ -26,7 +26,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    reload().catch(() => showToast("Nao foi possivel carregar seus favoritos.", "error"));
+    reload().catch(() => showToast("Não foi possível carregar seus favoritos.", "error"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reload]);
 
@@ -85,7 +85,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
           return next;
         });
       }
-      showToast(extractErrorMessage(err) || "Nao foi possivel atualizar os favoritos.", "error");
+      showToast(extractErrorMessage(err) || "Não foi possível atualizar os favoritos.", "error");
     } finally {
       pendingRef.current.delete(reportId);
     }
