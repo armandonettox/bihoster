@@ -5,6 +5,8 @@ import { extractErrorMessage } from "../../api/client";
 import { useToast } from "../../context/ToastContext";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { Avatar } from "./Avatar";
+import PermissionChecklist from "./PermissionChecklist";
+import PermissionLevelsHelp from "./PermissionLevelsHelp";
 import ReportScheduleSection from "./ReportScheduleSection";
 
 const EMAIL = /^\S+@\S+\.\S+$/;
@@ -175,11 +177,6 @@ export default function PermissionsPanel({
     if (value) void apply(entry, { preset: value }, `Acesso de ${entry.name} mudou.`);
   }
 
-  function toggleKey(entry: PanelEntry, key: string, on: boolean) {
-    const next = on ? [...entry.permissions, key] : entry.permissions.filter((k) => k !== key);
-    void apply(entry, { permissions: next }, `Acesso de ${entry.name} mudou.`);
-  }
-
   const title = kind === "report" ? "relatório" : kind === "dataset" ? "modelo" : "conta";
 
   return (
@@ -188,7 +185,10 @@ export default function PermissionsPanel({
       <aside className="rpt-drawer" role="dialog" aria-modal="true" aria-label={`Gerenciar permissões ${kind === "connection" ? "da" : "do"} ${title} ${itemName}`}>
         <header>
           <div>
-            <h2>Gerenciar permissões</h2>
+            <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              Gerenciar permissões
+              <PermissionLevelsHelp kind={kind} />
+            </h2>
             <div className="rpt-sub">{itemName}</div>
           </div>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Fechar">
@@ -284,7 +284,7 @@ export default function PermissionsPanel({
                     </div>
                     <select
                       className="input"
-                      style={{ minWidth: 130 }}
+                      style={{ width: "100%" }}
                       aria-label={`Acesso de ${entry.name}`}
                       value={entry.preset && entry.preset !== "personalizado" ? entry.preset : entry.permissions.length === 0 ? "" : "personalizado"}
                       disabled={busy}
@@ -300,14 +300,13 @@ export default function PermissionsPanel({
                     </select>
                   </div>
                   {customOpen === entryKey(entry) && (
-                    <div className="rpt-custom" role="group" aria-label={`Itens de ${entry.name}`}>
-                      {panel.permissions.map((permission) => (
-                        <label key={permission.key} title={permission.description}>
-                          <input type="checkbox" checked={entry.permissions.includes(permission.key)} disabled={busy} onChange={(e) => toggleKey(entry, permission.key, e.target.checked)} />
-                          {permission.label}
-                        </label>
-                      ))}
-                    </div>
+                    <PermissionChecklist
+                      ariaLabel={`Itens de ${entry.name}`}
+                      items={panel.permissions}
+                      selected={entry.permissions}
+                      busy={busy}
+                      onChange={(next) => void apply(entry, { permissions: next }, `Acesso de ${entry.name} mudou.`)}
+                    />
                   )}
                 </div>
               ))}
