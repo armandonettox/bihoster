@@ -167,6 +167,34 @@ def shot_home_accents(page):
     page.wait_for_timeout(2500)
 
 
+def shot_home_reports(page):
+    page.goto(WEB + "/")
+    page.wait_for_selector(".report-icon-card")
+    page.wait_for_timeout(1800)
+
+
+def _open_first_report_menu(page):
+    page.goto(WEB + "/")
+    page.wait_for_selector(".report-icon-card")
+    page.wait_for_timeout(1500)
+    page.locator(".report-icon-card").first.get_by_role("button", name="Mais opções").click()
+    page.wait_for_timeout(500)
+
+
+def shot_home_report_menu(page):
+    _open_first_report_menu(page)
+
+
+def shot_home_manage_access(page):
+    _open_first_report_menu(page)
+    page.locator(".kebab-menu-item", has_text="Gerenciar acesso").first.evaluate("el => el.click()")
+    page.wait_for_selector(".rpt-entry")
+    page.locator(".rpt-entry select").first.select_option(label="Personalizar…")
+    page.wait_for_selector(".rpt-custom-section")
+    page.locator(".rpt-help-trigger").hover()
+    page.wait_for_timeout(1200)
+
+
 # (nome do arquivo, versao, largura e altura da tela, funcao que chega na tela)
 SHOTS = [
     ("relatorios-workspaces", "1.47.0", (1280, 720), shot_workspaces),
@@ -187,6 +215,9 @@ SHOTS = [
     ("consumo-da-ia", "1.55.7", (1280, 1000), shot_ai_usage),
     ("janela-sincronizar", "1.55.7", (1280, 900), shot_sync_window),
     ("inicio-com-acentos", "1.55.8", (1280, 760), shot_home_accents),
+    ("inicio-relatorios", "1.56.0", (1280, 760), shot_home_reports),
+    ("inicio-menu-do-relatorio", "1.56.0", (1280, 760), shot_home_report_menu),
+    ("inicio-gerenciar-acesso", "1.56.0", (1280, 900), shot_home_manage_access),
 ]
 
 

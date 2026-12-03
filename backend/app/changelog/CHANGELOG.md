@@ -12,6 +12,20 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.56.0 - 2026-12-03 - Início com relatórios e menu completo em cada um
+- **Início agora mostra relatórios, não coleções**: as abas **Relatórios**, **Recomendado**, **Recentes** e **Favoritos** listam os relatórios que a pessoa pode abrir, sempre pelo acesso às coleções (um relatório em várias pastas aparece uma vez). A aba Coleções saiu do Início, e cada aba ganhou um ícone ao lado do nome.
+- **Recomendado** passa a ser os relatórios mais abertos nos últimos 30 dias entre os que a pessoa acessa, e **Recentes** os últimos relatórios que ela abriu.
+- **Cartões de relatório** iguais aos de dentro das coleções (miniatura grande, tela cheia ao passar o mouse) e, em cada um, o menu de três pontinhos: favoritar, enviar por e-mail, atualizar miniatura, editar, excluir e o novo **Gerenciar acesso**. Cada opção só aparece para quem tem a permissão na coleção do relatório.
+- **Nova coleção** foi para a página **Coleções**, que agora também abre para quem só tem a permissão de criar coleção (essa pessoa vê as coleções que acessa).
+- **Gerenciar permissões**: interrogação no topo que explica cada nível (Ver, Ver e exportar, Gerenciar...), lista do "Personalizar" agrupada em seções (Relatório, Assinaturas, Alertas) com contador, "Marcar todos" e "Limpar", descrição de cada item e seletores sempre alinhados.
+- Backend: `GET /home/reports`, `GET /home/recent` e `GET /home/recommended` passam a devolver relatórios (antes, coleções). Sem mudança de banco nem de permissões.
+
+![O Início com as abas Relatórios, Recomendado, Recentes e Favoritos e os cartões de relatório (dados fictícios)](img/inicio-relatorios.jpg)
+
+![O menu de três pontinhos de um relatório no Início, com favoritar, enviar por e-mail, miniatura, editar, gerenciar acesso e excluir (dados fictícios)](img/inicio-menu-do-relatorio.jpg)
+
+![A janela Gerenciar permissões aberta pelo Início, com a explicação dos níveis e a lista Personalizar em seções (dados fictícios)](img/inicio-gerenciar-acesso.jpg)
+
 ## 1.55.8 - 2026-12-02 - Acentos nas telas de entrada, Início, Coleções e Conta
 - **Login, Cadastro e Redefinir senha**: textos com acento ("Você já pode entrar", "Mínimo 8 caracteres", "Link inválido", "As senhas não coincidem").
 - **Início e Coleções**: "Olá", "Coleções", "+ Nova coleção", "Nenhuma coleção disponível", "Você ainda não visitou nenhuma coleção", avisos de exclusão e de relatório adicionado, busca e menu "Mais opções".
