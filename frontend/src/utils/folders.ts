@@ -1,11 +1,11 @@
-/** Ajudantes da arvore de pastas (colecoes dentro de colecoes). Funcoes puras sobre `parent_id`. */
+/** Ajudantes da arvore de coleções (colecoes dentro de colecoes). Funcoes puras sobre `parent_id`. */
 
 interface Node {
   id: number;
   parent_id?: number | null;
 }
 
-/** As pastas de topo para esta pessoa: as que nao tem pai ou cujo pai ela nao acessa (ela nao ve o pai, entao a pasta
+/** As coleções de topo para esta pessoa: as que nao tem pai ou cujo pai ela nao acessa (ela nao ve o pai, entao a coleção
  * dela aparece no nivel de cima). */
 export function topLevel<T extends Node>(items: T[]): T[] {
   const ids = new Set(items.map((item) => item.id));
@@ -16,7 +16,7 @@ export function childrenOf<T extends Node>(items: T[], id: number): T[] {
   return items.filter((item) => item.parent_id === id);
 }
 
-/** A pasta e tudo o que ha dentro dela, em qualquer nivel. */
+/** A coleção e tudo o que ha dentro dela, em qualquer nivel. */
 export function descendantIds(items: Node[], id: number): Set<number> {
   const result = new Set<number>();
   const pending = [id];
@@ -32,7 +32,7 @@ export function descendantIds(items: Node[], id: number): Set<number> {
   return result;
 }
 
-/** Do topo ate a pasta (inclusive). Para se achar um ciclo, em vez de girar para sempre. */
+/** Do topo ate a coleção (inclusive). Para se achar um ciclo, em vez de girar para sempre. */
 export function pathTo<T extends Node>(items: T[], id: number): T[] {
   const byId = new Map(items.map((item) => [item.id, item]));
   const path: T[] = [];

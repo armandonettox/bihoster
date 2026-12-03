@@ -242,7 +242,7 @@ def list_items(
     total = len(items)
     page_items = items[(page - 1) * page_size : page * page_size]
 
-    # Enriquece so a pagina: pastas, rostos, RLS e o que a pessoa pode fazer em cada item
+    # Enriquece so a pagina: coleções, rostos, RLS e o que a pessoa pode fazer em cada item
     people = _people_of(db, {i["id"] + (0 if i["kind"] == "report" else 10**9): (report_subjects if i["kind"] == "report" else dataset_subjects).get(i["id"], []) for i in page_items})
     folder_names = {w.id: w.name for w in db.query(Workspace.id, Workspace.name).filter(Workspace.system_key.is_(None))}
     links: dict[int, list[int]] = {}

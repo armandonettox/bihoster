@@ -239,7 +239,7 @@ export default function WorkspaceView({ workspace, onBack, onChanged }: { worksp
                 </th>
                 <SortHeader id="name">Nome</SortHeader>
                 <SortHeader id="kind">Tipo</SortHeader>
-                <th scope="col">Pastas</th>
+                <th scope="col">Coleções</th>
                 <SortHeader id="updated">Atualizado</SortHeader>
                 {hasNext && <th scope="col">Próxima atualização</th>}
                 <SortHeader id="access">Acesso</SortHeader>
@@ -287,7 +287,7 @@ export default function WorkspaceView({ workspace, onBack, onChanged }: { worksp
                             <>
                               {item.can.share && <button className="kebab-menu-item" onClick={() => { close(); setPanel(item); }}>Gerenciar permissões</button>}
                               {securityId != null && <button className="kebab-menu-item" onClick={() => { close(); setSecurity({ id: securityId, name: item.kind === "dataset" ? item.name : item.dataset_name ?? item.name }); }}>Segurança dos dados</button>}
-                              {item.kind === "report" && item.can.folders && <button className="kebab-menu-item" onClick={() => { close(); setFolders([item]); }}>Pastas</button>}
+                              {item.kind === "report" && item.can.folders && <button className="kebab-menu-item" onClick={() => { close(); setFolders([item]); }}>Coleções</button>}
                               {item.kind === "dataset" && item.can.refresh && <button className="kebab-menu-item" onClick={() => { close(); void refresh(item); }}>Atualizar agora</button>}
                               {item.kind === "dataset" && item.can.history && <button className="kebab-menu-item" onClick={() => { close(); setHistory(item); }}>Histórico de atualização</button>}
                               {!item.can.share && securityId == null && !item.can.folders && !item.can.refresh && !item.can.history && <span className="kebab-menu-item rpt-muted">Sem ações para você</span>}
@@ -347,7 +347,7 @@ export default function WorkspaceView({ workspace, onBack, onChanged }: { worksp
         <div className="rpt-bulk" role="region" aria-label="Ações em lote">
           <strong>{chosen.length} {chosen.length === 1 ? "selecionado" : "selecionados"}</strong>
           {canBulkShare && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setBulkShare(true)}>Compartilhar</button>}
-          {canBulkFolders && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setFolders(chosenReports)}>Pastas</button>}
+          {canBulkFolders && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setFolders(chosenReports)}>Coleções</button>}
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelected(new Map())}>Limpar</button>
         </div>
       )}

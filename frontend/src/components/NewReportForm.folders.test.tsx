@@ -76,15 +76,15 @@ beforeEach(() => {
 
 const publicar = { workspace_permissions: { "1": ["relatorio.publicar"], "2": ["relatorio.publicar"], "3": ["relatorio.publicar"] } };
 
-describe("NewReportForm: pastas do relatorio", () => {
-  it("quem pode publicar ve em quais pastas o relatorio aparece", async () => {
+describe("NewReportForm: coleções do relatorio", () => {
+  it("quem pode publicar ve em quais coleções o relatorio aparece", async () => {
     renderForm(publicar);
 
     expect(await screen.findByText("Aparece em")).toBeTruthy();
     await waitFor(() => expect(mocks.getReportFolders).toHaveBeenCalledWith(1, 10));
   });
 
-  it("quem nao pode publicar em nenhuma pasta nao ve o campo nem consulta as pastas", async () => {
+  it("quem nao pode publicar em nenhuma coleção nao ve o campo nem consulta as coleções", async () => {
     renderForm({ workspace_permissions: { "1": ["colecao.ver"] } });
 
     await screen.findByText("Conta do Power BI");
@@ -93,7 +93,7 @@ describe("NewReportForm: pastas do relatorio", () => {
     expect(mocks.getReportFolders).not.toHaveBeenCalled();
   });
 
-  it("salvar sem mexer nas pastas so atualiza o relatorio", async () => {
+  it("salvar sem mexer nas coleções so atualiza o relatorio", async () => {
     const onCreated = renderForm(publicar);
     await screen.findByText("Aparece em");
     await waitFor(() => expect(mocks.getReportFolders).toHaveBeenCalled());
@@ -105,12 +105,12 @@ describe("NewReportForm: pastas do relatorio", () => {
     expect(mocks.setReportFolders).not.toHaveBeenCalled();
   });
 
-  it("mudar as pastas grava a lista nova depois de atualizar o relatorio", async () => {
+  it("mudar as coleções grava a lista nova depois de atualizar o relatorio", async () => {
     const onCreated = renderForm(publicar);
     await screen.findByText("Aparece em");
     await waitFor(() => expect(mocks.getReportFolders).toHaveBeenCalled());
 
-    fireEvent.click(screen.getByRole("button", { name: /Pastas do relatório|2 selecionados/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Coleções do relatório|2 selecionados/ }));
     fireEvent.click(await screen.findByLabelText(/Custos/));
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
 

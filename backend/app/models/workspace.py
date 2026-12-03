@@ -17,10 +17,10 @@ class Workspace(Base):
     # Tempo de revezamento (segundos) entre os relatorios "Modo TV" desta colecao
     tv_interval_seconds = Column(Integer, default=15, nullable=False)
     # Marca uma colecao interna do sistema (hoje so a "Raiz", system_key="root"): ela guarda os
-    # relatorios importados do Power BI, nao aparece como pasta e nao recebe acesso padrao.
+    # relatorios importados do Power BI, nao aparece como coleção e nao recebe acesso padrao.
     # Nulavel de proposito (a migracao automatica do boot so adiciona colunas nulaveis).
     system_key = Column(String, nullable=True)
-    # Pasta onde esta colecao fica (vazio = pasta de topo). Nulavel de proposito (a migracao do boot so adiciona colunas
+    # Coleção onde esta colecao fica (vazio = coleção de topo). Nulavel de proposito (a migracao do boot so adiciona colunas
     # nulaveis); o codigo impede ciclo e profundidade acima de MAX_DEPTH (core/folder_tree.py).
     parent_id = Column(Integer, nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

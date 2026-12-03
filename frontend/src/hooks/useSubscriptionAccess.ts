@@ -25,7 +25,7 @@ export interface SubscriptionAccess {
 export function useSubscriptionAccess(workspaceId: number | null | undefined, reportId?: number | null): SubscriptionAccess {
   const { user } = useAuth();
   const access = useAccess();
-  // Com o relatorio, vale o que a pessoa tem NELE (dado direto no relatorio, ou herdado da colecao/pasta)
+  // Com o relatorio, vale o que a pessoa tem NELE (dado direto no relatorio, ou herdado da colecao/coleção)
   const can = (key: string) => (reportId != null ? access.canInReport(key, reportId, workspaceId) : access.canIn(key, workspaceId));
   const mightUse = can("assinatura.ver") || can("alerta.ver");
   const [status, setStatus] = useState<emailApi.EmailStatus | null>(null);

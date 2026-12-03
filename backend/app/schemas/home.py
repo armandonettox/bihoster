@@ -4,8 +4,8 @@ from pydantic import BaseModel
 
 
 class HomeReportEntry(BaseModel):
-    """Um relatorio da tela inicial. A colecao devolvida e uma pasta que a pessoa acessa (a do relatorio ou, se ela so ve
-    outra pasta em que ele tambem aparece, essa), e por ela que o relatorio se abre."""
+    """Um relatorio da tela inicial. A colecao devolvida e uma coleção que a pessoa acessa (a do relatorio ou, se ela so ve
+    outra coleção em que ele tambem aparece, essa), e por ela que o relatorio se abre."""
 
     id: int
     name: str

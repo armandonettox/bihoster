@@ -89,14 +89,14 @@ class TreeNode(BaseModel):
     icon: Optional[str] = None
     color: Optional[str] = None
     parent_id: Optional[int] = None
-    # False = so aparece como caminho ate uma subpasta que a pessoa acessa: sem o conteudo e sem poder abrir
+    # False = so aparece como caminho ate uma subcoleção que a pessoa acessa: sem o conteudo e sem poder abrir
     accessible: bool
 
 
 @router.get("/tree", response_model=list[TreeNode])
 def workspace_tree(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    """A arvore de pastas que a pessoa enxerga: as que ela acessa e as de cima delas, estas so como caminho de navegacao
-    (so o nome, sem o que ha dentro). Pasta que ela nao acessa nem leva a uma que acessa nao aparece."""
+    """A arvore de coleções que a pessoa enxerga: as que ela acessa e as de cima delas, estas so como caminho de navegacao
+    (so o nome, sem o que ha dentro). Coleção que ela nao acessa nem leva a uma que acessa nao aparece."""
     accessible = set(get_effective_roles_map(db, current_user.id))
     parents = load_parent_map(db)
     shown = visible_with_path(accessible, parents)
@@ -116,20 +116,20 @@ def workspace_tree(db: Session = Depends(get_db), current_user: User = Depends(g
 
 
 def _check_parent(db: Session, actor: User, workspace_id: int | None, parent_id: int | None) -> None:
-    """Mexer na pasta onde uma colecao fica: o destino precisa existir, nao pode fechar um ciclo nem passar da
-    profundidade maxima, e quem faz precisa poder criar subpastas la (ou, para pasta de topo, poder criar colecoes)."""
+    """Mexer na coleção pai de uma colecao: o destino precisa existir, nao pode fechar um ciclo nem passar da
+    profundidade maxima, e quem faz precisa poder criar subcoleções la (ou, para coleção de topo, poder criar colecoes)."""
     reason = validate_parent(load_parent_map(db), workspace_id, parent_id)
     if reason is not None:
         raise HTTPException(status_code=400, detail=reason)
     parent = db.query(Workspace).get(parent_id) if parent_id is not None else None
     if parent is not None and parent.system_key is not None:
-        raise HTTPException(status_code=400, detail="Nao da para criar pastas dentro da Raiz")
+        raise HTTPException(status_code=400, detail="Nao da para criar coleções dentro da Raiz")
     if parent_id is None:
         allowed = can_global(db, actor.id, "colecao.criar")
     else:
         allowed = can_in_workspace(db, actor.id, "colecao.criar-subpasta", parent_id)
     if not allowed:
-        raise HTTPException(status_code=403, detail="Voce nao tem permissao para criar pastas aqui" if parent_id is not None else "Voce nao tem permissao para essa acao")
+        raise HTTPException(status_code=403, detail="Voce nao tem permissao para criar coleções aqui" if parent_id is not None else "Voce nao tem permissao para essa acao")
 
 
 @router.post("/", response_model=WorkspaceOut, status_code=status.HTTP_201_CREATED)
@@ -138,7 +138,7 @@ def create_workspace(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    # Sem pasta pai vale o item geral de criar colecoes; dentro de uma pasta, o de criar subpastas nela
+    # Sem coleção pai vale o item geral de criar colecoes; dentro de uma coleção, o de criar subcoleções nela
     _check_parent(db, current_user, None, data.parent_id)
     # Retry em cima de IntegrityError (nao so a checagem previa) -- duas criacoes concorrentes
     # com o mesmo nome podem passar pelo _unique_slug antes de qualquer commit e colidir no
@@ -236,9 +236,9 @@ def delete_workspace(
 
     parents = load_parent_map(db)
     if any(parent == workspace_id for parent in parents.values()):
-        raise HTTPException(status_code=409, detail="Mova ou exclua primeiro as pastas que estao dentro desta")
+        raise HTTPException(status_code=409, detail="Mova ou exclua primeiro as coleções que estao dentro desta")
 
-    # Excluir uma pasta nunca apaga relatorio: o que era dela passa para a outra pasta em que ja aparecia ou, sem outra,
+    # Excluir uma coleção nunca apaga relatorio: o que era dela passa para a outra coleção em que ja aparecia ou, sem outra,
     # volta para a Raiz (o catalogo), com as permissoes dadas direto nele
     root = ensure_root_collection(db)
     unpublished: list[int] = []

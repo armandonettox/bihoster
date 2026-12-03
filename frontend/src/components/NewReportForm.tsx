@@ -29,7 +29,7 @@ export default function NewReportForm({
 }) {
   const { currentWorkspace, workspaces } = useWorkspace();
   const access = useAccess();
-  // Pastas em que o relatorio aparece (so na edicao, e so para quem pode publicar relatorios em alguma pasta)
+  // Coleções em que o relatorio aparece (so na edicao, e so para quem pode publicar relatorios em alguma coleção)
   const canChooseFolders = !!editingReport && access.canInAny("relatorio.publicar");
   const [folderIds, setFolderIds] = useState<string[]>([]);
   const [initialFolderIds, setInitialFolderIds] = useState<string[]>([]);
@@ -159,7 +159,7 @@ export default function NewReportForm({
           setInitialFolderIds(ids);
         }
       } catch {
-        // Sem as pastas o formulario continua servindo para o resto; o campo so nao aparece preenchido
+        // Sem as coleções o formulario continua servindo para o resto; o campo so nao aparece preenchido
       }
     })();
     return () => {
@@ -329,16 +329,16 @@ export default function NewReportForm({
           <div className="field" style={{ gap: 6 }}>
             Aparece em
             <MultiSelect
-              label="Pastas do relatório"
+              label="Coleções do relatório"
               options={workspaces
                 .filter((w) => access.canIn("relatorio.publicar", w.id) || folderIds.includes(String(w.id)))
                 .map((w) => ({ value: String(w.id), label: w.name }))}
               selected={folderIds}
               onChange={setFolderIds}
-              emptyLabel="Nenhuma pasta (volta para a Raiz)"
+              emptyLabel="Nenhuma coleção (volta para a Raiz)"
             />
             <span style={{ fontWeight: 400, fontSize: 12 }}>
-              O mesmo relatório pode aparecer em várias pastas sem ser cadastrado de novo. Tirar de todas as pastas o devolve para a
+              O mesmo relatório pode aparecer em várias coleções sem ser cadastrado de novo. Tirar de todas as coleções o devolve para a
               Raiz; ele não é apagado.
             </span>
           </div>

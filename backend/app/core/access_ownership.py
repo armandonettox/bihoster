@@ -21,7 +21,7 @@ def key_for(user: User, created_by_id: int | None, own_key: str) -> str:
 
 
 def can_in_report(db: Session, user: User, report, key: str) -> bool:
-    """O item vale neste relatorio: dado direto nele, vindo de uma pasta em que ele esta, ou herdado (so soma)."""
+    """O item vale neste relatorio: dado direto nele, vindo de uma coleção em que ele esta, ou herdado (so soma)."""
     access = effective_access(db, user.id)
     return access.has_in_report(key, report.id, report.collection_id, folders_of_report(db, report.id))
 

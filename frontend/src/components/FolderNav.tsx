@@ -5,8 +5,8 @@ import { useWorkspace } from "../context/WorkspaceContext";
 import { childrenOf, pathTo } from "../utils/folders";
 import CollectionIcon from "./CollectionIcon";
 
-/** Dentro de uma coleção: o caminho até ela (as pastas de cima aparecem só como nome, e só se a pessoa não acessa) e as
- * subpastas que ela acessa. Não mostra nada numa coleção solta, sem pai nem filhas. */
+/** Dentro de uma coleção: o caminho até ela (as coleções de cima aparecem só como nome, e só se a pessoa não acessa) e as
+ * subcoleções que ela acessa. Não mostra nada numa coleção solta, sem pai nem filhas. */
 export default function FolderNav() {
   const { workspaces, currentWorkspace, selectWorkspace } = useWorkspace();
   const [tree, setTree] = useState<TreeNode[]>([]);
@@ -36,7 +36,7 @@ export default function FolderNav() {
   return (
     <div className="folder-nav" style={{ marginBottom: 16 }}>
       {path.length > 1 && (
-        <nav aria-label="Caminho das pastas" style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: 14, marginBottom: 8 }}>
+        <nav aria-label="Caminho das coleções" style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: 14, marginBottom: 8 }}>
           {path.map((node, index) => {
             const last = index === path.length - 1;
             return (
@@ -58,7 +58,7 @@ export default function FolderNav() {
       )}
       {children.length > 0 && (
         <div>
-          <div style={{ fontSize: 13, color: "var(--color-text-muted)", marginBottom: 6 }}>Pastas dentro desta</div>
+          <div style={{ fontSize: 13, color: "var(--color-text-muted)", marginBottom: 6 }}>Subcoleções</div>
           <div className="settings-grid">
             {children.map((child) => (
               <button key={child.id} type="button" className="card home-collection-item" onClick={() => selectWorkspace(child.id)}>

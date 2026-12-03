@@ -72,7 +72,7 @@ def _out(db: Session, alert: ReportAlert, viewer: User | None = None) -> AlertOu
 
 
 def _get_alert(db: Session, workspace_id: int, alert_id: int, user: User | None = None, key: str | None = None) -> ReportAlert:
-    """Com `user` e `key`, confere antes que a pessoa tem o item NESSE relatorio (direto, da pasta ou herdado)."""
+    """Com `user` e `key`, confere antes que a pessoa tem o item NESSE relatorio (direto, da coleção ou herdado)."""
     alert = db.get(ReportAlert, alert_id)
     report = db.get(Report, alert.report_id) if alert else None
     if user is not None and key is not None:
@@ -216,7 +216,7 @@ def list_reports_for_new_alert(
     )
     result = []
     for report, workspace in rows:
-        # Vale o que a pessoa tem NESTE relatorio: dado direto nele, vindo da pasta ou herdado
+        # Vale o que a pessoa tem NESTE relatorio: dado direto nele, vindo da coleção ou herdado
         if can_in_report(db, current_user, report, "alerta.criar"):
             result.append(
                 {

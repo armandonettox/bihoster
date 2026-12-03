@@ -81,12 +81,12 @@ def get_report(
 
 
 class ReportFoldersIn(BaseModel):
-    # Todas as pastas em que o relatorio deve aparecer. Vazio = fora de qualquer pasta (volta para a Raiz)
+    # Todas as coleções em que o relatorio deve aparecer. Vazio = fora de qualquer coleção (volta para a Raiz)
     collection_ids: list[int] = Field(default_factory=list, max_length=50)
 
 
 class ReportFoldersOut(BaseModel):
-    # A colecao do relatorio primeiro (e por ela que ele tambem e endereçado), depois as outras pastas
+    # A colecao do relatorio primeiro (e por ela que ele tambem e endereçado), depois as outras coleções
     collection_ids: list[int]
     in_root: bool
 
@@ -119,23 +119,23 @@ def set_report_folders(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_report_permission("relatorio.editar")),
 ):
-    """Define em quais pastas o relatorio aparece, sem cadastra-lo de novo. Quem muda precisa poder editar o relatorio e
-    ter "publicar relatorio" em cada pasta que ganha ou perde ele. Tirar o relatorio de todas as pastas o devolve para a
-    Raiz; dar uma pasta a um relatorio da Raiz o publica nela."""
+    """Define em quais coleções o relatorio aparece, sem cadastra-lo de novo. Quem muda precisa poder editar o relatorio e
+    ter "publicar relatorio" em cada coleção que ganha ou perde ele. Tirar o relatorio de todas as coleções o devolve para a
+    Raiz; dar uma coleção a um relatorio da Raiz o publica nela."""
     report = db.query(Report).filter(Report.id == report_id, report_in_workspace(workspace_id)).first()
     if not report:
         raise HTTPException(status_code=404, detail="Relatorio nao encontrado")
     wanted = list(dict.fromkeys(data.collection_ids))
     found = {row.id: row for row in db.query(Workspace).filter(Workspace.id.in_(wanted or [-1])).all()}
     if len(found) != len(wanted) or any(folder.system_key is not None for folder in found.values()):
-        raise HTTPException(status_code=400, detail="Escolha pastas que existem; a Raiz nao e uma pasta")
+        raise HTTPException(status_code=400, detail="Escolha coleções que existem; a Raiz nao e uma coleção")
 
     root = ensure_root_collection(db)
     current = _folders_out(db, report).collection_ids
     changed = set(wanted) ^ set(current)
     for folder_id in changed:
         if not can_in_workspace(db, current_user.id, "relatorio.publicar", folder_id):
-            raise HTTPException(status_code=403, detail="Voce nao pode publicar nem tirar relatorios dessa pasta")
+            raise HTTPException(status_code=403, detail="Voce nao pode publicar nem tirar relatorios dessa coleção")
 
     old_primary = report.collection_id
     if not wanted:
@@ -164,7 +164,7 @@ def set_report_folders(
         user_id=current_user.id,
         workspace_id=None if new_primary == root.id else new_primary,
         entity_id=report.id,
-        details=f"{report.name}: em {len(wanted)} pastas",
+        details=f"{report.name}: em {len(wanted)} coleções",
     )
     return _folders_out(db, report)
 
@@ -397,10 +397,10 @@ def delete_report(
     if not report:
         raise HTTPException(status_code=404, detail="Relatorio nao encontrado")
     if report.collection_id != workspace_id:
-        # O relatorio so aparece nesta pasta (a colecao dele e outra): excluir aqui tira so desta pasta
+        # O relatorio so aparece nesta coleção (a colecao dele e outra): excluir aqui tira so desta coleção
         db.query(ReportCollection).filter(ReportCollection.report_id == report_id, ReportCollection.collection_id == workspace_id).delete(synchronize_session=False)
         db.commit()
-        log_action(db, action="update", entity="report", user_id=current_user.id, workspace_id=workspace_id, entity_id=report_id, details=f"{report.name}: tirado desta pasta")
+        log_action(db, action="update", entity="report", user_id=current_user.id, workspace_id=workspace_id, entity_id=report_id, details=f"{report.name}: tirado desta coleção")
         return
 
     report_name = report.name

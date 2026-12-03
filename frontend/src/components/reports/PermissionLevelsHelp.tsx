@@ -14,7 +14,7 @@ const LEVELS: Record<PanelKind, Level[]> = {
       name: "Gerenciar",
       text: "Tudo isso, mais editar os dados do relatório, trocar a miniatura, atualizar os dados no Power BI e dar acesso a outras pessoas.",
     },
-    { name: "Pela pasta", text: "Sem acesso direto neste relatório: vale só o que a pasta dele já dá." },
+    { name: "Pela coleção", text: "Sem acesso direto neste relatório: vale só o que a coleção dele já dá." },
     { name: "Personalizar", text: "Escolhe item por item, quando nenhum nível pronto serve." },
   ],
   dataset: [

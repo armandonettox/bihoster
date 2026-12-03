@@ -16,7 +16,7 @@ class WorkspaceCreate(BaseModel):
     color: Optional[str] = None
     # Toda colecao nova da leitura ao grupo "Todos os usuarios"; desligado, so quem tem acesso por outro caminho a enxerga
     everyone_can_view: bool = True
-    # Pasta onde criar a colecao (vazio = pasta de topo)
+    # Coleção onde criar a colecao (vazio = coleção de topo)
     parent_id: Optional[int] = None
 
     @field_validator("name")
@@ -34,7 +34,7 @@ class WorkspaceUpdate(BaseModel):
     icon: Optional[str] = None
     color: Optional[str] = None
     tv_interval_seconds: Optional[int] = None
-    # Mudar a pasta: enviar o id da pasta de destino, ou null para virar pasta de topo (so conta se vier no corpo)
+    # Mudar a coleção: enviar o id da coleção de destino, ou null para virar coleção de topo (so conta se vier no corpo)
     parent_id: Optional[int] = None
 
     @field_validator("name")

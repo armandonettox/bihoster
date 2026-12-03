@@ -134,9 +134,9 @@ export async function moveReport(
 }
 
 export interface ReportFolders {
-  /** A colecao do relatorio primeiro, depois as outras pastas em que ele aparece */
+  /** A colecao do relatorio primeiro, depois as outras coleções em que ele aparece */
   collection_ids: number[];
-  /** Ainda na Raiz (nao publicado em nenhuma pasta) */
+  /** Ainda na Raiz (nao publicado em nenhuma coleção) */
   in_root: boolean;
 }
 
@@ -145,7 +145,7 @@ export async function getReportFolders(workspaceId: number, reportId: number): P
   return data;
 }
 
-/** Define em quais pastas o relatorio aparece, sem cadastra-lo de novo. Lista vazia devolve o relatorio para a Raiz. */
+/** Define em quais coleções o relatorio aparece, sem cadastra-lo de novo. Lista vazia devolve o relatorio para a Raiz. */
 export async function setReportFolders(workspaceId: number, reportId: number, collectionIds: number[]): Promise<ReportFolders> {
   const { data } = await api.put(`/workspaces/${workspaceId}/reports/${reportId}/folders`, { collection_ids: collectionIds });
   return data;

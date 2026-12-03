@@ -40,7 +40,7 @@ describe("FolderNav", () => {
     expect(container.textContent).toBe("");
   });
 
-  it("mostra as subpastas que a pessoa acessa e abre uma ao clicar", async () => {
+  it("mostra as subcoleções que a pessoa acessa e abre uma ao clicar", async () => {
     mocks.workspaces = [ws(1, "Financeiro", null), ws(2, "Faturamento", 1), ws(3, "Custos", 1)];
     mocks.current = mocks.workspaces[0];
     mocks.getWorkspaceTree.mockResolvedValue([]);
@@ -49,24 +49,24 @@ describe("FolderNav", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Faturamento/ }));
 
     expect(mocks.selectWorkspace).toHaveBeenCalledWith(2);
-    expect(screen.getByText("Pastas dentro desta")).toBeTruthy();
+    expect(screen.getByText("Subcoleções")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Custos/ })).toBeTruthy();
   });
 
-  it("o caminho mostra a pasta de cima so como nome quando a pessoa nao a acessa", async () => {
+  it("o caminho mostra a coleção de cima so como nome quando a pessoa nao a acessa", async () => {
     mocks.workspaces = [ws(2, "Faturamento", 1)];
     mocks.current = mocks.workspaces[0];
     mocks.getWorkspaceTree.mockResolvedValue([node(1, "Financeiro", null, false), node(2, "Faturamento", 1, true)]);
 
     render(<FolderNav />);
 
-    const caminho = await screen.findByRole("navigation", { name: "Caminho das pastas" });
+    const caminho = await screen.findByRole("navigation", { name: "Caminho das coleções" });
     expect(caminho.textContent).toContain("Financeiro");
     expect(screen.queryByRole("button", { name: "Financeiro" })).toBeNull();
     expect(screen.getByText("Faturamento").getAttribute("aria-current")).toBe("page");
   });
 
-  it("a pasta de cima que a pessoa acessa vira um botao no caminho", async () => {
+  it("a coleção de cima que a pessoa acessa vira um botao no caminho", async () => {
     mocks.workspaces = [ws(1, "Financeiro", null), ws(2, "Faturamento", 1)];
     mocks.current = mocks.workspaces[1];
     mocks.getWorkspaceTree.mockResolvedValue([node(1, "Financeiro", null, true), node(2, "Faturamento", 1, true)]);
@@ -77,7 +77,7 @@ describe("FolderNav", () => {
     expect(mocks.selectWorkspace).toHaveBeenCalledWith(1);
   });
 
-  it("se a arvore falhar, as subpastas continuam aparecendo", async () => {
+  it("se a arvore falhar, as subcoleções continuam aparecendo", async () => {
     mocks.workspaces = [ws(1, "Financeiro", null), ws(2, "Faturamento", 1)];
     mocks.current = mocks.workspaces[0];
     mocks.getWorkspaceTree.mockRejectedValue(new Error("falhou"));

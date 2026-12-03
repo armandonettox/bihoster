@@ -1,6 +1,6 @@
 import { api } from "./client";
 
-/** Um relatorio da tela inicial. A colecao e uma pasta que a pessoa acessa e e por ela que o relatorio se abre. */
+/** Um relatorio da tela inicial. A colecao e uma coleção que a pessoa acessa e e por ela que o relatorio se abre. */
 export interface HomeReportEntry {
   id: number;
   name: string;

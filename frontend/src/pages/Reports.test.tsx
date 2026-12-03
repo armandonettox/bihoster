@@ -26,7 +26,7 @@ vi.mock("../components/reports/PermissionsPanel", () => ({ default: ({ itemName 
 vi.mock("../components/DatasetSecurityModal", () => ({ default: ({ datasetName }: { datasetName: string }) => <div data-testid="seguranca">{datasetName}</div> }));
 vi.mock("../components/CatalogSyncModal", () => ({ default: () => <div data-testid="sincronizar" /> }));
 vi.mock("../components/reports/ReportsModals", () => ({
-  FoldersModal: ({ reports }: { reports: unknown[] }) => <div data-testid="pastas">{reports.length}</div>,
+  FoldersModal: ({ reports }: { reports: unknown[] }) => <div data-testid="coleções">{reports.length}</div>,
   HistoryModal: () => <div data-testid="historico" />,
   BulkShareModal: ({ items }: { items: unknown[] }) => <div data-testid="lote">{items.length}</div>,
 }));
@@ -195,16 +195,16 @@ describe("Reports: dentro de um workspace", () => {
     expect(mocks.showToast).toHaveBeenCalledWith("Atualização pedida ao Power BI.");
   });
 
-  it("a selecao em varios itens mostra a barra de lote com Compartilhar e Pastas so quando cabem", async () => {
+  it("a selecao em varios itens mostra a barra de lote com Compartilhar e Coleções so quando cabem", async () => {
     await abrir();
 
     fireEvent.click(screen.getByLabelText("Selecionar Resultado"));
     const barra = screen.getByRole("region", { name: "Ações em lote" });
     expect(barra.textContent).toMatch(/1 selecionado/);
-    fireEvent.click(within(barra).getByRole("button", { name: "Pastas" }));
-    expect(screen.getByTestId("pastas").textContent).toBe("1");
+    fireEvent.click(within(barra).getByRole("button", { name: "Coleções" }));
+    expect(screen.getByTestId("coleções").textContent).toBe("1");
     fireEvent.click(screen.getByLabelText("Selecionar Modelo financeiro"));
-    expect(within(screen.getByRole("region", { name: "Ações em lote" })).queryByRole("button", { name: "Pastas" })).toBeNull(); // um modelo no meio: pastas nao se aplica
+    expect(within(screen.getByRole("region", { name: "Ações em lote" })).queryByRole("button", { name: "Coleções" })).toBeNull(); // um modelo no meio: coleções nao se aplica
     fireEvent.click(within(barra).getByRole("button", { name: "Compartilhar" }));
     expect(screen.getByTestId("lote").textContent).toBe("2");
   });

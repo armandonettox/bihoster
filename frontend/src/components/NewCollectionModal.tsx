@@ -21,7 +21,7 @@ export default function NewCollectionModal({ onClose }: { onClose: () => void })
   const [color, setColor] = useState<string | null>(null);
   // Por padrao toda colecao nova pode ser vista por todas as pessoas; desligado, ela nasce privada
   const [everyoneCanView, setEveryoneCanView] = useState(true);
-  // Pasta onde a colecao fica (nenhuma = pasta de topo)
+  // Coleção pai da colecao (nenhuma = coleção de topo)
   const [parentId, setParentId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);

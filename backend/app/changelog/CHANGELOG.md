@@ -12,6 +12,16 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.56.3 - 2026-12-03 - "Pasta" vira "coleção" e "subcoleção" em todo o sistema
+- Nenhuma tela ou mensagem usa mais a palavra **pasta** para falar de coleção: agora é **coleção**, e a que fica dentro de outra é **subcoleção** (a que não tem pai é a **coleção de topo**).
+- **Telas**: a coluna e a janela "Coleções" do módulo Relatórios, "Coleções do relatório" ao editar, "Nenhuma coleção (volta para a Raiz)", "Subcoleções" dentro de uma coleção, "Caminho das coleções", "Pela coleção" nas permissões, "Nenhuma (coleção de topo)" em "Dentro de".
+- **Permissões**: "Criar subpastas" passou a se chamar **Criar subcoleções**, e as descrições dos itens falam em coleções.
+- **Mensagens de erro e avisos** da API (por exemplo "Escolha coleções que existem; a Raiz não é uma coleção") seguem o mesmo vocabulário.
+- A "pasta de backups" do servidor continua com esse nome, porque é uma pasta de arquivos de verdade.
+- Só texto: sem mudança de banco, de permissões ou de comportamento.
+
+![O módulo Relatórios com a coluna Coleções (dados fictícios)](img/relatorio-em-colecoes.jpg)
+
 ## 1.56.2 - 2026-12-03 - O Início mostra só relatórios, sem coleções
 - **Sem nome de coleção no Início**: os cartões e as linhas de Relatórios, Recomendado, Recentes e Favoritos mostram só o nome do relatório. A coleção só aparece dentro da página Coleções.
 - **Sem desvio para a coleção**: quem tem uma coleção só, ou quando existe "coleção inicial" configurada, agora também cai na lista de relatórios. O atalho "ir direto para a coleção" deixou de ter efeito no Início.

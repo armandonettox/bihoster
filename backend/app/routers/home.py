@@ -68,16 +68,16 @@ class _Visible:
 
 def _accessible_reports(db: Session, user_id: int) -> _Visible:
     """Os relatorios que a pessoa ve, pelo acesso as colecoes: os das colecoes que ela acessa e os que aparecem em uma
-    pasta dela por vinculo (um relatorio em varias pastas entra uma vez). Relatorio dado direto, sem a colecao, fica fora
+    coleção dela por vinculo (um relatorio em varias coleções entra uma vez). Relatorio dado direto, sem a colecao, fica fora
     daqui e continua na aba Compartilhados. A Raiz nunca entra: o mapa de acesso ja a tira.
 
     O mesmo relatorio do Power BI cadastrado em varias colecoes aparece uma vez so. Quem o representa e o cadastro que a
-    pessoa favoritou, se houver, senao o mais antigo; abrir um cadastro de qualquer pasta vale para o grupo todo."""
+    pessoa favoritou, se houver, senao o mais antigo; abrir um cadastro de qualquer coleção vale para o grupo todo."""
     workspace_ids = set(get_effective_roles_map(db, user_id))
     if not workspace_ids:
         return _Visible({}, {})
 
-    # Para cada relatorio vinculado, a primeira pasta vinculada que a pessoa acessa
+    # Para cada relatorio vinculado, a primeira coleção vinculada que a pessoa acessa
     linked_folder: dict[int, int] = {}
     links = (
         db.query(ReportCollection.report_id, ReportCollection.collection_id)

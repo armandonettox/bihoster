@@ -13,7 +13,7 @@ import Modal from "../Modal";
 import MultiSelect from "../MultiSelect";
 import { Avatar } from "./Avatar";
 
-/** Pastas de um relatório (ou de vários de uma vez, sem mexer nas outras pastas deles). Em lote mostra o que vai mudar e
+/** Coleções de um relatório (ou de vários de uma vez, sem mexer nas outras coleções deles). Em lote mostra o que vai mudar e
  * pede confirmação antes de gravar. */
 export function FoldersModal({ reports, onClose, onDone }: { reports: CatalogItem[]; onClose: () => void; onDone: () => void }) {
   const { workspaces } = useWorkspace();
@@ -42,7 +42,7 @@ export function FoldersModal({ reports, onClose, onDone }: { reports: CatalogIte
         setCurrent(ids);
         setInitial(ids);
       })
-      .catch((err) => !cancelled && setError(extractErrorMessage(err) || "Não foi possível ler as pastas do relatório."));
+      .catch((err) => !cancelled && setError(extractErrorMessage(err) || "Não foi possível ler as coleções do relatório."));
     return () => {
       cancelled = true;
     };
@@ -60,11 +60,11 @@ export function FoldersModal({ reports, onClose, onDone }: { reports: CatalogIte
       } else {
         await catalogApiBulk(reports.map((r) => r.id), adding.map(Number), removing.map(Number));
       }
-      showToast("Pastas atualizadas.");
+      showToast("Coleções atualizadas.");
       onDone();
       onClose();
     } catch (err) {
-      setError(extractErrorMessage(err) || "Não foi possível mudar as pastas.");
+      setError(extractErrorMessage(err) || "Não foi possível mudar as coleções.");
       setReview(false);
     } finally {
       setSaving(false);
@@ -74,28 +74,28 @@ export function FoldersModal({ reports, onClose, onDone }: { reports: CatalogIte
   const changed = single ? current.length !== initial.length || current.some((id) => !initial.includes(id)) : adding.length + removing.length > 0;
 
   return (
-    <Modal title={single ? `Pastas de ${single.name}` : `Pastas de ${reports.length} relatórios`} onClose={onClose}>
+    <Modal title={single ? `Coleções de ${single.name}` : `Coleções de ${reports.length} relatórios`} onClose={onClose}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {options.length === 0 ? (
-          <p className="rpt-muted">Você não pode publicar relatórios em nenhuma pasta.</p>
+          <p className="rpt-muted">Você não pode publicar relatórios em nenhuma coleção.</p>
         ) : single ? (
           <>
             <p className="rpt-muted" style={{ margin: 0 }}>
-              O mesmo relatório pode aparecer em várias pastas sem ser cadastrado de novo. Sem nenhuma pasta, ele fica só no catálogo (Raiz).
+              O mesmo relatório pode aparecer em várias coleções sem ser cadastrado de novo. Sem nenhuma coleção, ele fica só no catálogo (Raiz).
             </p>
-            <MultiSelect label="Pastas" options={options} selected={current} onChange={setCurrent} emptyLabel="Nenhuma pasta (só no catálogo)" />
+            <MultiSelect label="Coleções" options={options} selected={current} onChange={setCurrent} emptyLabel="Nenhuma coleção (só no catálogo)" />
           </>
         ) : (
           <>
             <label className="field">
-              Pôr nas pastas
-              <MultiSelect label="Pôr nas pastas" options={options} selected={adding} onChange={setAdding} emptyLabel="Nenhuma" />
+              Pôr nas coleções
+              <MultiSelect label="Pôr nas coleções" options={options} selected={adding} onChange={setAdding} emptyLabel="Nenhuma" />
             </label>
             <label className="field">
-              Tirar das pastas
-              <MultiSelect label="Tirar das pastas" options={options} selected={removing} onChange={setRemoving} emptyLabel="Nenhuma" />
+              Tirar das coleções
+              <MultiSelect label="Tirar das coleções" options={options} selected={removing} onChange={setRemoving} emptyLabel="Nenhuma" />
             </label>
-            <p className="rpt-muted" style={{ margin: 0 }}>As outras pastas de cada relatório não mudam.</p>
+            <p className="rpt-muted" style={{ margin: 0 }}>As outras coleções de cada relatório não mudam.</p>
           </>
         )}
 
@@ -106,7 +106,7 @@ export function FoldersModal({ reports, onClose, onDone }: { reports: CatalogIte
               {adding.length > 0 && <li>{reports.length} relatórios entram em: {adding.map(nameOf).join(", ")}.</li>}
               {removing.length > 0 && <li>{reports.length} relatórios saem de: {removing.map(nameOf).join(", ")}.</li>}
               {adding.length > 0 && inRoot > 0 && <li>{inRoot} {inRoot === 1 ? "está" : "estão"} só no catálogo e {inRoot === 1 ? "será publicado" : "serão publicados"}.</li>}
-              {removing.length > 0 && <li>Quem fica sem nenhuma pasta volta para o catálogo (nada é apagado).</li>}
+              {removing.length > 0 && <li>Quem fica sem nenhuma coleção volta para o catálogo (nada é apagado).</li>}
             </ul>
           </div>
         )}

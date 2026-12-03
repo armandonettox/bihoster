@@ -21,11 +21,11 @@ function renderSelect(me: Partial<MyAccess>, props: Partial<Parameters<typeof Pa
 }
 
 describe("ParentFolderSelect", () => {
-  it("so lista as pastas onde a pessoa pode criar subpastas, e a opcao de topo se pode criar colecoes", () => {
+  it("so lista as coleções onde a pessoa pode criar subcoleções, e a opcao de topo se pode criar colecoes", () => {
     renderSelect({ global_permissions: ["colecao.criar"], workspace_permissions: { "1": ["colecao.criar-subpasta"] } });
 
     const opcoes = screen.getAllByRole("option").map((o) => o.textContent);
-    expect(opcoes).toEqual(["Nenhuma (pasta de topo)", "Financeiro"]);
+    expect(opcoes).toEqual(["Nenhuma (coleção de topo)", "Financeiro"]);
   });
 
   it("sem poder criar no topo, nao oferece Nenhuma", () => {
@@ -34,7 +34,7 @@ describe("ParentFolderSelect", () => {
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Financeiro"]);
   });
 
-  it("some quando a pessoa nao pode criar subpasta em lugar nenhum", () => {
+  it("some quando a pessoa nao pode criar subcoleção em lugar nenhum", () => {
     const { container } = render(
       <AccessContext.Provider value={buildAccess({ is_admin: false, global_permissions: ["colecao.criar"], workspace_permissions: {} })}>
         <ParentFolderSelect workspaces={[ws(1, "Financeiro")]} value={null} onChange={() => {}} />
@@ -44,10 +44,10 @@ describe("ParentFolderSelect", () => {
     expect(container.textContent).toBe("");
   });
 
-  it("tira da lista a propria pasta e as de dentro dela", () => {
+  it("tira da lista a propria coleção e as de dentro dela", () => {
     renderSelect({ is_admin: true }, { excludeIds: [1, 3] });
 
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Nenhuma (pasta de topo)", "Comercial"]);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Nenhuma (coleção de topo)", "Comercial"]);
   });
 
   it("avisa a escolha, e Nenhuma devolve null", () => {

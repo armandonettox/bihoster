@@ -167,6 +167,10 @@ def shot_home_accents(page):
     page.wait_for_timeout(2500)
 
 
+def shot_report_collections(page):
+    _open_workspace(page)
+
+
 def shot_home_reports(page):
     page.goto(WEB + "/")
     page.wait_for_selector(".report-icon-card")
@@ -219,6 +223,7 @@ SHOTS = [
     ("inicio-menu-do-relatorio", "1.56.0", (1280, 760), shot_home_report_menu),
     ("inicio-gerenciar-acesso", "1.56.0", (1280, 900), shot_home_manage_access),
     ("inicio-so-relatorios", "1.56.2", (1280, 760), shot_home_reports),
+    ("relatorio-em-colecoes", "1.56.3", (1500, 760), shot_report_collections),
 ]
 
 

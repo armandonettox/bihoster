@@ -11,7 +11,7 @@ const items = [
 ];
 
 describe("folders", () => {
-  it("as pastas de topo sao as sem pai ou com um pai que a pessoa nao ve", () => {
+  it("as coleções de topo sao as sem pai ou com um pai que a pessoa nao ve", () => {
     expect(topLevel(items).map((i) => i.id)).toEqual([1, 5, 9]);
   });
 
@@ -20,12 +20,12 @@ describe("folders", () => {
     expect(childrenOf(items, 3)).toEqual([]);
   });
 
-  it("descendentes em qualquer nivel, sem a propria pasta", () => {
+  it("descendentes em qualquer nivel, sem a propria coleção", () => {
     expect([...descendantIds(items, 1)].sort()).toEqual([2, 3, 4]);
     expect([...descendantIds(items, 5)]).toEqual([]);
   });
 
-  it("caminho do topo ate a pasta", () => {
+  it("caminho do topo ate a coleção", () => {
     expect(pathTo(items, 3).map((i) => i.id)).toEqual([1, 2, 3]);
     expect(pathTo(items, 5).map((i) => i.id)).toEqual([5]);
     expect(pathTo(items, 99)).toEqual([]);

@@ -1,8 +1,8 @@
-"""Achar um relatorio pelo caminho de uma pasta.
+"""Achar um relatorio pelo caminho de uma coleção.
 
-Um relatorio tem uma colecao (reports.collection_id) e pode aparecer tambem em outras pastas (report_collections).
+Um relatorio tem uma colecao (reports.collection_id) e pode aparecer tambem em outras coleções (report_collections).
 As rotas `/workspaces/{id}/.../reports/{rid}` aceitam o id de qualquer uma delas: o mesmo relatorio abre pelo caminho da
-pasta em que a pessoa o encontrou."""
+coleção em que a pessoa o encontrou."""
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session

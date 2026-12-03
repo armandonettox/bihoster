@@ -50,8 +50,8 @@ def search_reports(q: str, db: Session = Depends(get_db), current_user: User = D
     workspaces = db.query(Workspace).filter(Workspace.id.in_(accessible_workspace_ids)).all()
     workspaces_by_id = {w.id: w for w in workspaces}
     reports = db.query(Report).filter(Report.collection_id.in_(accessible_workspace_ids)).all()
-    # Relatorios que aparecem numa pasta acessivel por vinculo (a colecao deles pode ser outra, ate a Raiz): entram com
-    # a pasta onde a pessoa os enxerga, que e o caminho que abre o relatorio
+    # Relatorios que aparecem numa coleção acessivel por vinculo (a colecao deles pode ser outra, ate a Raiz): entram com
+    # a coleção onde a pessoa os enxerga, que e o caminho que abre o relatorio
     shown_in: dict[int, int] = {report.id: report.collection_id for report in reports}
     seen_ids = set(shown_in)
     for report, folder_id in (

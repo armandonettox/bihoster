@@ -80,7 +80,7 @@ _report_static_cache: dict[tuple[int, int], tuple[datetime, dict]] = {}
 def invalidate_embed_cache(workspace_id: int, report_id: int) -> None:
     """Chamado ao editar/excluir um relatorio -- tira dos caches pra nao servir dado velho. A info
     de atualizacao e do dataset (nao do relatorio) e tem a propria invalidacao."""
-    # As chaves sao do relatorio (nao da pasta do caminho): limpa tudo dele, qualquer que seja a pasta passada
+    # As chaves sao do relatorio (nao da coleção do caminho): limpa tudo dele, qualquer que seja a coleção passada
     for key in [k for k in _embed_cache if k[1] == report_id]:
         _embed_cache.pop(key, None)
     for key in [k for k in _report_static_cache if k[1] == report_id]:
@@ -114,7 +114,7 @@ def _get_connection_or_error(db: Session, report: Report) -> PowerBIConnection:
 def _get_report_static(connection: PowerBIConnection, workspace_id: int, report: Report) -> dict:
     """URL de embed e exigencia de RLS do relatorio, com cache (ver _REPORT_STATIC_CACHE_TTL)."""
     _prune_expired(_report_static_cache)
-    cache_key = (report.collection_id, report.id)  # chave do relatorio, nao da pasta do caminho (v1.54.0)
+    cache_key = (report.collection_id, report.id)  # chave do relatorio, nao da coleção do caminho (v1.54.0)
     cached = _report_static_cache.get(cache_key)
     if cached:
         return cached[1]
@@ -206,7 +206,7 @@ def _cached_embed_config(workspace_id: int, report_id: int, user_id: int) -> Opt
 
 
 def invalidate_embed_cache_for_reports(report_ids: set[int]) -> None:
-    """Tira do cache o token de embed de cada relatorio dado, em qualquer caminho de pasta (a chave tem o id da pasta do
+    """Tira do cache o token de embed de cada relatorio dado, em qualquer caminho de coleção (a chave tem o id da coleção do
     caminho). Chamado quando o mapeamento de funcoes de um modelo muda."""
     for key in [k for k in _embed_cache if k[1] in report_ids]:
         _embed_cache.pop(key, None)
@@ -271,7 +271,7 @@ def get_embed_config(
     mapped = _embed_with_mapped_roles(db, workspace_id, report, current_user)
     if mapped is not None:
         return mapped
-    # O token vale para o relatorio, seja qual for a pasta por onde a pessoa chegou: o acesso ja foi conferido acima
+    # O token vale para o relatorio, seja qual for a coleção por onde a pessoa chegou: o acesso ja foi conferido acima
     cached = _cached_embed_config(report.collection_id, report.id, current_user.id)
     if cached:
         return cached

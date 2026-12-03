@@ -62,10 +62,10 @@ class EffectiveAccess:
         return {wid for wid, keys in self.by_workspace.items() if key in keys}
 
     def report_keys(self, report_id: int, collection_id: int | None, also_in: Iterable[int] = ()) -> set[str]:
-        """Tudo o que a pessoa pode num relatorio: o que foi dado direto nele somado ao que cada pasta em que ele
-        aparece da para os relatorios (ver a pasta vale ver o relatorio; exportar, assinar... da pasta valem em cada
-        relatorio dela). A colecao do relatorio e as pastas em que ele tambem aparece (`also_in`) valem igual, e as
-        permissoes ja chegam com a heranca das pastas de cima. So soma. O administrador tem tudo."""
+        """Tudo o que a pessoa pode num relatorio: o que foi dado direto nele somado ao que cada coleção em que ele
+        aparece da para os relatorios (ver a coleção vale ver o relatorio; exportar, assinar... da coleção valem em cada
+        relatorio dela). A colecao do relatorio e as coleções em que ele tambem aparece (`also_in`) valem igual, e as
+        permissoes ja chegam com a heranca das coleções de cima. So soma. O administrador tem tudo."""
         keys = set(self.by_report.get(report_id, ()))
         folders = ([collection_id] if collection_id is not None else []) + list(also_in)
         for folder in folders:
@@ -150,7 +150,7 @@ def effective_access(db: Session, user_id: int) -> EffectiveAccess:
 
     result.global_keys = set(with_implied(raw_global))
     result.by_workspace = {wid: set(with_implied(keys)) for wid, keys in raw_workspace.items()}
-    # Uma pasta passa o que tem para as de dentro dela (so soma)
+    # Uma coleção passa o que tem para as de dentro dela (so soma)
     result.by_workspace = inherit_keys(result.by_workspace, load_parent_map(db) if result.by_workspace else {})
 
     # Concessoes dadas direto a relatorios (uma consulta so: da pessoa ou de qualquer grupo dela)
@@ -198,7 +198,7 @@ def can_global(db: Session, user_id: int, key: str) -> bool:
 
 
 def folders_of_report(db: Session, report_id: int) -> list[int]:
-    """As pastas em que o relatorio TAMBEM aparece (alem da colecao dele)."""
+    """As coleções em que o relatorio TAMBEM aparece (alem da colecao dele)."""
     from app.models.report_grant import ReportCollection
 
     return [row[0] for row in db.query(ReportCollection.collection_id).filter(ReportCollection.report_id == report_id).all()]

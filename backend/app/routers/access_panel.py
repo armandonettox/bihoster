@@ -49,7 +49,7 @@ class SubjectOut(BaseModel):
 
 
 class Origin(BaseModel):
-    # direct = dado neste item; folder = vem de uma pasta; inherited = vem de uma pasta de cima
+    # direct = dado neste item; folder = vem de uma coleção; inherited = vem de uma coleção de cima
     kind: Literal["direct", "folder", "inherited"]
     label: str
 
@@ -60,9 +60,9 @@ class Entry(BaseModel):
     name: str
     email: Optional[str] = None
     picture_url: Optional[str] = None
-    # Itens dados direto neste item (e o que o usuario edita); o que vem de pastas nao entra aqui
+    # Itens dados direto neste item (e o que o usuario edita); o que vem de coleções nao entra aqui
     permissions: list[str]
-    # O que a pessoa ou grupo pode ao todo neste item (direto mais pastas), so para mostrar
+    # O que a pessoa ou grupo pode ao todo neste item (direto mais coleções), so para mostrar
     effective: list[str]
     preset: Optional[str] = None
     origins: list[Origin]
@@ -201,11 +201,11 @@ def kind_catalog(kind: Kind, _: User = Depends(get_current_user)):
 
 
 def _folder_origins(db: Session, report: Report) -> dict[tuple[str, int], tuple[set[str], list[Origin]]]:
-    """Quem recebe acesso a este relatorio pelas pastas dele (e pelas de cima): para cada pessoa ou grupo, os itens e a origem."""
+    """Quem recebe acesso a este relatorio pelas coleções dele (e pelas de cima): para cada pessoa ou grupo, os itens e a origem."""
     parents = load_parent_map(db)
     names = {w.id: w.name for w in db.query(Workspace.id, Workspace.name)}
     folders = [report.collection_id, *folders_of_report(db, report.id)]
-    sources: dict[int, int] = {}  # pasta com a concessao -> pasta do relatorio que a recebe
+    sources: dict[int, int] = {}  # coleção com a concessao -> coleção do relatorio que a recebe
     for folder in folders:
         for source in [folder, *ancestors(parents, folder)]:
             sources.setdefault(source, folder)
@@ -220,7 +220,7 @@ def _folder_origins(db: Session, report: Report) -> dict[tuple[str, int], tuple[
         origin = Origin(kind="folder" if in_folders else "inherited", label=label if in_folders else f"Herdado de {label}")
         if all(o.label != origin.label for o in origins):
             origins.append(origin)
-    # So interessa quem de fato abre o relatorio por pasta (ver a pasta)
+    # So interessa quem de fato abre o relatorio por coleção (ver a coleção)
     return {s: (k, o) for s, (k, o) in result.items() if COLLECTION_VIEW in k}
 
 
@@ -296,7 +296,7 @@ def put_subject(
     current_user: User = Depends(get_current_user),
 ):
     """Define o acesso direto de uma pessoa ou grupo a este item (preset ou lista; vazio remove). Quem so recebeu acesso
-    por uma pasta nao perde nada ao remover o direto."""
+    por uma coleção nao perde nada ao remover o direto."""
     item = _item(db, kind, item_id)
     access = _require_manage(db, current_user, kind, item)
     if subject_kind == "group":
@@ -513,19 +513,19 @@ class BulkFoldersIn(BaseModel):
 
 @router.post("/bulk-folders", response_model=BulkOut)
 def bulk_folders(data: BulkFoldersIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    """Poe (ou tira) varios relatorios de varias pastas de uma vez, sem mexer nas outras pastas deles. Cada relatorio e cada
-    pasta seguem as regras de sempre (editar o relatorio e publicar na pasta); confere tudo antes de gravar."""
+    """Poe (ou tira) varios relatorios de varias coleções de uma vez, sem mexer nas outras coleções deles. Cada relatorio e cada
+    coleção seguem as regras de sempre (editar o relatorio e publicar na coleção); confere tudo antes de gravar."""
     from app.core.access_engine import can_in_workspace
     from app.core.root_collection import ensure_root_collection
     from app.models.report_grant import ReportCollection
     from app.routers.reports import ReportFoldersIn, set_report_folders
 
     if not data.add and not data.remove:
-        raise HTTPException(status_code=422, detail="Escolha ao menos uma pasta")
+        raise HTTPException(status_code=422, detail="Escolha ao menos uma coleção")
     folder_ids = set(data.add) | set(data.remove)
     found = {w.id: w for w in db.query(Workspace).filter(Workspace.id.in_(folder_ids))}
     if len(found) != len(folder_ids) or any(w.system_key is not None for w in found.values()):
-        raise HTTPException(status_code=400, detail="Escolha pastas que existem; a Raiz nao e uma pasta")
+        raise HTTPException(status_code=400, detail="Escolha coleções que existem; a Raiz nao e uma coleção")
     reports = db.query(Report).filter(Report.id.in_(set(data.report_ids))).all()
     if len(reports) != len(set(data.report_ids)):
         raise HTTPException(status_code=404, detail="Relatorio nao encontrado")
@@ -541,7 +541,7 @@ def bulk_folders(data: BulkFoldersIn, db: Session = Depends(get_db), current_use
         wanted = [f for f in current if f not in data.remove] + [f for f in data.add if f not in current and f not in data.remove]
         for folder_id in set(wanted) ^ set(current):
             if not can_in_workspace(db, current_user.id, "relatorio.publicar", folder_id):
-                raise HTTPException(status_code=403, detail="Voce nao pode publicar nem tirar relatorios de uma das pastas")
+                raise HTTPException(status_code=403, detail="Voce nao pode publicar nem tirar relatorios de uma das coleções")
         plan.append((report, wanted, current))
 
     changed = 0

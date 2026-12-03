@@ -290,7 +290,7 @@ export default function PermissionsPanel({
                       disabled={busy}
                       onChange={(e) => onSelect(entry, e.target.value)}
                     >
-                      {entry.permissions.length === 0 && <option value="">Pela pasta</option>}
+                      {entry.permissions.length === 0 && <option value="">Pela coleção</option>}
                       {entry.preset === "personalizado" && <option value="personalizado" disabled>Personalizado</option>}
                       {panel.presets.map((preset) => (
                         <option key={preset.key} value={preset.key}>{preset.label}</option>

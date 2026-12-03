@@ -28,7 +28,7 @@ vi.mock("../../context/ToastContext", () => ({ useToast: () => ({ showToast: moc
 vi.mock("../../context/WorkspaceContext", () => ({
   useWorkspace: () => ({ workspaces: [{ id: 1, name: "Financeiro" }, { id: 2, name: "Comercial" }, { id: 3, name: "Custos" }] }),
 }));
-// A lista suspensa de pastas tem teste proprio: aqui vira caixas simples
+// A lista suspensa de coleções tem teste proprio: aqui vira caixas simples
 vi.mock("../MultiSelect", () => ({
   default: ({ label, options, selected, onChange }: { label: string; options: { value: string; label: string }[]; selected: string[]; onChange: (v: string[]) => void }) => (
     <div role="group" aria-label={label}>
@@ -65,7 +65,7 @@ beforeEach(() => {
 });
 
 describe("FoldersModal", () => {
-  it("de um relatorio so: carrega as pastas atuais e salva a lista nova", async () => {
+  it("de um relatorio so: carrega as coleções atuais e salva a lista nova", async () => {
     const onDone = vi.fn();
     withAccess(<FoldersModal reports={[report(7, "Resultado", { in_root: false })]} onClose={() => {}} onDone={onDone} />);
     await waitFor(() => expect((screen.getByLabelText("Financeiro") as HTMLInputElement).checked).toBe(true));
@@ -75,7 +75,7 @@ describe("FoldersModal", () => {
 
     await waitFor(() => expect(mocks.setReportFolders).toHaveBeenCalledWith(10, 7, [1, 2]));
     expect(onDone).toHaveBeenCalled();
-    expect(mocks.showToast).toHaveBeenCalledWith("Pastas atualizadas.");
+    expect(mocks.showToast).toHaveBeenCalledWith("Coleções atualizadas.");
   });
 
   it("sem mudar nada o botao Salvar fica desligado", async () => {
@@ -89,7 +89,7 @@ describe("FoldersModal", () => {
     const onDone = vi.fn();
     withAccess(<FoldersModal reports={[report(7, "A"), report(8, "B", { in_root: false })]} onClose={() => {}} onDone={onDone} />);
 
-    fireEvent.click(within_group("Pôr nas pastas", "Comercial"));
+    fireEvent.click(within_group("Pôr nas coleções", "Comercial"));
     fireEvent.click(screen.getByRole("button", { name: "Revisar" }));
 
     expect(screen.getByText(/2 relatórios entram em: Comercial/)).toBeTruthy();
@@ -100,17 +100,17 @@ describe("FoldersModal", () => {
     expect(onDone).toHaveBeenCalled();
   });
 
-  it("quem nao pode publicar em nenhuma pasta ve a explicacao", () => {
+  it("quem nao pode publicar em nenhuma coleção ve a explicacao", () => {
     withAccess(<FoldersModal reports={[report(7, "A")]} onClose={() => {}} onDone={() => {}} />, { is_admin: false });
 
-    expect(screen.getByText(/não pode publicar relatórios em nenhuma pasta/)).toBeTruthy();
+    expect(screen.getByText(/não pode publicar relatórios em nenhuma coleção/)).toBeTruthy();
   });
 
   it("erro do servidor fica na janela e volta para a revisao", async () => {
-    mocks.bulkFolders.mockRejectedValue({ response: { data: { detail: "Voce nao pode publicar nem tirar relatorios de uma das pastas" } } });
+    mocks.bulkFolders.mockRejectedValue({ response: { data: { detail: "Voce nao pode publicar nem tirar relatorios de uma das coleções" } } });
     withAccess(<FoldersModal reports={[report(7, "A"), report(8, "B")]} onClose={() => {}} onDone={() => {}} />);
 
-    fireEvent.click(within_group("Pôr nas pastas", "Custos"));
+    fireEvent.click(within_group("Pôr nas coleções", "Custos"));
     fireEvent.click(screen.getByRole("button", { name: "Revisar" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
 

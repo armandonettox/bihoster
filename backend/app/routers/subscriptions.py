@@ -91,7 +91,7 @@ def _out(db: Session, sub: ReportSubscription, viewer: Optional[User] = None) ->
 def _get_subscription(db: Session, workspace_id: int, subscription_id: int, user: Optional[User] = None, key: Optional[str] = None) -> ReportSubscription:
     """A assinatura precisa ser de um relatorio DESTA colecao: senao quem edita uma colecao poderia
     mexer na de outra so trocando o numero no endereco. Com `user` e `key`, confere tambem que a pessoa tem o item NESSE
-    relatorio (dado nele, na pasta ou herdado); quem nao tem recebe 403, igual a quem nao tem em nenhum lugar."""
+    relatorio (dado nele, na coleção ou herdado); quem nao tem recebe 403, igual a quem nao tem em nenhum lugar."""
     sub = db.get(ReportSubscription, subscription_id)
     report = db.get(Report, sub.report_id) if sub else None
     if user is not None and key is not None:
@@ -365,7 +365,7 @@ def list_reports_for_new_subscription(
     )
     result = []
     for report, workspace in rows:
-        # Vale o que a pessoa tem NESTE relatorio: dado direto nele, vindo da pasta ou herdado
+        # Vale o que a pessoa tem NESTE relatorio: dado direto nele, vindo da coleção ou herdado
         if can_in_report(db, current_user, report, "assinatura.criar"):
             result.append(
                 {

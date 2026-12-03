@@ -151,7 +151,7 @@ def _audit(db: Session, actor: User, report: Report, details: str) -> None:
 
 
 def _links_of(db: Session, report_ids: list[int]) -> dict[int, list[int]]:
-    """As pastas em que cada relatorio tambem aparece (alem da colecao dele)."""
+    """As coleções em que cada relatorio tambem aparece (alem da colecao dele)."""
     result: dict[int, list[int]] = {}
     if not report_ids:
         return result
@@ -161,8 +161,8 @@ def _links_of(db: Session, report_ids: list[int]) -> dict[int, list[int]]:
 
 
 def _folder_inherited(keys_by_folder: dict[int, set[str]], folders: list[int], parents: dict) -> set[str]:
-    """O que um grupo recebe num relatorio pelas pastas dele: o dado a cada pasta e a cada pasta de cima dela (a heranca),
-    so os itens que valem num relatorio, e "ver a pasta" vira "ver o relatorio"."""
+    """O que um grupo recebe num relatorio pelas coleções dele: o dado a cada coleção e a cada coleção de cima dela (a heranca),
+    so os itens que valem num relatorio, e "ver a coleção" vira "ver o relatorio"."""
     inherited: set[str] = set()
     for folder in folders:
         keys: set[str] = set()
@@ -239,7 +239,7 @@ def shared_with_me(db: Session = Depends(get_db), current_user: User = Depends(g
     result = []
     for report, collection in rows:
         if any(COLLECTION_VIEW in access.by_workspace.get(folder, set()) for folder in [collection.id, *links.get(report.id, [])]):
-            continue  # ja aparece em uma pasta que a pessoa ve
+            continue  # ja aparece em uma coleção que a pessoa ve
         result.append(
             SharedReportOut(
                 id=report.id,
@@ -265,7 +265,7 @@ def collection_impact(workspace_id: int, db: Session = Depends(get_db), _: User 
     workspace = db.query(Workspace).get(workspace_id)
     if workspace is None:
         raise HTTPException(status_code=404, detail="Colecao nao encontrada")
-    # A permissao de uma pasta vale tambem nas de dentro dela (heranca) e nos relatorios que aparecem nelas por vinculo
+    # A permissao de uma coleção vale tambem nas de dentro dela (heranca) e nos relatorios que aparecem nelas por vinculo
     folders = {workspace_id} | descendants(load_parent_map(db), workspace_id)
     own = {row[0] for row in db.query(Report.id).filter(Report.collection_id.in_(folders))}
     linked = {row[0] for row in db.query(ReportCollection.report_id).filter(ReportCollection.collection_id.in_(folders))}
@@ -329,7 +329,7 @@ def matrix(
             direct.setdefault((report_id, group_id), set()).add(key)
     parents = load_parent_map(db)
     links = _links_of(db, report_ids)
-    # Pastas que contam para cada relatorio: a colecao dele, as outras em que aparece e as de cima de todas elas
+    # Coleções que contam para cada relatorio: a colecao dele, as outras em que aparece e as de cima de todas elas
     relevant = set(collection_ids)
     for folders in links.values():
         relevant.update(folders)
