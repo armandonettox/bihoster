@@ -12,6 +12,14 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.56.2 - 2026-12-03 - O Início mostra só relatórios, sem coleções
+- **Sem nome de coleção no Início**: os cartões e as linhas de Relatórios, Recomendado, Recentes e Favoritos mostram só o nome do relatório. A coleção só aparece dentro da página Coleções.
+- **Sem desvio para a coleção**: quem tem uma coleção só, ou quando existe "coleção inicial" configurada, agora também cai na lista de relatórios. O atalho "ir direto para a coleção" deixou de ter efeito no Início.
+- O texto acima da lista passou a dizer "Os relatórios que você pode abrir."
+- Sem mudança de banco nem de permissões.
+
+![O Início só com relatórios: cartões com miniatura, nome e menu de três pontinhos, sem nome de coleção (dados fictícios)](img/inicio-so-relatorios.jpg)
+
 ## 1.56.1 - 2026-12-03 - Cada relatório aparece uma vez só no Início
 - **Relatório repetido no Início**: o mesmo relatório do Power BI cadastrado em várias coleções (por exemplo Carteira em Diretoria, Comercial e Credenciamento) aparecia uma vez por coleção. Agora aparece **uma vez só** em Relatórios, Recomendado, Recentes e Favoritos. Relatórios diferentes que só têm o mesmo nome continuam separados.
 - **Qual cadastro aparece**: o que a pessoa favoritou, se houver, senão o mais antigo entre os que ela acessa. Abrir o relatório por qualquer coleção conta para o mesmo relatório em Recentes e Recomendado.

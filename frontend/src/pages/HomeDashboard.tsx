@@ -218,7 +218,7 @@ export default function HomeDashboard() {
           {tab === "reports" && (
             <div>
               <p style={{ color: "var(--color-text-muted)", fontSize: 14, margin: "0 0 16px" }}>
-                Relatórios das coleções que você tem acesso.
+                Os relatórios que você pode abrir.
               </p>
               {reports.length === 0 ? (
                 <p style={{ color: "var(--color-text-muted)" }}>Nenhum relatório disponível.</p>

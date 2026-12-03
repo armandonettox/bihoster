@@ -139,12 +139,12 @@ describe("HomeDashboard", () => {
     expect(screen.queryByText("Vendas")).toBeNull();
   });
 
-  it("a aba Favoritos mostra os favoritos com o nome da colecao", async () => {
+  it("a aba Favoritos mostra os favoritos, sem mostrar o nome da colecao", async () => {
     mocks.favorites = [{ id: 10, collection_id: 1, name: "Vendas", display_type: "relatorio", thumbnail_url: null }];
     renderDashboard("/?tab=favorites");
 
     expect(await screen.findByText("Vendas")).toBeTruthy();
-    expect(screen.getByText("Comercial")).toBeTruthy();
+    expect(screen.queryByText("Comercial")).toBeNull();
   });
 
   it("a aba Compartilhados so aparece quando ha relatorio compartilhado", async () => {
@@ -257,5 +257,14 @@ describe("HomeDashboard", () => {
     renderDashboard("/?tab=favorites");
 
     expect(await screen.findAllByText("Carteira")).toHaveLength(1);
+  });
+
+  it("nenhuma aba mostra o nome de coleção nos relatórios", async () => {
+    renderDashboard();
+    await screen.findByText("Vendas");
+
+    // Vendas e Caixa estão em Comercial e Financeiro: o nome da coleção não aparece em lugar nenhum
+    expect(screen.queryByText("Comercial")).toBeNull();
+    expect(screen.queryByText("Financeiro")).toBeNull();
   });
 });

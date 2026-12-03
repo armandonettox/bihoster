@@ -61,7 +61,6 @@ export default function ReportEntryList({
             <div className="report-icon-card-body" style={{ display: "flex", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
               <div style={{ minWidth: 0, flex: 1, textAlign: "left" }}>
                 <div style={{ fontWeight: 600, fontSize: 14 }}>{entry.name}</div>
-                <div style={{ fontSize: 12, color: "var(--color-text-muted)" }}>{entry.collection_name}</div>
               </div>
               {menu(entry)}
             </div>
@@ -95,7 +94,6 @@ export default function ReportEntryList({
             </span>
           </span>
           <span style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
-            <span className="badge badge-name">{entry.collection_name}</span>
             {renderMenu ? menu(entry) : <span className="home-page-item-arrow">&rsaquo;</span>}
           </span>
         </div>

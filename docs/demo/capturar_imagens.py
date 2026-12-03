@@ -218,6 +218,7 @@ SHOTS = [
     ("inicio-relatorios", "1.56.0", (1280, 760), shot_home_reports),
     ("inicio-menu-do-relatorio", "1.56.0", (1280, 760), shot_home_report_menu),
     ("inicio-gerenciar-acesso", "1.56.0", (1280, 900), shot_home_manage_access),
+    ("inicio-so-relatorios", "1.56.2", (1280, 760), shot_home_reports),
 ]
 
 
