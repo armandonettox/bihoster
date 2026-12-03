@@ -235,3 +235,106 @@ def test_recomendado_nao_traz_relatorio_sem_acesso(client, db_session):
     outro, _ = _register_and_login(client, "outro@example.com")
 
     assert client.get("/home/recommended", headers=outro).json() == []
+
+
+def _same_powerbi_report(client, headers, workspace: dict, connection: dict, name: str, pbi_report: str = "pbi-carteira") -> dict:
+    """Cadastra em uma colecao o MESMO relatorio do Power BI (mesmos ids) que ja pode estar em outras."""
+    resp = client.post(
+        f"/workspaces/{workspace['id']}/reports/",
+        json={
+            "name": name,
+            "powerbi_connection_id": connection["id"],
+            "pbi_workspace_id": "pbi-ws-1",
+            "pbi_report_id": pbi_report,
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 201, resp.text
+    return resp.json()
+
+
+def _tres_colecoes_com_o_mesmo_relatorio(client, admin):
+    connection = _connection(client, admin)
+    diretoria = _workspace(client, admin, "Diretoria")
+    comercial = _workspace(client, admin, "Comercial")
+    credenciamento = _workspace(client, admin, "Credenciamento")
+    return [_same_powerbi_report(client, admin, w, connection, "Carteira") for w in (diretoria, comercial, credenciamento)]
+
+
+def test_mesmo_relatorio_do_power_bi_em_varias_colecoes_aparece_uma_vez(client):
+    admin, _ = _register_and_login(client)
+    cadastros = _tres_colecoes_com_o_mesmo_relatorio(client, admin)
+
+    reports = client.get("/home/reports", headers=admin).json()
+
+    assert [r["name"] for r in reports] == ["Carteira"]
+    # Sem favorito, quem representa e o cadastro mais antigo
+    assert reports[0]["id"] == min(c["id"] for c in cadastros)
+
+
+def test_relatorios_diferentes_com_o_mesmo_nome_continuam_separados(client):
+    admin, _ = _register_and_login(client)
+    connection = _connection(client, admin)
+    a = _workspace(client, admin, "A")
+    b = _workspace(client, admin, "B")
+    _same_powerbi_report(client, admin, a, connection, "Custo", pbi_report="pbi-custo-1")
+    _same_powerbi_report(client, admin, b, connection, "Custo", pbi_report="pbi-custo-2")
+
+    assert [r["name"] for r in client.get("/home/reports", headers=admin).json()] == ["Custo", "Custo"]
+
+
+def test_quem_representa_o_relatorio_e_o_cadastro_favoritado(client):
+    admin, _ = _register_and_login(client)
+    cadastros = _tres_colecoes_com_o_mesmo_relatorio(client, admin)
+    favorito = max(c["id"] for c in cadastros)
+    assert client.post(f"/favorites/{favorito}", headers=admin).status_code == 201
+
+    reports = client.get("/home/reports", headers=admin).json()
+
+    assert [r["id"] for r in reports] == [favorito]
+
+
+def test_so_conta_o_cadastro_que_a_pessoa_acessa(client):
+    admin, _ = _register_and_login(client)
+    connection = _connection(client, admin)
+    secreta = _workspace(client, admin, "Diretoria")
+    aberta = _workspace(client, admin, "Comercial")
+    _same_powerbi_report(client, admin, secreta, connection, "Carteira")
+    visivel = _same_powerbi_report(client, admin, aberta, connection, "Carteira")
+    _tirar_acesso_do_grupo_padrao(client, admin, secreta)
+    outro, _ = _register_and_login(client, "outro@example.com")
+
+    reports = client.get("/home/reports", headers=outro).json()
+
+    # A pessoa sem acesso a Diretoria ve o cadastro da Comercial, nunca o da outra colecao
+    assert [(r["id"], r["collection_name"]) for r in reports] == [(visivel["id"], "Comercial")]
+
+
+def test_recentes_une_as_aberturas_do_mesmo_relatorio_em_varias_colecoes(client, db_session):
+    admin, user_id = _register_and_login(client)
+    cadastros = _tres_colecoes_com_o_mesmo_relatorio(client, admin)
+    outro = _same_powerbi_report(client, admin, _workspace(client, admin, "Outra"), _connection(client, admin), "Caixa", "pbi-caixa")
+    _view(db_session, user_id, cadastros[0], minutes_ago=30)
+    _view(db_session, user_id, cadastros[2], minutes_ago=5)
+    _view(db_session, user_id, outro, minutes_ago=10)
+    db_session.commit()
+
+    recent = client.get("/home/recent", headers=admin).json()
+
+    assert [r["name"] for r in recent] == ["Carteira", "Caixa"]
+
+
+def test_recomendado_soma_as_aberturas_do_mesmo_relatorio_em_varias_colecoes(client, db_session):
+    admin, user_id = _register_and_login(client)
+    cadastros = _tres_colecoes_com_o_mesmo_relatorio(client, admin)
+    outro = _same_powerbi_report(client, admin, _workspace(client, admin, "Outra"), _connection(client, admin), "Caixa", "pbi-caixa")
+    # Cada cadastro de Carteira teve 1 abertura (3 no total); Caixa teve 2
+    for cadastro in cadastros:
+        _view(db_session, user_id, cadastro, minutes_ago=10)
+    _view(db_session, user_id, outro, minutes_ago=10)
+    _view(db_session, user_id, outro, minutes_ago=20)
+    db_session.commit()
+
+    recommended = client.get("/home/recommended", headers=admin).json()
+
+    assert [r["name"] for r in recommended] == ["Carteira", "Caixa"]

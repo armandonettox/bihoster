@@ -12,6 +12,11 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.56.1 - 2026-12-03 - Cada relatório aparece uma vez só no Início
+- **Relatório repetido no Início**: o mesmo relatório do Power BI cadastrado em várias coleções (por exemplo Carteira em Diretoria, Comercial e Credenciamento) aparecia uma vez por coleção. Agora aparece **uma vez só** em Relatórios, Recomendado, Recentes e Favoritos. Relatórios diferentes que só têm o mesmo nome continuam separados.
+- **Qual cadastro aparece**: o que a pessoa favoritou, se houver, senão o mais antigo entre os que ela acessa. Abrir o relatório por qualquer coleção conta para o mesmo relatório em Recentes e Recomendado.
+- Correção sem tela nova: sem imagem nesta versão. Sem mudança de banco nem de permissões.
+
 ## 1.56.0 - 2026-12-03 - Início com relatórios e menu completo em cada um
 - **Início agora mostra relatórios, não coleções**: as abas **Relatórios**, **Recomendado**, **Recentes** e **Favoritos** listam os relatórios que a pessoa pode abrir, sempre pelo acesso às coleções (um relatório em várias pastas aparece uma vez). A aba Coleções saiu do Início, e cada aba ganhou um ícone ao lado do nome.
 - **Recomendado** passa a ser os relatórios mais abertos nos últimos 30 dias entre os que a pessoa acessa, e **Recentes** os últimos relatórios que ela abriu.

@@ -71,24 +71,31 @@ export default function HomeDashboard() {
   const [accessEntry, setAccessEntry] = useState<HomeReportEntry | null>(null);
   const [deletingEntry, setDeletingEntry] = useState<HomeReportEntry | null>(null);
 
-  // Os favoritos vem como relatorios soltos; aqui ganham o nome, o icone e a cor da colecao deles
-  const favoriteEntries = useMemo<HomeReportEntry[]>(
-    () =>
-      favorites.map((report) => {
-        const workspace = workspaces.find((w) => w.id === report.collection_id);
-        return {
-          id: report.id,
-          name: report.name,
-          collection_id: report.collection_id,
-          collection_name: workspace?.name ?? "",
-          collection_icon: workspace?.icon ?? null,
-          collection_color: workspace?.color ?? null,
-          thumbnail_url: report.thumbnail_url ?? null,
-          display_type: report.display_type,
-        };
-      }),
-    [favorites, workspaces]
-  );
+  // Os favoritos vem como relatorios soltos; aqui ganham o nome, o icone e a cor da colecao deles. O mesmo relatorio do
+  // Power BI favoritado em mais de uma colecao aparece uma vez so.
+  const favoriteEntries = useMemo<HomeReportEntry[]>(() => {
+    const seen = new Set<string>();
+    const unique = favorites.filter((report) => {
+      if (!report.pbi_workspace_id || !report.pbi_report_id) return true;
+      const key = `${report.powerbi_connection_id ?? ""}|${report.pbi_workspace_id}|${report.pbi_report_id}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    return unique.map((report) => {
+      const workspace = workspaces.find((w) => w.id === report.collection_id);
+      return {
+        id: report.id,
+        name: report.name,
+        collection_id: report.collection_id,
+        collection_name: workspace?.name ?? "",
+        collection_icon: workspace?.icon ?? null,
+        collection_color: workspace?.color ?? null,
+        thumbnail_url: report.thumbnail_url ?? null,
+        display_type: report.display_type,
+      };
+    });
+  }, [favorites, workspaces]);
 
   function changeViewMode(mode: ViewMode) {
     setViewMode(mode);

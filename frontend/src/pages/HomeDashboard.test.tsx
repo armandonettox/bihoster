@@ -247,4 +247,15 @@ describe("HomeDashboard", () => {
 
     await waitFor(() => expect(mocks.deleteReport).toHaveBeenCalledWith(1, 10));
   });
+
+  it("o mesmo relatorio do Power BI favoritado em duas colecoes aparece uma vez so em Favoritos", async () => {
+    const pbi = { powerbi_connection_id: 1, pbi_workspace_id: "ws", pbi_report_id: "rep" };
+    mocks.favorites = [
+      { id: 10, collection_id: 1, name: "Carteira", display_type: "relatorio", thumbnail_url: null, ...pbi },
+      { id: 11, collection_id: 2, name: "Carteira", display_type: "relatorio", thumbnail_url: null, ...pbi },
+    ];
+    renderDashboard("/?tab=favorites");
+
+    expect(await screen.findAllByText("Carteira")).toHaveLength(1);
+  });
 });
