@@ -16,7 +16,7 @@ export default function Collections() {
     <div className="settings-page">
       <div className="settings-header">
         <h1>Coleções</h1>
-        <p>Todas as coleções do sistema: nome, descrição, ícone e cor.</p>
+        <p>As coleções do sistema: nome, descrição, ícone e cor.</p>
       </div>
       <CollectionsTab />
     </div>

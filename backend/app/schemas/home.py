@@ -3,9 +3,15 @@ from typing import Optional
 from pydantic import BaseModel
 
 
-class HomeCollectionEntry(BaseModel):
+class HomeReportEntry(BaseModel):
+    """Um relatorio da tela inicial. A colecao devolvida e uma pasta que a pessoa acessa (a do relatorio ou, se ela so ve
+    outra pasta em que ele tambem aparece, essa), e por ela que o relatorio se abre."""
+
     id: int
     name: str
-    slug: str
-    icon: Optional[str] = None
-    color: Optional[str] = None
+    collection_id: int
+    collection_name: str
+    collection_icon: Optional[str] = None
+    collection_color: Optional[str] = None
+    thumbnail_url: Optional[str] = None
+    display_type: str

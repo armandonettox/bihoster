@@ -36,6 +36,13 @@ describe("pagina de Coleções", () => {
     expect(screen.getByTestId("tab-content").textContent).toBe("lista:colecoes");
   });
 
+  it("quem so pode criar colecao tambem entra, para ter o botao de nova colecao", () => {
+    abrir("/collections", ["colecao.criar"]);
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Coleções");
+    expect(screen.getByTestId("tab-content").textContent).toBe("lista:colecoes");
+  });
+
   it("quem nao pode volta para o inicio", () => {
     abrir("/collections", ["assinatura.todas"]);
 

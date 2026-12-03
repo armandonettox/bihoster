@@ -7,6 +7,7 @@ import CollectionIcon from "../../components/CollectionIcon";
 import EditCollectionModal from "../../components/EditCollectionModal";
 import KebabMenu from "../../components/KebabMenu";
 import MenuIcon from "../../components/MenuIcon";
+import NewCollectionModal from "../../components/NewCollectionModal";
 import { SkeletonList } from "../../components/Skeleton";
 import { useToast } from "../../context/ToastContext";
 import { extractErrorMessage } from "../../api/client";
@@ -99,17 +100,22 @@ function CollectionCard({ workspace, onChanged }: { workspace: Workspace; onChan
 }
 
 export default function CollectionsTab() {
-  const { reload } = useWorkspace();
-  // A lista e a de todas as colecoes (permissao "ver todas as colecoes"), e nao so as que a pessoa acessa
-  const [workspaces, setWorkspaces] = useState<Workspace[] | null>(null);
+  const { reload, workspaces: accessible } = useWorkspace();
+  const access = useAccess();
+  const canSeeAll = access.can("colecao.todas");
+  const canCreate = access.can("colecao.criar");
+  // Com "ver todas as colecoes" a lista e a de todas as colecoes do sistema; quem so pode criar ve as que acessa
+  const [allWorkspaces, setAllWorkspaces] = useState<Workspace[] | null>(null);
+  const [creating, setCreating] = useState(false);
 
   const load = useCallback(async () => {
+    if (!canSeeAll) return;
     try {
-      setWorkspaces(await workspacesApi.listAllWorkspaces());
+      setAllWorkspaces(await workspacesApi.listAllWorkspaces());
     } catch {
-      setWorkspaces([]);
+      setAllWorkspaces([]);
     }
-  }, []);
+  }, [canSeeAll]);
 
   useEffect(() => {
     void load();
@@ -121,22 +127,35 @@ export default function CollectionsTab() {
     await reload();
   }
 
+  const workspaces = canSeeAll ? allWorkspaces : accessible;
   if (workspaces === null) {
     return <SkeletonList count={3} />;
   }
 
   return (
     <div className="settings-section">
-      <h2 className="settings-section-title">Coleções</h2>
-      <p className="settings-section-desc">
-        Aqui você vê todas as coleções e muda nome, descrição, ícone e cor. Quem pode ver e fazer o quê em cada uma, por
-        grupo ou por pessoa, se escolhe em <strong>Gerenciar usuários</strong>.
-      </p>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {workspaces.map((w) => (
-          <CollectionCard key={w.id} workspace={w} onChanged={handleChanged} />
-        ))}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+        <h2 className="settings-section-title">Coleções</h2>
+        {canCreate && (
+          <button className="btn btn-secondary btn-sm" onClick={() => setCreating(true)}>
+            + Nova coleção
+          </button>
+        )}
       </div>
+      <p className="settings-section-desc">
+        {canSeeAll ? "Aqui você vê todas as coleções" : "Aqui você vê as coleções que tem acesso"} e muda nome, descrição, ícone e cor. Quem pode ver
+        e fazer o quê em cada uma, por grupo ou por pessoa, se escolhe em <strong>Gerenciar usuários</strong>.
+      </p>
+      {creating && <NewCollectionModal onClose={() => setCreating(false)} />}
+      {workspaces.length === 0 ? (
+        <p style={{ color: "var(--color-text-muted)" }}>Nenhuma coleção disponível.</p>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {workspaces.map((w) => (
+            <CollectionCard key={w.id} workspace={w} onChanged={handleChanged} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

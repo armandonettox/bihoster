@@ -15,8 +15,9 @@ export const ADMIN_TABS: { key: AdminTab; label: string; keys: string[] }[] = [
 /** Os itens que abrem Gerenciar usuarios (pessoas, grupos e permissoes), que fica fora da Administracao */
 export const USERS_AREA_KEYS: string[] = ["membros.ver", "grupos.ver"];
 
-/** O item que abre a pagina de Colecoes (a lista de todas as colecoes), que fica fora da Administracao */
-export const COLLECTIONS_AREA_KEYS: string[] = ["colecao.todas"];
+/** Os itens que abrem a pagina de Colecoes, que fica fora da Administracao: ver todas as colecoes ou criar colecao
+ * (quem so cria ve as que acessa e tem o botao de nova colecao) */
+export const COLLECTIONS_AREA_KEYS: string[] = ["colecao.todas", "colecao.criar"];
 
 /** O item que abre a pagina de Assinaturas (a visao de todas as assinaturas), que fica fora da Administracao */
 export const SUBSCRIPTIONS_AREA_KEYS: string[] = ["assinatura.todas"];

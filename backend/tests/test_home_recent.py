@@ -1,5 +1,5 @@
-"""Colecoes recentes da Home: nao pode degradar com uso repetido da mesma colecao, e a gravacao
-da visita nao pode inchar a auditoria a cada abertura."""
+"""Visita a colecao: a gravacao nao pode inchar a auditoria a cada abertura. Os relatorios recentes da Home
+ficam em test_home_reports.py."""
 
 from datetime import datetime, timedelta, timezone
 
@@ -24,42 +24,6 @@ def _view_rows(db_session, user_id: int, workspace_id: int) -> int:
         .filter(AuditLog.user_id == user_id, AuditLog.action == "view_collection", AuditLog.workspace_id == workspace_id)
         .count()
     )
-
-
-def test_recentes_nao_degrada_quando_uma_colecao_e_aberta_muitas_vezes(client, db_session):
-    token, user_id = _register_and_login(client)
-    headers = {"Authorization": f"Bearer {token}"}
-    ids = [client.post("/workspaces/", json={"name": f"Colecao {i}"}, headers=headers).json()["id"] for i in range(3)]
-    a, b, c = ids
-
-    # b e c vistas uma vez cada, antes; a vista 60 vezes depois (mais recente). O limite antigo
-    # de 50 linhas so enxergava a colecao a.
-    db_session.add(AuditLog(user_id=user_id, workspace_id=b, action="view_collection", entity="workspace", entity_id=str(b), created_at=_utc_naive(300)))
-    db_session.add(AuditLog(user_id=user_id, workspace_id=c, action="view_collection", entity="workspace", entity_id=str(c), created_at=_utc_naive(200)))
-    for i in range(60):
-        db_session.add(AuditLog(user_id=user_id, workspace_id=a, action="view_collection", entity="workspace", entity_id=str(a), created_at=_utc_naive(100 - i // 2)))
-    db_session.commit()
-
-    resp = client.get("/home/recent", headers=headers)
-
-    assert resp.status_code == 200
-    assert [entry["id"] for entry in resp.json()] == [a, c, b]
-
-
-def test_recentes_ordena_pela_visita_mais_recente_de_cada_colecao(client, db_session):
-    token, user_id = _register_and_login(client)
-    headers = {"Authorization": f"Bearer {token}"}
-    a = client.post("/workspaces/", json={"name": "A"}, headers=headers).json()["id"]
-    b = client.post("/workspaces/", json={"name": "B"}, headers=headers).json()["id"]
-
-    # a foi vista ha muito tempo e ha pouco; b so no meio. a deve vir primeiro.
-    for ws, minutes in ((a, 500), (b, 100), (a, 5)):
-        db_session.add(AuditLog(user_id=user_id, workspace_id=ws, action="view_collection", entity="workspace", entity_id=str(ws), created_at=_utc_naive(minutes)))
-    db_session.commit()
-
-    resp = client.get("/home/recent", headers=headers)
-
-    assert [entry["id"] for entry in resp.json()] == [a, b]
 
 
 def test_abrir_a_mesma_colecao_de_novo_em_seguida_nao_grava_outra_linha(client, db_session):

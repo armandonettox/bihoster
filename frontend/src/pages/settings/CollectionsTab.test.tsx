@@ -11,13 +11,23 @@ const mocks = vi.hoisted(() => ({
   // O que a pessoa tem em cada colecao (id -> permissoes) e no sistema todo
   permissoes: {} as Record<string, string[]>,
   globais: [] as string[],
+  // As coleções que a pessoa acessa (a lista de quem não pode ver todas)
+  acessiveis: [] as unknown[],
 }));
 
 vi.mock("../../context/ToastContext", () => ({ useToast: () => ({ showToast: mocks.showToast }) }));
 vi.mock("../../context/WorkspaceContext", () => ({
-  useWorkspace: () => ({ reload: mocks.reload }),
+  useWorkspace: () => ({ reload: mocks.reload, workspaces: mocks.acessiveis }),
 }));
 vi.mock("../../api/workspaces", () => ({ deleteWorkspace: vi.fn(), listAllWorkspaces: vi.fn() }));
+// A janela de nova coleção tem teste próprio: aqui só importa quando abre e fecha
+vi.mock("../../components/NewCollectionModal", () => ({
+  default: ({ onClose }: { onClose: () => void }) => (
+    <div role="dialog" aria-label="janela de nova coleção">
+      <button onClick={onClose}>fechar nova</button>
+    </div>
+  ),
+}));
 // A janela de editar tem teste próprio: aqui só importa quando abre e para qual coleção
 vi.mock("../../components/EditCollectionModal", () => ({
   default: ({ workspace, onClose }: { workspace: { name: string }; onClose: () => void }) => (
@@ -58,6 +68,7 @@ beforeEach(() => {
   mocks.reload.mockClear();
   mocks.permissoes = { "1": EDITAR_E_EXCLUIR, "2": EDITAR_E_EXCLUIR };
   mocks.globais = ["colecao.todas"];
+  mocks.acessiveis = [];
   listAllWorkspaces.mockReset();
   listAllWorkspaces.mockResolvedValue(COLECOES as never);
   deleteWorkspace.mockReset();
@@ -263,5 +274,47 @@ describe("CollectionsTab - cada acao pela sua permissao na coleção", () => {
 
     expect(within(linha("Comercial")).queryByLabelText("Mais opções")).not.toBeNull();
     expect(within(linha("Saúde")).queryByLabelText("Mais opções")).toBeNull();
+  });
+});
+
+describe("CollectionsTab - nova coleção", () => {
+  it("quem pode criar coleção vê o botão, que abre e fecha a janela", async () => {
+    mocks.globais = ["colecao.todas", "colecao.criar"];
+    await abrir();
+
+    fireEvent.click(screen.getByRole("button", { name: "+ Nova coleção" }));
+    expect(screen.getByRole("dialog", { name: "janela de nova coleção" })).toBeTruthy();
+
+    fireEvent.click(screen.getByText("fechar nova"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("quem não pode criar coleção não vê o botão", async () => {
+    await abrir();
+
+    expect(screen.queryByRole("button", { name: "+ Nova coleção" })).toBeNull();
+  });
+
+  it("quem só pode criar vê as coleções que acessa, sem pedir a lista de todas", async () => {
+    mocks.globais = ["colecao.criar"];
+    mocks.acessiveis = COLECOES;
+    await abrir();
+
+    expect(listAllWorkspaces).not.toHaveBeenCalled();
+    expect(screen.getByText("Comercial")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "+ Nova coleção" })).toBeTruthy();
+  });
+
+  it("quem só pode criar e ainda não acessa nenhuma vê o aviso e o botão", async () => {
+    mocks.globais = ["colecao.criar"];
+    mocks.acessiveis = [];
+    render(
+      <AccessContext.Provider value={buildAccess({ is_admin: false, global_permissions: ["colecao.criar"], workspace_permissions: {} })}>
+        <CollectionsTab />
+      </AccessContext.Provider>,
+    );
+
+    expect(screen.getByText("Nenhuma coleção disponível.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "+ Nova coleção" })).toBeTruthy();
   });
 });
