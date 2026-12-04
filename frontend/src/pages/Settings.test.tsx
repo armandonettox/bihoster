@@ -46,7 +46,14 @@ function renderAt(url: string, access = acesso()) {
 
 const content = () => screen.getByTestId("tab-content").textContent;
 const onAccountPage = () => screen.queryByTestId("account-page") !== null;
-const rotulos = () => screen.getAllByRole("tab").map((tab) => tab.textContent);
+// Sem o texto do icone (nome de Material Symbols), so o rotulo da aba
+const rotulos = () =>
+  screen.getAllByRole("tab").map((tab) => {
+    const copia = tab.cloneNode(true) as HTMLElement;
+    copia.querySelectorAll(".material-symbols-outlined").forEach((icone) => icone.remove());
+    return copia.textContent;
+  });
+const icones = () => screen.getAllByRole("tab").map((tab) => tab.querySelector(".material-symbols-outlined")?.textContent);
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -146,6 +153,21 @@ describe("Settings - uma aba para cada item", () => {
 
 describe("Settings - administrador da plataforma", () => {
   const admin = () => acesso([], { admin: true });
+
+  it("cada aba tem o seu icone ao lado do nome", () => {
+    renderAt("/settings", admin());
+
+    const porAba = Object.fromEntries(rotulos().map((rotulo, i) => [rotulo, icones()[i]]));
+    expect(porAba).toEqual({
+      Geral: "settings",
+      Marca: "palette",
+      Autenticação: "lock",
+      "E-mail": "mail",
+      IA: "smart_toy",
+      Atualizações: "system_update",
+      "Cache e capacidade": "speed",
+    });
+  });
 
   it("abre em Geral com todas as abas de administracao e sem Minha conta", () => {
     renderAt("/settings", admin());

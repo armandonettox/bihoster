@@ -87,6 +87,9 @@ export default function Settings() {
               className={`settings-tab ${tab === t.key ? "settings-tab-active" : ""}`}
               onClick={() => setTab(t.key)}
             >
+              <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">
+                {t.icon}
+              </span>
               {t.label}
             </button>
           ))}

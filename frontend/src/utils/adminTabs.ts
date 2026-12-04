@@ -1,15 +1,15 @@
 export type AdminTab = "general" | "brand" | "auth" | "email" | "ai" | "updates" | "cache";
 
-/** As abas da Administracao e os itens que mostram cada uma: aparece para quem tem ao menos um deles. A aba de IA aparece
+/** As abas da Administracao (com o icone, um nome de Material Symbols) e os itens que mostram cada uma: aparece para quem tem ao menos um deles. A aba de IA aparece
  * com qualquer item de gerencia da IA. O servidor protege cada rota de qualquer jeito; aqui e so o que a pessoa ve. */
-export const ADMIN_TABS: { key: AdminTab; label: string; keys: string[] }[] = [
-  { key: "general", label: "Geral", keys: ["sistema.geral"] },
-  { key: "brand", label: "Marca", keys: ["sistema.marca"] },
-  { key: "auth", label: "Autenticação", keys: ["sistema.autenticacao"] },
-  { key: "email", label: "E-mail", keys: ["sistema.email"] },
-  { key: "ai", label: "IA", keys: ["ia.chaves", "ia.modelos", "ia.bloqueios", "ia.registro", "ia.consumo"] },
-  { key: "updates", label: "Atualizações", keys: ["sistema.versao"] },
-  { key: "cache", label: "Cache e capacidade", keys: ["sistema.cache"] },
+export const ADMIN_TABS: { key: AdminTab; label: string; icon: string; keys: string[] }[] = [
+  { key: "general", icon: "settings", label: "Geral", keys: ["sistema.geral"] },
+  { key: "brand", icon: "palette", label: "Marca", keys: ["sistema.marca"] },
+  { key: "auth", icon: "lock", label: "Autenticação", keys: ["sistema.autenticacao"] },
+  { key: "email", icon: "mail", label: "E-mail", keys: ["sistema.email"] },
+  { key: "ai", icon: "smart_toy", label: "IA", keys: ["ia.chaves", "ia.modelos", "ia.bloqueios", "ia.registro", "ia.consumo"] },
+  { key: "updates", icon: "system_update", label: "Atualizações", keys: ["sistema.versao"] },
+  { key: "cache", icon: "speed", label: "Cache e capacidade", keys: ["sistema.cache"] },
 ];
 
 /** Os itens que abrem Gerenciar usuarios (pessoas, grupos e permissoes), que fica fora da Administracao */

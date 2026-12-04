@@ -12,6 +12,12 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.56.4 - 2026-12-03 - Ícones nas abas da Administração
+- Cada aba da **Administração** ganhou um ícone ao lado do nome: Geral, Marca, Autenticação, E-mail, IA, Atualizações e Cache e capacidade.
+- Só visual: sem mudança de banco, de permissões ou de comportamento.
+
+![A Administração com um ícone ao lado de cada aba (dados fictícios)](img/administracao-com-icones.jpg)
+
 ## 1.56.3 - 2026-12-03 - "Pasta" vira "coleção" e "subcoleção" em todo o sistema
 - Nenhuma tela ou mensagem usa mais a palavra **pasta** para falar de coleção: agora é **coleção**, e a que fica dentro de outra é **subcoleção** (a que não tem pai é a **coleção de topo**).
 - **Telas**: a coluna e a janela "Coleções" do módulo Relatórios, "Coleções do relatório" ao editar, "Nenhuma coleção (volta para a Raiz)", "Subcoleções" dentro de uma coleção, "Caminho das coleções", "Pela coleção" nas permissões, "Nenhuma (coleção de topo)" em "Dentro de".

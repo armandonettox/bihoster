@@ -57,7 +57,8 @@ def _open_models_tab(page):
 def _open_admin(page, tab):
     page.goto(WEB + "/settings")
     page.wait_for_timeout(1500)
-    page.get_by_text(tab, exact=True).first.click()
+    # A aba tem um icone com texto (nome do Material Symbols): o nome acessivel e so o rotulo
+    page.get_by_role("tab", name=tab, exact=True).click()
     page.wait_for_timeout(1200)
 
 
@@ -171,6 +172,10 @@ def shot_report_collections(page):
     _open_workspace(page)
 
 
+def shot_admin_icons(page):
+    _open_admin(page, "Geral")
+
+
 def shot_home_reports(page):
     page.goto(WEB + "/")
     page.wait_for_selector(".report-icon-card")
@@ -224,6 +229,7 @@ SHOTS = [
     ("inicio-gerenciar-acesso", "1.56.0", (1280, 900), shot_home_manage_access),
     ("inicio-so-relatorios", "1.56.2", (1280, 760), shot_home_reports),
     ("relatorio-em-colecoes", "1.56.3", (1500, 760), shot_report_collections),
+    ("administracao-com-icones", "1.56.4", (1280, 760), shot_admin_icons),
 ]
 
 
