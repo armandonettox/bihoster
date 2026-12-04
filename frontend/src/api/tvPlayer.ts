@@ -80,6 +80,11 @@ export async function fetchItemEmbed(token: string, itemId: number): Promise<Emb
 // e usa um endereco local. Guarda uma so por item (a da versao atual) para nao baixar de novo a cada volta da rotacao.
 const imageCache = new Map<number, { version: string; url: string }>();
 
+/** A imagem que ja esta guardada deste item (a da versao que for), para a troca de item nao passar por tela vazia. */
+export function peekItemImage(itemId: number): string | null {
+  return imageCache.get(itemId)?.url ?? null;
+}
+
 export async function fetchItemImage(token: string, itemId: number, version: string): Promise<string> {
   const cached = imageCache.get(itemId);
   if (cached && cached.version === version) return cached.url;

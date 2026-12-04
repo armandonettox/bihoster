@@ -6,6 +6,7 @@ import {
   fetchItemImage,
   fetchPlaylist,
   forgetTvToken,
+  peekItemImage,
   savedTvToken,
   sendHeartbeat,
   type PlayerItem,
@@ -203,6 +204,22 @@ function Rotation({ token, items, refreshMinutes, onExpired }: { token: string; 
     return () => clearInterval(timer);
   }, [refreshMinutes]);
 
+  // Baixa de antemao as imagens de todos os itens: quando chega a vez de cada um ela ja esta pronta e a troca e direta
+  useEffect(() => {
+    for (const it of items) {
+      // O item da vez baixa a propria imagem (ReportImage): aqui so os outros
+      if (it === current || !isImageReport(it) || !it.image_version) continue;
+      fetchItemImage(token, it.id, it.image_version)
+        .then((url) => {
+          const img = new Image();
+          img.src = url;
+        })
+        .catch((err: any) => {
+          if (err?.response?.status === 401) onExpiredRef.current();
+        });
+    }
+  }, [token, items, current]);
+
   // Se a lista encolheu, volta ao primeiro
   useEffect(() => {
     if (index >= count && count > 0) {
@@ -275,7 +292,8 @@ function isImageReport(item: PlayerItem): boolean {
 /** A imagem da pagina do relatorio. Sem imagem ainda (ou falha ao buscar) mostra "Preparando"; quando chega uma versao nova
  * troca sozinha, sem piscar: a anterior fica na tela ate a nova carregar. */
 function ReportImage({ token, item, onExpired }: { token: string; item: PlayerItem; onExpired: () => void }) {
-  const [url, setUrl] = useState<string | null>(null);
+  // Ja baixada antes (pela pre-carga da rotacao)? Entra na tela direto, sem passar por "Preparando"
+  const [url, setUrl] = useState<string | null>(() => peekItemImage(item.id));
   const version = item.image_version ?? null;
 
   useEffect(() => {
@@ -302,7 +320,7 @@ function ReportImage({ token, item, onExpired }: { token: string; item: PlayerIt
       </div>
     );
   }
-  return <img className="tv-player-image" src={url} alt={item.report_name ?? ""} />;
+  return <img className="tv-player-image tv-player-shot" src={url} alt={item.report_name ?? ""} />;
 }
 
 function ItemView({ token, item, embedRef, onExpired }: { token: string; item: PlayerItem; embedRef: React.RefObject<ReportEmbedHandle | null>; onExpired: () => void }) {

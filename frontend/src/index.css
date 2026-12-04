@@ -1315,6 +1315,12 @@ table.table tr:last-child td {
   object-fit: contain;
 }
 
+/* A imagem do relatorio ocupa a tela toda, sem as faixas pretas dos lados */
+.tv-player-shot {
+  object-fit: fill;
+  display: block;
+}
+
 .tv-player-video {
   width: 100%;
   height: 100%;

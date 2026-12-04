@@ -10,6 +10,7 @@ vi.mock("../api/tvPlayer", () => ({
   fetchPlaylist: vi.fn(),
   fetchItemEmbed: vi.fn(),
   fetchItemImage: vi.fn(),
+  peekItemImage: vi.fn(() => null),
   savedTvToken: vi.fn(),
   forgetTvToken: vi.fn(),
   sendHeartbeat: vi.fn(),
@@ -36,6 +37,7 @@ const fetchPlaylist = vi.mocked(playerApi.fetchPlaylist);
 const savedTvToken = vi.mocked(playerApi.savedTvToken);
 const forgetTvToken = vi.mocked(playerApi.forgetTvToken);
 const fetchItemImage = vi.mocked(playerApi.fetchItemImage);
+const peekItemImage = vi.mocked(playerApi.peekItemImage);
 
 const RELATORIO: PlayerItem = {
   id: 10,
@@ -72,6 +74,7 @@ beforeEach(() => {
   embedMontagens.refresh = () => {};
   savedTvToken.mockReturnValue(null);
   sendHeartbeat.mockResolvedValue(undefined);
+  peekItemImage.mockReturnValue(null);
   marca.settings = null;
 });
 
@@ -434,6 +437,29 @@ describe("TvPlayer - pagina de relatorio como imagem", () => {
     expect(img.getAttribute("src")).toBe("blob:imagem-1");
     expect(screen.queryByTestId("embed")).toBeNull();
     expect(embedMontagens.count).toBe(0);
+  });
+
+  it("baixa de antemao a imagem dos proximos itens, para a troca ser direta", async () => {
+    fetchItemImage.mockResolvedValue("blob:x");
+    await comItens([COMO_IMAGEM, { ...COMO_IMAGEM, id: 11, image_version: "v9" }]);
+
+    expect(fetchItemImage).toHaveBeenCalledWith("tk", 11, "v9");
+  });
+
+  it("imagem ja guardada entra na tela direto, sem Preparando", async () => {
+    peekItemImage.mockReturnValue("blob:guardada");
+    fetchItemImage.mockImplementation(() => new Promise(() => {}));
+    await comItens([COMO_IMAGEM]);
+
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByAltText("Vendas").getAttribute("src")).toBe("blob:guardada");
+  });
+
+  it("a imagem do relatorio ocupa a tela toda (sem faixas pretas)", async () => {
+    fetchItemImage.mockResolvedValue("blob:imagem-1");
+    await comItens([COMO_IMAGEM]);
+
+    expect((await screen.findByAltText("Vendas")).className).toContain("tv-player-shot");
   });
 
   it("sem imagem ainda mostra Preparando e nao busca nada", async () => {

@@ -12,6 +12,11 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.57.2 - 2026-12-04 - Imagens da TV sem faixas pretas e sem tela de espera na troca
+
+- A imagem do relatório na TV agora ocupa a tela toda, sem as faixas pretas nas laterais.
+- A TV baixa de antemão as imagens dos próximos itens da lista: ao trocar de item a imagem aparece direto, sem passar por "Preparando o relatório". Essa tela só aparece quando o item ainda não tem nenhuma imagem.
+
 ## 1.57.1 - 2026-12-04 - A TV mostra os relatórios como imagem baixada do Power BI
 - **Páginas de relatório como imagem**: na programação da TV, cada página de relatório escolhe como aparece, **Imagem do relatório (mais leve)** ou **Relatório ao vivo**. Em imagem, a TV mostra o PNG da página, baixado do Power BI, sem abrir o relatório: gasta bem menos da TV e as fontes e o layout não saem diferentes do portal.
 - **Baixa sozinho quando o relatório atualiza**: o portal pergunta ao Power BI se o modelo do relatório terminou uma atualização nova e, só nesse caso, baixa a imagem de novo. A TV troca a imagem em até 1 minuto, sem piscar.
