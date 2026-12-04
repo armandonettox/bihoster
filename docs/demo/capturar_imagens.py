@@ -176,6 +176,10 @@ def shot_admin_icons(page):
     _open_admin(page, "Geral")
 
 
+def shot_admin_sem_homepage(page):
+    _open_admin(page, "Geral")
+
+
 def shot_home_reports(page):
     page.goto(WEB + "/")
     page.wait_for_selector(".report-icon-card")
@@ -230,6 +234,7 @@ SHOTS = [
     ("inicio-so-relatorios", "1.56.2", (1280, 760), shot_home_reports),
     ("relatorio-em-colecoes", "1.56.3", (1500, 760), shot_report_collections),
     ("administracao-com-icones", "1.56.4", (1280, 760), shot_admin_icons),
+    ("administracao-sem-homepage", "1.56.5", (1280, 760), shot_admin_sem_homepage),
 ]
 
 

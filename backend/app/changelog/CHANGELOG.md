@@ -12,6 +12,12 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.56.5 - 2026-12-03 - Sai o card "Homepage" da Administração
+- O card **Homepage** (coleção que abria primeiro e atalho para quem só tem uma coleção) saiu de **Administração > Geral**: desde a 1.56.2 o Início mostra só relatórios e nunca leva a uma coleção, então a opção não tinha mais efeito.
+- Sem mudança de banco, de permissões ou do que cada pessoa enxerga.
+
+![A aba Geral da Administração sem o card Homepage (dados fictícios)](img/administracao-sem-homepage.jpg)
+
 ## 1.56.4 - 2026-12-03 - Ícones nas abas da Administração
 - Cada aba da **Administração** ganhou um ícone ao lado do nome: Geral, Marca, Autenticação, E-mail, IA, Atualizações e Cache e capacidade.
 - Só visual: sem mudança de banco, de permissões ou de comportamento.

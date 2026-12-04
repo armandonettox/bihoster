@@ -2,7 +2,6 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as settingsApi from "../../api/settings";
 import type { AppSettings } from "../../api/settings";
-import * as workspacesApi from "../../api/workspaces";
 import GeneralTab from "./GeneralTab";
 
 const mocks = vi.hoisted(() => ({
@@ -17,10 +16,8 @@ vi.mock("../../context/BrandingContext", () => ({
 }));
 vi.mock("../../components/PowerBiConnectionsSection", () => ({ default: () => null }));
 vi.mock("../../api/settings", () => ({ updateSettings: vi.fn() }));
-vi.mock("../../api/workspaces", () => ({ listAllWorkspaces: vi.fn() }));
 
 const updateSettings = vi.mocked(settingsApi.updateSettings);
-const listWorkspaces = vi.mocked(workspacesApi.listAllWorkspaces);
 
 const BASE = {
   company_name: "BIHoster",
@@ -28,8 +25,6 @@ const BASE = {
   support_email: "suporte@exemplo.com",
   force_https: false,
   timezone: "America/Sao_Paulo",
-  default_workspace_id: 2,
-  single_collection_redirect: false,
 } as unknown as AppSettings;
 
 const nome = () => screen.getByLabelText(/Nome do site/) as HTMLInputElement;
@@ -37,8 +32,6 @@ const url = () => screen.getByLabelText(/URL do site/) as HTMLInputElement;
 const email = () => screen.getByLabelText(/E-mail de suporte/) as HTMLInputElement;
 const fuso = () => screen.getByLabelText(/Fuso horário/) as HTMLSelectElement;
 const https = () => screen.getByLabelText(/Redirecionar para HTTPS/) as HTMLInputElement;
-const colecao = () => screen.getByLabelText(/^Coleção/) as HTMLSelectElement;
-const unica = () => screen.getByLabelText(/Abrir direto na coleção única/) as HTMLInputElement;
 const salvar = () => screen.getByRole("button", { name: /^Salvar/ }) as HTMLButtonElement;
 const editar = (nomeDaLinha: string) => fireEvent.click(screen.getByRole("button", { name: `Editar ${nomeDaLinha}` }));
 const linha = (nomeDaLinha: string) => screen.getByText(nomeDaLinha).closest("li") as HTMLElement;
@@ -46,7 +39,6 @@ const linha = (nomeDaLinha: string) => screen.getByText(nomeDaLinha).closest("li
 async function abrir(settings: Partial<AppSettings> = {}) {
   mocks.settings = { ...BASE, ...settings };
   render(<GeneralTab />);
-  await waitFor(() => expect(listWorkspaces).toHaveBeenCalled());
 }
 
 beforeEach(() => {
@@ -60,18 +52,13 @@ beforeEach(() => {
     mocks.settings = { ...(mocks.settings as object), ...data };
     return mocks.settings as AppSettings;
   });
-  listWorkspaces.mockReset();
-  listWorkspaces.mockResolvedValue([
-    { id: 1, name: "Financeiro" },
-    { id: 2, name: "Comercial" },
-  ] as never);
 });
 
 describe("GeneralTab - a lista", () => {
   it("tem uma linha para cada parte, com o botão de editar, e nada aberto", async () => {
     await abrir();
 
-    for (const nomeDaLinha of ["Dados do aplicativo", "Acesso seguro (HTTPS)", "Homepage"]) {
+    for (const nomeDaLinha of ["Dados do aplicativo", "Acesso seguro (HTTPS)"]) {
       expect(within(linha(nomeDaLinha)).getByRole("button", { name: `Editar ${nomeDaLinha}` })).toBeTruthy();
     }
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -82,23 +69,20 @@ describe("GeneralTab - a lista", () => {
 
     expect(within(linha("Dados do aplicativo")).getByText(/BIHoster · UTC−03:00|BIHoster · UTC-03:00/)).toBeTruthy();
     expect(within(linha("Acesso seguro (HTTPS)")).getByText("Desligado")).toBeTruthy();
-    await waitFor(() => expect(within(linha("Homepage")).getByText("Coleção: Comercial")).toBeTruthy());
-    expect(within(linha("Homepage")).getByText("Definida")).toBeTruthy();
+    expect(screen.queryByText("Homepage")).toBeNull();
   });
 
-  it("com HTTPS ligado e sem homepage a linha mostra Ligado e tela padrão", async () => {
-    await abrir({ force_https: true, default_workspace_id: null } as Partial<AppSettings>);
+  it("com HTTPS ligado a linha mostra Ligado", async () => {
+    await abrir({ force_https: true });
 
     expect(within(linha("Acesso seguro (HTTPS)")).getByText("Ligado")).toBeTruthy();
-    expect(within(linha("Homepage")).getByText("Tela padrão")).toBeTruthy();
-    expect(within(linha("Homepage")).getByText("Padrão")).toBeTruthy();
   });
 
   it("sem a marca carregada os botões de editar ficam desligados", async () => {
     mocks.settings = null;
     render(<GeneralTab />);
 
-    expect((screen.getByRole("button", { name: "Editar Homepage" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Editar Dados do aplicativo" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("os textos da aba têm acento", async () => {
@@ -279,60 +263,6 @@ describe("GeneralTab - ligar o HTTPS", () => {
 
     await waitFor(() => expect(updateSettings).toHaveBeenCalledWith({ force_https: false }));
     expect(screen.queryByText("Ligar o redirecionamento para HTTPS?")).toBeNull();
-  });
-});
-
-describe("GeneralTab - homepage", () => {
-  it("abre com a coleção salva e o atalho da coleção única", async () => {
-    await abrir({ single_collection_redirect: true } as Partial<AppSettings>);
-    editar("Homepage");
-
-    await waitFor(() => expect(colecao().options.length).toBeGreaterThan(1));
-    expect(colecao().value).toBe("2");
-    expect(unica().checked).toBe(true);
-    expect(within(colecao()).getByText("Nenhuma (tela padrão)")).toBeTruthy();
-    expect(salvar().disabled).toBe(true);
-  });
-
-  it("Salvar manda a coleção e o atalho", async () => {
-    await abrir();
-    editar("Homepage");
-    await waitFor(() => expect(colecao().options.length).toBeGreaterThan(1));
-
-    fireEvent.change(colecao(), { target: { value: "1" } });
-    fireEvent.click(unica());
-    fireEvent.click(salvar());
-
-    await waitFor(() => expect(updateSettings).toHaveBeenCalledWith({ default_workspace_id: 1, single_collection_redirect: true }));
-  });
-
-  it("Nenhuma coleção vai como nulo", async () => {
-    await abrir();
-    editar("Homepage");
-    await waitFor(() => expect(colecao().options.length).toBeGreaterThan(1));
-
-    fireEvent.change(colecao(), { target: { value: "" } });
-    fireEvent.click(salvar());
-
-    await waitFor(() => expect(updateSettings).toHaveBeenCalledWith({ default_workspace_id: null, single_collection_redirect: false }));
-  });
-
-  it("se a lista de coleções falhar a tela continua e o seletor fica só com Nenhuma", async () => {
-    listWorkspaces.mockRejectedValue(new Error("403"));
-    await abrir({ default_workspace_id: null } as Partial<AppSettings>);
-    editar("Homepage");
-
-    expect(colecao().options).toHaveLength(1);
-    expect(screen.getByText("Nenhuma (tela padrão)")).toBeTruthy();
-  });
-
-  it("o estado do interruptor faz parte do nome e muda ao ligar", async () => {
-    await abrir();
-    editar("Homepage");
-
-    expect(screen.getByText("Desabilitado")).toBeTruthy();
-    fireEvent.click(unica());
-    expect(screen.getByText("Habilitado")).toBeTruthy();
   });
 });
 

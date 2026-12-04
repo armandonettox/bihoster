@@ -1,32 +1,20 @@
-import { useEffect, useState } from "react";
-import * as workspacesApi from "../../api/workspaces";
-import type { Workspace } from "../../api/workspaces";
+import { useState } from "react";
 import { useBranding } from "../../context/BrandingContext";
 import { getUtcOffsetLabel } from "../../utils/datetime";
 import PowerBiConnectionsSection from "../../components/PowerBiConnectionsSection";
 import SettingsRowList, { type SettingsRow } from "../../components/SettingsRowList";
 import GeneralAppModal from "./general/GeneralAppModal";
-import GeneralHomeModal from "./general/GeneralHomeModal";
 import GeneralHttpsModal from "./general/GeneralHttpsModal";
 import GeneralRlsOutputModal from "./general/GeneralRlsOutputModal";
 
-type Editing = "app" | "https" | "home" | "rls" | null;
+type Editing = "app" | "https" | "rls" | null;
 
 export default function GeneralTab() {
   const { settings } = useBranding();
   const [editing, setEditing] = useState<Editing>(null);
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
-
-  useEffect(() => {
-    workspacesApi
-      .listAllWorkspaces()
-      .then(setWorkspaces)
-      .catch(() => setWorkspaces([])); // sem a lista o seletor da Homepage fica só com "Nenhuma"
-  }, []);
 
   const close = () => setEditing(null);
   const timezone = settings?.timezone || "America/Sao_Paulo";
-  const homeName = workspaces.find((w) => w.id === settings?.default_workspace_id)?.name;
   const httpsOn = settings?.force_https || false;
 
   const rows: SettingsRow[] = [
@@ -47,16 +35,6 @@ export default function GeneralTab() {
       status: httpsOn ? "Ligado" : "Desligado",
       highlight: httpsOn,
       onEdit: () => setEditing("https"),
-      disabled: settings === null,
-    },
-    {
-      key: "home",
-      label: "Homepage",
-      description: "A coleção que abre primeiro ao entrar e o atalho para quem só tem uma coleção.",
-      summary: settings?.default_workspace_id ? `Coleção: ${homeName ?? "carregando..."}` : "Tela padrão",
-      status: settings?.default_workspace_id ? "Definida" : "Padrão",
-      highlight: Boolean(settings?.default_workspace_id),
-      onEdit: () => setEditing("home"),
       disabled: settings === null,
     },
     {
@@ -81,7 +59,6 @@ export default function GeneralTab() {
       {settings && editing === "app" && <GeneralAppModal settings={settings} onClose={close} />}
       {settings && editing === "https" && <GeneralHttpsModal settings={settings} onClose={close} />}
       {settings && editing === "rls" && <GeneralRlsOutputModal settings={settings} onClose={close} />}
-      {settings && editing === "home" && <GeneralHomeModal settings={settings} workspaces={workspaces} onClose={close} />}
 
       <PowerBiConnectionsSection />
     </div>
