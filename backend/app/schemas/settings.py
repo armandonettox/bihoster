@@ -63,6 +63,7 @@ class SettingsUpdate(BaseModel):
     cache_warmup_recent_hours: Optional[int] = Field(default=None, ge=1, le=720)
     capacity_control_enabled: Optional[bool] = None
     rls_output_enabled: Optional[bool] = None
+    tv_image_check_minutes: Optional[int] = Field(default=None, ge=1, le=240)
     tv_panel_title: Optional[str] = Field(default=None, max_length=ERROR_TITLE_MAX_CHARS)
     tv_panel_message: Optional[str] = Field(default=None, max_length=ERROR_MESSAGE_MAX_CHARS)
     tv_panel_button: Optional[str] = Field(default=None, max_length=ERROR_BUTTON_MAX_CHARS)
@@ -157,6 +158,7 @@ class SettingsOut(BaseModel):
     cache_warmup_recent_hours: int = 72
     capacity_control_enabled: bool = False
     rls_output_enabled: bool = False
+    tv_image_check_minutes: int = 5
     tv_panel_title: Optional[str] = None
     tv_panel_message: Optional[str] = None
     tv_panel_button: Optional[str] = None

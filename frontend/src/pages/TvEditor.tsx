@@ -6,6 +6,7 @@ import {
   disconnectTv,
   disconnectTvDevice,
   getTv,
+  refreshTvItemImage,
   replaceTvItems,
   tvPanelUrl,
   updateTv,
@@ -36,6 +37,7 @@ function withFreshStatus(current: TvDetail, fresh: TvDetail): TvDetail {
     devices_count: fresh.devices_count,
     last_seen_at: fresh.last_seen_at,
     devices: fresh.devices,
+    items: fresh.items, // o estado das imagens muda sozinho; a lista em edicao (drafts) nao e tocada
   };
 }
 
@@ -154,6 +156,23 @@ export default function TvEditor() {
       showToast("Aparelho desconectado. Para voltar, ele precisa do código.");
     } catch (err) {
       showToast(extractErrorMessage(err) || "Não foi possível desconectar o aparelho.", "error");
+    }
+  }
+
+  async function refreshImage(itemId: number) {
+    try {
+      await refreshTvItemImage(id, itemId);
+      showToast("Baixando a imagem de novo. Ela aparece aqui em instantes.");
+      // O download leva alguns segundos: confere logo depois, sem esperar a conferencia de rotina
+      for (const delay of [6000, 20000]) {
+        setTimeout(() => {
+          getTv(id)
+            .then((fresh) => setTv((current) => (current ? withFreshStatus(current, fresh) : current)))
+            .catch(() => undefined);
+        }, delay);
+      }
+    } catch (err) {
+      showToast(extractErrorMessage(err) || "Não foi possível pedir a imagem agora.", "error");
     }
   }
 
@@ -278,7 +297,9 @@ export default function TvEditor() {
                 <option value={String(tv.refresh_minutes)}>{refreshLabel(tv.refresh_minutes)}</option>
               )}
             </select>
-            <small className="tv-muted">De quanto em quanto tempo os relatórios buscam os dados novos, sem recarregar a página.</small>
+            <small className="tv-muted">
+              De quanto em quanto tempo os relatórios ao vivo buscam os dados novos, sem recarregar a página. Os itens em imagem se atualizam sozinhos quando o relatório atualiza no Power BI.
+            </small>
           </label>
         </div>
         <div className="tv-actions">
@@ -318,7 +339,7 @@ export default function TvEditor() {
       <section className="card tv-section">
         <h2>Programação</h2>
         <p className="tv-muted">A TV passa os itens nesta ordem, cada um pelo tempo definido, e volta ao primeiro no fim. A TV confere mudanças a cada poucos minutos.</p>
-        <TvItemsEditor tvId={id} items={drafts} onChange={setDrafts} readOnly={!canEdit} />
+        <TvItemsEditor tvId={id} items={drafts} onChange={setDrafts} readOnly={!canEdit} serverItems={tv.items} onRefreshImage={refreshImage} />
         {canEdit && (
           <div className="tv-actions">
             <button type="button" className="btn btn-primary btn-sm" onClick={saveItems} disabled={!itemsDirty || savingItems}>

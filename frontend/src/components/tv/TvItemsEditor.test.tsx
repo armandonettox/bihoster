@@ -23,13 +23,25 @@ const ITENS: tvsApi.TvItem[] = [
 ];
 
 /** O editor com estado de verdade, como a pagina usa: guarda a lista e devolve o que a pessoa ve */
-function Editor({ inicial = ITENS, readOnly = false, onChange }: { inicial?: tvsApi.TvItem[]; readOnly?: boolean; onChange?: (d: DraftItem[]) => void }) {
+function Editor({
+  inicial = ITENS,
+  readOnly = false,
+  onChange,
+  onRefreshImage,
+}: {
+  inicial?: tvsApi.TvItem[];
+  readOnly?: boolean;
+  onChange?: (d: DraftItem[]) => void;
+  onRefreshImage?: (serverId: number) => void;
+}) {
   const [drafts, setDrafts] = useState(() => draftsFromItems(inicial));
   return (
     <TvItemsEditor
       tvId={5}
       items={drafts}
       readOnly={readOnly}
+      serverItems={inicial}
+      onRefreshImage={onRefreshImage}
       onChange={(next) => {
         setDrafts(next);
         onChange?.(next);
@@ -141,7 +153,8 @@ describe("TvItemsEditor - a lista", () => {
     const entrada = inputsFromDrafts(draftsFromItems(ITENS));
 
     expect(entrada).toEqual([
-      { kind: "report_page", seconds: 30, report_id: 7, page_name: "P1", image_url: null, video_url: null, sound: false, rls_role: null },
+      // Item de antes da v1.57.1 (sem modo) volta como "live": salvar a lista nao muda sozinho como ele aparece na TV
+      { kind: "report_page", seconds: 30, report_id: 7, page_name: "P1", image_url: null, video_url: null, sound: false, rls_role: null, display_mode: "live" },
       { kind: "youtube", seconds: 60, report_id: null, page_name: null, image_url: null, video_url: "https://youtu.be/dQw4w9WgXcQ", sound: false, rls_role: null },
     ]);
   });
@@ -287,3 +300,110 @@ describe("TvItemsEditor - relatorio com RLS", () => {
   });
 });
 
+const ITEM_IMAGEM: tvsApi.TvItem = {
+  id: 11,
+  kind: "report_page",
+  seconds: 20,
+  report_id: 7,
+  report_name: "Vendas",
+  collection_name: "Comercial",
+  page_name: "P1",
+  image_url: null,
+  video_id: null,
+  sound: false,
+  display_mode: "image",
+  image_state: "ready",
+  image_updated_at: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+  image_error: null,
+};
+
+describe("TvItemsEditor - imagem ou ao vivo", () => {
+  it("pagina nova nasce como imagem e vai assim para o servidor", async () => {
+    const mudou = vi.fn();
+    listTvReportPages.mockResolvedValue([{ name: "P1", title: "Resumo" }]);
+    render(<Editor inicial={[]} onChange={mudou} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Página de relatório/ }));
+    fireEvent.change(await screen.findByLabelText("Relatório"), { target: { value: "7" } });
+    await waitFor(() => expect((screen.getByLabelText("Página") as HTMLSelectElement).value).toBe("P1"));
+    expect((screen.getByLabelText(/^Como aparece na TV/) as HTMLSelectElement).value).toBe("image");
+    expect(screen.getByText(/Fica mais leve e as fontes não mudam/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar à lista" }));
+
+    expect(inputsFromDrafts(mudou.mock.calls.at(-1)![0])[0]).toMatchObject({ kind: "report_page", display_mode: "image" });
+  });
+
+  it("da para escolher o relatorio ao vivo ao adicionar", async () => {
+    const mudou = vi.fn();
+    listTvReportPages.mockResolvedValue([{ name: "P1", title: "Resumo" }]);
+    render(<Editor inicial={[]} onChange={mudou} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Página de relatório/ }));
+    fireEvent.change(await screen.findByLabelText("Relatório"), { target: { value: "7" } });
+    await waitFor(() => expect((screen.getByLabelText("Página") as HTMLSelectElement).value).toBe("P1"));
+    fireEvent.change(screen.getByLabelText(/^Como aparece na TV/), { target: { value: "live" } });
+    expect(screen.getByText(/Gasta mais da TV/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar à lista" }));
+
+    expect(inputsFromDrafts(mudou.mock.calls.at(-1)![0])[0]).toMatchObject({ display_mode: "live" });
+  });
+
+  it("item que ja existia aparece ao vivo e a troca para imagem entra na lista a salvar", () => {
+    const mudou = vi.fn();
+    render(<Editor onChange={mudou} />);
+    const seletor = screen.getByLabelText("Como o item 1 aparece na TV") as HTMLSelectElement;
+    expect(seletor.value).toBe("live");
+    expect(screen.queryByText(/Imagem atualizada/)).toBeNull();
+
+    fireEvent.change(seletor, { target: { value: "image" } });
+
+    expect(inputsFromDrafts(mudou.mock.calls.at(-1)![0])[0]).toMatchObject({ display_mode: "image" });
+    // Trocou agora e ainda nao salvou: a imagem so e baixada depois de salvar
+    expect(screen.getByText(/assim que você salvar a programação/)).toBeTruthy();
+  });
+
+  it("video e imagem enviada nao tem escolha de modo", () => {
+    render(<Editor />);
+
+    expect(screen.queryByLabelText("Como o item 2 aparece na TV")).toBeNull();
+  });
+
+  it("item salvo em imagem mostra ha quanto tempo a imagem foi baixada", () => {
+    render(<Editor inicial={[ITEM_IMAGEM]} />);
+
+    expect(screen.getByText("Imagem atualizada há 5 min")).toBeTruthy();
+    expect(screen.queryByText(/assim que você salvar/)).toBeNull();
+  });
+
+  it("imagem ainda sendo baixada e imagem que nunca veio", () => {
+    const { unmount } = render(<Editor inicial={[{ ...ITEM_IMAGEM, image_state: "pending", image_updated_at: null }]} />);
+    expect(screen.getByText("Baixando a imagem do Power BI...")).toBeTruthy();
+    unmount();
+
+    render(<Editor inicial={[{ ...ITEM_IMAGEM, image_state: "failed", image_updated_at: null, image_error: "capacidade pausada" }]} />);
+    expect(screen.getByText("Não foi possível baixar a imagem: capacidade pausada")).toBeTruthy();
+  });
+
+  it("falha na ultima tentativa avisa que a TV segue com a imagem anterior", () => {
+    render(<Editor inicial={[{ ...ITEM_IMAGEM, image_error: "limite do Power BI" }]} />);
+
+    expect(screen.getByText(/A última tentativa falhou \(limite do Power BI\); a TV segue com esta imagem/)).toBeTruthy();
+  });
+
+  it("Atualizar agora pede a imagem do item pelo id do servidor", () => {
+    const pedir = vi.fn();
+    render(<Editor inicial={[ITEM_IMAGEM]} onRefreshImage={pedir} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Atualizar agora/ }));
+
+    expect(pedir).toHaveBeenCalledWith(11);
+  });
+
+  it("so ver: sem Atualizar agora e o modo fica desligado", () => {
+    render(<Editor inicial={[ITEM_IMAGEM]} readOnly onRefreshImage={vi.fn()} />);
+
+    expect(screen.queryByRole("button", { name: /Atualizar agora/ })).toBeNull();
+    expect((screen.getByLabelText("Como o item 1 aparece na TV") as HTMLSelectElement).disabled).toBe(true);
+    expect(screen.getByText(/Imagem atualizada/)).toBeTruthy();
+  });
+});

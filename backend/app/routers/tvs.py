@@ -14,10 +14,11 @@ from pathlib import Path
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
-from app.core import powerbi, rls_output, tv as tv_core, tv_access
+from app.core import powerbi, rls_output, tv as tv_core, tv_access, tv_images
 from app.core.access_deps import require_global_permission
 from app.core.access_engine import effective_access
 from app.core.audit import log_action
@@ -60,6 +61,8 @@ class ItemIn(BaseModel):
     sound: bool = False
     # Relatorio com RLS: a funcao que a TV usa (so vale com a chave geral ligada, e a pessoa precisa te-la)
     rls_role: Optional[str] = Field(default=None, max_length=200)
+    # Pagina de relatorio: "image" (a imagem baixada do Power BI, o padrao dos itens novos) ou "live" (o relatorio ao vivo)
+    display_mode: Literal["image", "live"] = "image"
 
 
 class ItemsIn(BaseModel):
@@ -79,6 +82,10 @@ class ItemOut(BaseModel):
     video_id: Optional[str] = None
     sound: bool = False
     rls_role: Optional[str] = None
+    display_mode: Optional[Literal["image", "live"]] = None  # so nas paginas de relatorio
+    image_state: Optional[Literal["ready", "pending", "failed"]] = None  # so no modo imagem
+    image_updated_at: Optional[datetime] = None
+    image_error: Optional[str] = None
 
 
 class TvCreate(BaseModel):
@@ -206,6 +213,9 @@ class PlayerItem(BaseModel):
     image_url: Optional[str] = None
     video_id: Optional[str] = None
     sound: bool = False
+    display_mode: Optional[Literal["image", "live"]] = None
+    # No modo imagem: quando a imagem foi baixada (muda a cada imagem nova; a TV so busca de novo quando muda). Vazio = ainda nao ha.
+    image_version: Optional[str] = None
 
 
 class PlaylistOut(BaseModel):
@@ -280,7 +290,19 @@ def _item_out(db: Session, item: TvItem) -> ItemOut:
         video_id=item.video_id,
         sound=bool(item.sound),
         rls_role=item.rls_role,
+        display_mode=tv_images.item_mode(item) if item.kind == "report_page" else None,
+        image_state=_image_state(item),
+        image_updated_at=_utc(item.image_updated_at) if _image_state(item) == "ready" else None,
+        image_error=item.image_error if tv_images.item_mode(item) == tv_images.MODE_IMAGE else None,
     )
+
+
+def _image_state(item: TvItem) -> Optional[str]:
+    if tv_images.item_mode(item) != tv_images.MODE_IMAGE:
+        return None
+    if tv_images.image_path(item) is not None:
+        return "ready"
+    return "failed" if item.image_error else "pending"
 
 
 def _tv_out(db: Session, tv: Tv, level: str) -> TvOut:
@@ -446,11 +468,13 @@ def update_tv(tv_id: int, data: TvUpdate, db: Session = Depends(get_db), current
 def delete_tv(tv_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     tv, _ = _require_level(db, current_user, tv_id, tv_access.MODIFY)
     images = [item.image_url for item in tv.items if item.image_url]
+    shots = [item.image_file for item in tv.items if item.image_file]
     name = tv.name
     db.delete(tv)
     db.commit()
     for url in images:
         _remove_image_file(url)
+    tv_images.remove_files(shots)
     log_action(db, action="delete_tv", entity="tv", user_id=current_user.id, entity_id=str(tv_id), details=name)
 
 
@@ -481,6 +505,13 @@ def replace_items(tv_id: int, data: ItemsIn, db: Session = Depends(get_db), curr
     kept_roles = {(item.report_id, item.rls_role): item.rls_role_user_id for item in tv.items if item.rls_role}
     visible = _visible_workspace_ids(db, current_user)
     old_images = {item.image_url for item in tv.items if item.image_url}
+    # Imagens baixadas dos itens de antes: o item igual (mesmo relatorio, pagina e funcao) as leva junto, sem baixar de novo
+    old_shots: dict[tuple, list[TvItem]] = {}
+    for item in tv.items:
+        if item.kind == "report_page" and tv_images.item_mode(item) == tv_images.MODE_IMAGE and item.image_file:
+            old_shots.setdefault((item.report_id, item.page_name, item.rls_role or ""), []).append(item)
+    old_shot_files = {item.image_file for item in tv.items if item.image_file}
+    carried: dict[int, TvItem] = {}  # posicao da linha nova -> item antigo de onde veio a imagem
 
     rows: list[TvItem] = []
     for position, entry in enumerate(data.items):
@@ -514,6 +545,11 @@ def replace_items(tv_id: int, data: ItemsIn, db: Session = Depends(get_db), curr
                     builder_id = current_user.id
                 row.rls_role, row.rls_role_user_id = role, builder_id
             row.report_id, row.page_name = report.id, entry.page_name
+            row.display_mode = entry.display_mode
+            if entry.display_mode == tv_images.MODE_IMAGE:
+                same = old_shots.get((report.id, entry.page_name, row.rls_role or ""))
+                if same:
+                    carried[position] = same.pop(0)
         elif entry.kind == "image":
             url = entry.image_url or ""
             if not url.startswith("/static/uploads/tv/") or ".." in url:
@@ -526,6 +562,12 @@ def replace_items(tv_id: int, data: ItemsIn, db: Session = Depends(get_db), curr
             row.video_id, row.sound = video_id, bool(entry.sound)
         rows.append(row)
 
+    for position, old in carried.items():
+        rows[position].image_file = old.image_file
+        rows[position].image_updated_at = old.image_updated_at
+        rows[position].image_source_refresh = old.image_source_refresh
+        rows[position].image_error = old.image_error
+        rows[position].image_checked_at = old.image_checked_at
     tv.items.clear()
     db.flush()
     for row in rows:
@@ -534,8 +576,27 @@ def replace_items(tv_id: int, data: ItemsIn, db: Session = Depends(get_db), curr
     db.refresh(tv)
     for url in old_images - {r.image_url for r in rows if r.image_url}:
         _remove_image_file(url)
+    tv_images.remove_files(old_shot_files - {r.image_file for r in rows if r.image_file})
+    # Item novo no modo imagem: baixa a imagem agora, em segundo plano (a TV mostra "Preparando" ate ela chegar)
+    tv_images.start_refresh_in_background(
+        [i.id for i in tv.items if tv_images.item_mode(i) == tv_images.MODE_IMAGE and not i.image_file and not i.image_error]
+    )
     _audit(db, current_user, "update_tv_items", tv, f"{tv.name}: {len(rows)} itens")
     return _tv_out(db, tv, level)
+
+
+@router.post("/{tv_id}/items/{item_id}/refresh-image", status_code=202)
+def refresh_item_image(tv_id: int, item_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """"Atualizar agora": baixa de novo a imagem da pagina, em segundo plano. A tela acompanha pelo estado do item."""
+    tv, _ = _require_level(db, current_user, tv_id, tv_access.MODIFY)
+    item = next((i for i in tv.items if i.id == item_id), None)
+    if item is None or item.kind != "report_page":
+        raise HTTPException(status_code=404, detail="Item nao encontrado")
+    if tv_images.item_mode(item) != tv_images.MODE_IMAGE:
+        raise HTTPException(status_code=400, detail="Este item mostra o relatorio ao vivo, nao uma imagem.")
+    tv_images.start_refresh_in_background([item.id])
+    _audit(db, current_user, "refresh_tv_image", tv, f"{tv.name}: item {item.id}")
+    return {"started": True}
 
 
 @router.post("/{tv_id}/image")
@@ -724,9 +785,29 @@ def playlist(db: Session = Depends(get_db), auth: tuple[Tv, Optional[TvDevice]] 
                 image_url=item.image_url,
                 video_id=item.video_id,
                 sound=bool(item.sound),
+                display_mode=tv_images.item_mode(item) if item.kind == "report_page" else None,
+                image_version=_image_version(item),
             )
         )
     return PlaylistOut(name=tv.name, items=items, refresh_minutes=tv.refresh_minutes)
+
+
+def _image_version(item: TvItem) -> Optional[str]:
+    if tv_images.item_mode(item) != tv_images.MODE_IMAGE or tv_images.image_path(item) is None:
+        return None
+    updated = _utc(item.image_updated_at)
+    return updated.isoformat() if updated else item.image_file
+
+
+@player_router.get("/items/{item_id}/image")
+def item_image(item_id: int, db: Session = Depends(get_db), tv: Tv = Depends(_device_tv)):
+    """A imagem baixada da pagina de um item desta TV. Exige o token do aparelho: a imagem pode ter dado de beneficiario, por isso
+    nao fica em /static."""
+    item = db.query(TvItem).filter(TvItem.id == item_id, TvItem.tv_id == tv.id).first()
+    path = tv_images.image_path(item) if item is not None and tv_images.item_mode(item) == tv_images.MODE_IMAGE else None
+    if path is None:
+        raise HTTPException(status_code=404, detail="Imagem nao encontrada")
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "private, no-store"})
 
 
 @player_router.get("/items/{item_id}/embed", response_model=EmbedConfig)

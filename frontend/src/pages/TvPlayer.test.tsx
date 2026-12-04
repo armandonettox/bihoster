@@ -9,6 +9,7 @@ vi.mock("../api/tvPlayer", () => ({
   connectTv: vi.fn(),
   fetchPlaylist: vi.fn(),
   fetchItemEmbed: vi.fn(),
+  fetchItemImage: vi.fn(),
   savedTvToken: vi.fn(),
   forgetTvToken: vi.fn(),
   sendHeartbeat: vi.fn(),
@@ -34,6 +35,7 @@ const connectTv = vi.mocked(playerApi.connectTv);
 const fetchPlaylist = vi.mocked(playerApi.fetchPlaylist);
 const savedTvToken = vi.mocked(playerApi.savedTvToken);
 const forgetTvToken = vi.mocked(playerApi.forgetTvToken);
+const fetchItemImage = vi.mocked(playerApi.fetchItemImage);
 
 const RELATORIO: PlayerItem = {
   id: 10,
@@ -398,5 +400,104 @@ describe("TvPlayer - sinal de vida", () => {
 
     await waitFor(() => expect(imagem()).not.toBeNull());
     expect(forgetTvToken).not.toHaveBeenCalled();
+  });
+});
+
+describe("TvPlayer - pagina de relatorio como imagem", () => {
+  const COMO_IMAGEM: PlayerItem = { ...RELATORIO, display_mode: "image", image_version: "2026-12-04T10:00:00+00:00" };
+
+  beforeEach(() => {
+    savedTvToken.mockReturnValue("tk");
+  });
+
+  async function comItens(items: PlayerItem[]) {
+    fetchPlaylist.mockResolvedValue({ name: "Recepcao", items, refresh_minutes: null });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    abrir();
+    await waitFor(() => expect(fetchPlaylist).toHaveBeenCalled());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  }
+  const avancar = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+
+  it("mostra a imagem baixada do relatorio, sem abrir o relatorio ao vivo", async () => {
+    fetchItemImage.mockResolvedValue("blob:imagem-1");
+
+    await comItens([COMO_IMAGEM]);
+
+    expect(fetchItemImage).toHaveBeenCalledWith("tk", 10, "2026-12-04T10:00:00+00:00");
+    const img = await screen.findByAltText("Vendas");
+    expect(img.getAttribute("src")).toBe("blob:imagem-1");
+    expect(screen.queryByTestId("embed")).toBeNull();
+    expect(embedMontagens.count).toBe(0);
+  });
+
+  it("sem imagem ainda mostra Preparando e nao busca nada", async () => {
+    await comItens([{ ...COMO_IMAGEM, image_version: null }]);
+
+    expect(screen.getByRole("status").textContent).toContain("Preparando o relatório");
+    expect(screen.getByRole("status").textContent).toContain("Vendas");
+    expect(fetchItemImage).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("embed")).toBeNull();
+  });
+
+  it("imagem nova na lista troca sozinha, e a anterior fica ate a nova chegar", async () => {
+    fetchItemImage.mockResolvedValueOnce("blob:imagem-1");
+    await comItens([COMO_IMAGEM]);
+    expect((await screen.findByAltText("Vendas")).getAttribute("src")).toBe("blob:imagem-1");
+
+    fetchItemImage.mockImplementationOnce(() => new Promise(() => {})); // a nova demora
+    fetchPlaylist.mockResolvedValue({ name: "Recepcao", items: [{ ...COMO_IMAGEM, image_version: "v2" }], refresh_minutes: null });
+    await avancar(61_000);
+
+    expect(fetchItemImage).toHaveBeenLastCalledWith("tk", 10, "v2");
+    expect(screen.getByAltText("Vendas").getAttribute("src")).toBe("blob:imagem-1");
+
+    fetchItemImage.mockResolvedValueOnce("blob:imagem-2");
+    fetchPlaylist.mockResolvedValue({ name: "Recepcao", items: [{ ...COMO_IMAGEM, image_version: "v3" }], refresh_minutes: null });
+    await avancar(61_000);
+
+    expect(screen.getByAltText("Vendas").getAttribute("src")).toBe("blob:imagem-2");
+  });
+
+  it("conexao encerrada ao buscar a imagem volta para a tela do codigo", async () => {
+    fetchItemImage.mockRejectedValue({ response: { status: 401 } });
+
+    await comItens([COMO_IMAGEM]);
+
+    expect(await screen.findByLabelText("Código de acesso")).toBeTruthy();
+    expect(forgetTvToken).toHaveBeenCalled();
+  });
+
+  it("falha de rede ao buscar a imagem segue em Preparando, sem pedir o codigo", async () => {
+    fetchItemImage.mockRejectedValue(new Error("Network Error"));
+
+    await comItens([COMO_IMAGEM]);
+
+    expect(screen.getByRole("status").textContent).toContain("Preparando o relatório");
+    expect(screen.queryByLabelText("Código de acesso")).toBeNull();
+    expect(forgetTvToken).not.toHaveBeenCalled();
+  });
+
+  it("item ao vivo continua abrindo o relatorio de verdade", async () => {
+    await comItens([{ ...RELATORIO, display_mode: "live" }]);
+
+    expect(screen.getByTestId("embed")).toBeTruthy();
+    expect(fetchItemImage).not.toHaveBeenCalled();
+  });
+
+  it("imagem e ao vivo na mesma lista: cada um do seu jeito", async () => {
+    fetchItemImage.mockResolvedValue("blob:imagem-1");
+    await comItens([COMO_IMAGEM, { ...RELATORIO, id: 20, report_id: 9, display_mode: "live" }]);
+    expect(await screen.findByAltText("Vendas")).toBeTruthy();
+
+    await avancar(20_500);
+
+    expect(screen.getByTestId("embed").textContent).toContain("embed 9");
+    expect(screen.queryByAltText("Vendas")).toBeNull();
   });
 });

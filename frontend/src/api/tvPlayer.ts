@@ -18,6 +18,10 @@ export interface PlayerItem {
   image_url: string | null;
   video_id: string | null;
   sound: boolean;
+  /** Pagina de relatorio: "image" mostra a imagem baixada do Power BI, "live" abre o relatorio ao vivo (itens antigos). */
+  display_mode?: "image" | "live" | null;
+  /** No modo imagem: muda a cada imagem nova; vazio = a imagem ainda nao existe. */
+  image_version?: string | null;
 }
 
 export interface Playlist {
@@ -70,4 +74,18 @@ export async function fetchPlaylist(token: string): Promise<Playlist> {
 export async function fetchItemEmbed(token: string, itemId: number): Promise<EmbedConfig> {
   const { data } = await player.get(`/items/${itemId}/embed`, auth(token));
   return data;
+}
+
+// A imagem da pagina exige o token do aparelho (pode ter dado de beneficiario), e <img> nao manda cabecalho: baixa como arquivo
+// e usa um endereco local. Guarda uma so por item (a da versao atual) para nao baixar de novo a cada volta da rotacao.
+const imageCache = new Map<number, { version: string; url: string }>();
+
+export async function fetchItemImage(token: string, itemId: number, version: string): Promise<string> {
+  const cached = imageCache.get(itemId);
+  if (cached && cached.version === version) return cached.url;
+  const { data } = await player.get(`/items/${itemId}/image`, { ...auth(token), responseType: "blob" });
+  const url = URL.createObjectURL(data);
+  if (cached) URL.revokeObjectURL(cached.url);
+  imageCache.set(itemId, { version, url });
+  return url;
 }

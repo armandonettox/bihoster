@@ -148,7 +148,7 @@ export default function TvGrantsEditor({ tvId }: { tvId: number }) {
       </div>
       <p className="tv-muted">
         <strong>Ver e utilizar:</strong> vê a TV e a programação, abre o link, vê o código de acesso e desconecta a TV.{" "}
-        <strong>Modificar:</strong> também edita a programação, os tempos, o tempo de conexão, troca o link e exclui a TV.
+        <strong>Modificar:</strong> também edita a programação, os tempos, o tempo de conexão e exclui a TV.
       </p>
       <button type="button" className="btn btn-primary btn-sm" onClick={save} disabled={!dirty || busy}>
         {busy ? "Salvando..." : "Salvar permissões"}

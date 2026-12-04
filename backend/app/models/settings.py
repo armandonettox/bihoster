@@ -88,6 +88,9 @@ class AppSettings(Base):
     capacity_control_enabled = Column(Boolean, nullable=True)
     # v1.55.0: deixa relatorio com RLS sair por e-mail, arquivo e TV (core/rls_output.py). Nulo = desligado.
     rls_output_enabled = Column(Boolean, nullable=True)
+    # v1.57.1: de quantos em quantos minutos o portal pergunta ao Power BI se o modelo de um relatorio da TV (modo imagem)
+    # terminou uma atualizacao nova (core/tv_images.py). Nulo = 5.
+    tv_image_check_minutes = Column(Integer, nullable=True)
 
     # Chat de IA (ver core/ai_options.py). Nullable: a migracao automatica so adiciona colunas
     # nulaveis; nulo vale o padrao de cada opcao.

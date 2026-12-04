@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as tvsApi from "../api/tvs";
@@ -12,6 +12,7 @@ vi.mock("../api/tvs", async () => ({
   disconnectTv: vi.fn(),
   disconnectTvDevice: vi.fn(),
   replaceTvItems: vi.fn(),
+  refreshTvItemImage: vi.fn(),
 }));
 vi.mock("../components/tv/TvCodePanel", () => ({ default: () => <div data-testid="codigo">123 456</div> }));
 vi.mock("../components/tv/TvGrantsEditor", () => ({ default: () => <div data-testid="permissoes" /> }));
@@ -19,10 +20,23 @@ vi.mock("../components/tv/TvItemsEditor", async () => {
   const real = await vi.importActual<typeof import("../components/tv/TvItemsEditor")>("../components/tv/TvItemsEditor");
   return {
     ...real,
-    default: ({ items, onChange, readOnly }: { items: { key: string; title: string }[]; onChange: (n: never[]) => void; readOnly: boolean }) => (
-      <div data-testid="itens" data-readonly={String(readOnly)}>
+    default: ({
+      items,
+      onChange,
+      readOnly,
+      serverItems,
+      onRefreshImage,
+    }: {
+      items: { key: string; title: string }[];
+      onChange: (n: never[]) => void;
+      readOnly: boolean;
+      serverItems?: { image_state?: string | null }[];
+      onRefreshImage?: (id: number) => void;
+    }) => (
+      <div data-testid="itens" data-readonly={String(readOnly)} data-estados={(serverItems ?? []).map((i) => i.image_state ?? "-").join(",")}>
         {items.map((i) => i.title).join(",")}
         <button onClick={() => onChange(items.slice(1) as never[])}>tirar primeiro</button>
+        <button onClick={() => onRefreshImage?.(9)}>atualizar imagem</button>
       </div>
     ),
   };
@@ -37,6 +51,7 @@ const deleteTv = vi.mocked(tvsApi.deleteTv);
 const disconnectTv = vi.mocked(tvsApi.disconnectTv);
 const disconnectTvDevice = vi.mocked(tvsApi.disconnectTvDevice);
 const replaceTvItems = vi.mocked(tvsApi.replaceTvItems);
+const refreshTvItemImage = vi.mocked(tvsApi.refreshTvItemImage);
 
 const ITEM: tvsApi.TvItem = { id: 1, kind: "youtube", seconds: 60, report_id: null, report_name: null, collection_name: null, page_name: null, image_url: null, video_id: "dQw4w9WgXcQ", sound: false };
 const TV = (patch: Partial<tvsApi.TvDetail> = {}): tvsApi.TvDetail => ({
@@ -304,5 +319,55 @@ describe("TvEditor - erros", () => {
 
     expect(await screen.findByText(/TV nao encontrada ou voce nao tem acesso/)).toBeTruthy();
     expect(getTv).not.toHaveBeenCalled();
+  });
+});
+
+describe("TvEditor - imagens dos relatorios", () => {
+  it("Atualizar agora pede a imagem do item ao servidor e avisa", async () => {
+    refreshTvItemImage.mockResolvedValue(undefined);
+    abrir();
+    await screen.findByTestId("itens");
+
+    fireEvent.click(screen.getByRole("button", { name: "atualizar imagem" }));
+
+    await waitFor(() => expect(refreshTvItemImage).toHaveBeenCalledWith(4, 9));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith("Baixando a imagem de novo. Ela aparece aqui em instantes."));
+  });
+
+  it("se o servidor recusar, mostra o motivo", async () => {
+    refreshTvItemImage.mockRejectedValue({ response: { data: { detail: "Este item mostra o relatorio ao vivo, nao uma imagem." } } });
+    abrir();
+    await screen.findByTestId("itens");
+
+    fireEvent.click(screen.getByRole("button", { name: "atualizar imagem" }));
+
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith("Este item mostra o relatorio ao vivo, nao uma imagem.", "error"));
+  });
+
+  it("o estado das imagens e conferido sozinho, sem mexer na lista em edicao", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const pendente: tvsApi.TvItem = { ...ITEM, id: 9, kind: "report_page", report_id: 7, page_name: "P1", display_mode: "image", image_state: "pending" };
+      getTv.mockResolvedValueOnce(TV({ items: [pendente] }));
+      abrir();
+      const itens = await screen.findByTestId("itens");
+      expect(itens.getAttribute("data-estados")).toBe("pending");
+
+      getTv.mockResolvedValue(TV({ items: [{ ...pendente, image_state: "ready" }] }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(31_000);
+      });
+
+      expect(screen.getByTestId("itens").getAttribute("data-estados")).toBe("ready");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("explica que Atualizar os dados e dos itens ao vivo", async () => {
+    abrir();
+
+    expect(await screen.findByText(/relatórios ao vivo buscam os dados novos/)).toBeTruthy();
+    expect(screen.getByText(/itens em imagem se atualizam sozinhos/)).toBeTruthy();
   });
 });

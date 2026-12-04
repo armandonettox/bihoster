@@ -24,6 +24,18 @@ def _sem_rede_para_provedores(monkeypatch):
     monkeypatch.setattr(ai_providers, "_http", httpx.Client(transport=httpx.MockTransport(recusa)))
 
 
+@pytest.fixture(autouse=True)
+def _imagens_da_tv_isoladas(monkeypatch, tmp_path):
+    """As imagens da TV vao para uma pasta temporaria do teste, e o pedido de baixar em segundo plano so e registrado (a thread
+    real abriria o banco de verdade e falaria com o Power BI). Devolve a lista dos pedidos."""
+    from app.core import tv_images
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "dados"))
+    pedidos: list[list[int]] = []
+    monkeypatch.setattr(tv_images, "start_refresh_in_background", lambda ids: pedidos.append(list(ids)))
+    return pedidos
+
+
 @pytest.fixture()
 def db_session():
     """Sessao de banco isolada por teste -- SQLite em memoria, schema recriado do zero."""

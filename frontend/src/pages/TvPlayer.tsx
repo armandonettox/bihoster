@@ -3,6 +3,7 @@ import { assetUrl } from "../api/client";
 import {
   connectTv,
   fetchItemEmbed,
+  fetchItemImage,
   fetchPlaylist,
   forgetTvToken,
   savedTvToken,
@@ -17,7 +18,8 @@ import ReportEmbed, { type ReportEmbedHandle } from "../components/ReportEmbed";
 import SlideshowProgress from "../components/SlideshowProgress";
 import { NoWorkspaceProvider } from "../context/WorkspaceContext";
 
-const PLAYLIST_REFRESH_MS = 3 * 60 * 1000;
+// Tambem e daqui que a TV descobre que ha uma imagem nova de relatorio (a versao da imagem vem na lista)
+const PLAYLIST_REFRESH_MS = 60 * 1000;
 // O sinal de vida e o que faz o portal mostrar "em exibicao agora" (o servidor espera ate 3 minutos sem sinal)
 const HEARTBEAT_MS = 60 * 1000;
 
@@ -251,10 +253,10 @@ function Rotation({ token, items, refreshMinutes, onExpired }: { token: string; 
   return (
     <div className="tv-player">
       {count > 1 && <SlideshowProgress countdown={{ key: epoch, durationMs: current.seconds * 1000, from: 0 }} paused={paused} />}
-      <div className={current.kind === "report_page" ? "tv-player-stage tv-player-stage-report" : "tv-player-stage"}>
+      <div className={current.kind === "report_page" && !isImageReport(current) ? "tv-player-stage tv-player-stage-report" : "tv-player-stage"}>
         {/* Paginas seguidas do mesmo relatorio ficam no mesmo embed: so a pagina troca, o relatorio nao recarrega */}
         <ItemView
-          key={current.kind === "report_page" && current.report_id ? `report-${current.report_id}` : `${current.id}-${epoch}`}
+          key={current.kind === "report_page" && current.report_id && !isImageReport(current) ? `report-${current.report_id}` : `${current.id}-${epoch}`}
           token={token}
           item={current}
           embedRef={embedRef}
@@ -263,6 +265,44 @@ function Rotation({ token, items, refreshMinutes, onExpired }: { token: string; 
       </div>
     </div>
   );
+}
+
+/** Pagina de relatorio que aparece como a imagem baixada (e nao o relatorio ao vivo). */
+function isImageReport(item: PlayerItem): boolean {
+  return item.kind === "report_page" && item.display_mode === "image";
+}
+
+/** A imagem da pagina do relatorio. Sem imagem ainda (ou falha ao buscar) mostra "Preparando"; quando chega uma versao nova
+ * troca sozinha, sem piscar: a anterior fica na tela ate a nova carregar. */
+function ReportImage({ token, item, onExpired }: { token: string; item: PlayerItem; onExpired: () => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const version = item.image_version ?? null;
+
+  useEffect(() => {
+    if (!version) return;
+    let cancelled = false;
+    fetchItemImage(token, item.id, version)
+      .then((next) => {
+        if (!cancelled) setUrl(next);
+      })
+      .catch((err: any) => {
+        if (err?.response?.status === 401 && !cancelled) onExpired();
+        // Outra falha: segue com a imagem que ja estava na tela, ou com "Preparando"
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, item.id, version, onExpired]);
+
+  if (!url) {
+    return (
+      <div className="tv-player-wait" role="status">
+        <h1>Preparando o relatório</h1>
+        <p>{item.report_name ? `${item.report_name}: a imagem aparece assim que o Power BI terminar de gerá-la.` : "A imagem aparece assim que o Power BI terminar de gerá-la."}</p>
+      </div>
+    );
+  }
+  return <img className="tv-player-image" src={url} alt={item.report_name ?? ""} />;
 }
 
 function ItemView({ token, item, embedRef, onExpired }: { token: string; item: PlayerItem; embedRef: React.RefObject<ReportEmbedHandle | null>; onExpired: () => void }) {
@@ -291,6 +331,9 @@ function ItemView({ token, item, embedRef, onExpired }: { token: string; item: P
         allowFullScreen
       />
     );
+  }
+  if (isImageReport(item)) {
+    return <ReportImage token={token} item={item} onExpired={onExpired} />;
   }
   if (item.kind === "report_page" && item.page_name) {
     return <ReportEmbed ref={embedRef} reportId={item.report_id ?? item.id} height="100%" loadConfig={loadConfig} forcePage={item.page_name} />;

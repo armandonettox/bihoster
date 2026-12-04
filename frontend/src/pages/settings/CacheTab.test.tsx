@@ -369,3 +369,52 @@ describe("CacheTab - cache e capacidade (v1.54.0)", () => {
     await waitFor(() => expect(capacityApi.saveCapacity).toHaveBeenCalledWith(4, expect.objectContaining({ capacity_real_calls: true, capacity_schedule_enabled: false })));
   });
 });
+
+describe("CacheTab - imagens da TV", () => {
+  it("mostra o intervalo atual (5 minutos por padrao) na linha", async () => {
+    await abrir();
+
+    expect(within(linha("Imagens da TV")).getByText("Verifica a cada 5 min")).toBeTruthy();
+  });
+
+  it("muda o intervalo e salva so esse campo", async () => {
+    await abrir({ tv_image_check_minutes: 5 });
+
+    fireEvent.click(botao("Editar Imagens da TV"));
+    const dialogo = await screen.findByRole("dialog");
+    const campo = within(dialogo).getByLabelText(/Verificar a cada \(minutos\)/) as HTMLInputElement;
+    expect(campo.value).toBe("5");
+    expect((within(dialogo).getByRole("button", { name: /^Salvar/ }) as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.change(campo, { target: { value: "15" } });
+    fireEvent.click(within(dialogo).getByRole("button", { name: /^Salvar/ }));
+
+    await waitFor(() => expect(updateSettings).toHaveBeenCalledWith({ tv_image_check_minutes: 15 }));
+    await waitFor(() => expect(mocks.showToast).toHaveBeenCalledWith("Intervalo das imagens da TV salvo."));
+    expect(within(linha("Imagens da TV")).getByText("Verifica a cada 15 min")).toBeTruthy();
+  });
+
+  it.each(["0", "241", ""])("valor %s e recusado e nao deixa salvar", async (valor) => {
+    await abrir({ tv_image_check_minutes: 5 });
+
+    fireEvent.click(botao("Editar Imagens da TV"));
+    const dialogo = await screen.findByRole("dialog");
+    fireEvent.change(within(dialogo).getByLabelText(/Verificar a cada \(minutos\)/), { target: { value: valor } });
+
+    expect(within(dialogo).getByRole("alert").textContent).toContain("entre 1 e 240 minutos");
+    expect((within(dialogo).getByRole("button", { name: /^Salvar/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(updateSettings).not.toHaveBeenCalled();
+  });
+
+  it("falha do servidor mostra o motivo dentro da janela", async () => {
+    updateSettings.mockRejectedValue({ response: { data: { detail: "Sem permissao" } } });
+    await abrir({ tv_image_check_minutes: 5 });
+
+    fireEvent.click(botao("Editar Imagens da TV"));
+    const dialogo = await screen.findByRole("dialog");
+    fireEvent.change(within(dialogo).getByLabelText(/Verificar a cada \(minutos\)/), { target: { value: "10" } });
+    fireEvent.click(within(dialogo).getByRole("button", { name: /^Salvar/ }));
+
+    expect(await within(dialogo).findByText("Sem permissao")).toBeTruthy();
+  });
+});

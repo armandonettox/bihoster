@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
-from app.core import ai_history_runner, alert_runner, cache_warmup, capacity_runner, catalog_sync_runner, changelog, subscription_runner
+from app.core import ai_history_runner, alert_runner, cache_warmup, capacity_runner, catalog_sync_runner, changelog, subscription_runner, tv_image_runner
 from app.core import powerbi as core_powerbi
 from app.core.config import settings
 from app.core.database import Base, SessionLocal, engine
@@ -115,6 +115,7 @@ async def _lifespan(_: FastAPI):
     ai_history_runner.start()
     catalog_sync_runner.start()
     capacity_runner.start()
+    tv_image_runner.start()
     try:
         yield
     finally:
@@ -124,6 +125,7 @@ async def _lifespan(_: FastAPI):
         ai_history_runner.stop()
         catalog_sync_runner.stop()
         capacity_runner.stop()
+        tv_image_runner.stop()
 
 
 app = FastAPI(title="BIHoster Python", lifespan=_lifespan)

@@ -263,6 +263,61 @@ def shot_tv_panel(page):
     page.wait_for_timeout(1200)
 
 
+_tv_image_state = {}
+
+
+def _make_tv_images():
+    """Uma TV com duas paginas em imagem (a segunda de outro relatorio) e uma ao vivo. O backend baixa as imagens em segundo
+    plano do Power BI de mentira; espera ate elas ficarem prontas."""
+    if _tv_image_state:
+        return
+    token = _admin_token()
+    reports = _api("GET", "/tvs/available-reports", token=token)
+    assert len(reports) >= 2, "a demonstracao precisa de pelo menos dois relatorios"
+    tv = _api("POST", "/tvs", {"name": "Painel da diretoria"}, token)
+    items = [
+        {"kind": "report_page", "seconds": 20, "report_id": reports[0]["id"], "page_name": "ReportSection1", "display_mode": "image"},
+        {"kind": "report_page", "seconds": 20, "report_id": reports[1]["id"], "page_name": "ReportSection1", "display_mode": "image"},
+        {"kind": "report_page", "seconds": 30, "report_id": reports[0]["id"], "page_name": "ReportSection1", "display_mode": "live"},
+    ]
+    _api("PUT", f"/tvs/{tv['id']}/items", {"items": items}, token)
+    for _ in range(40):
+        detail = _api("GET", f"/tvs/{tv['id']}", token=token)
+        states = [i["image_state"] for i in detail["items"] if i["display_mode"] == "image"]
+        if states and all(state == "ready" for state in states):
+            break
+        time.sleep(1)
+    else:
+        raise RuntimeError("as imagens da TV nao ficaram prontas a tempo")
+    _tv_image_state.update(id=tv["id"], code=_api("GET", f"/tvs/{tv['id']}/code", token=token)["code"])
+
+
+def shot_tv_images_editor(page):
+    _make_tv_images()
+    page.goto(WEB + f"/tv/{_tv_image_state['id']}")
+    page.get_by_role("heading", name="Programação").wait_for()
+    page.get_by_role("heading", name="Programação").evaluate("el => el.scrollIntoView({block: 'start'})")
+    page.wait_for_selector(".tv-image-status-ok")
+    page.wait_for_timeout(1200)
+
+
+def shot_tv_images_player(page):
+    _make_tv_images()
+    connected = _api("POST", "/tv-player/connect", {"code": _tv_image_state["code"]})
+    page.goto(WEB + "/painel")
+    page.evaluate("(t) => localStorage.setItem('tv_token', t)", connected["token"])
+    page.goto(WEB + "/painel")
+    page.wait_for_selector("img.tv-player-image")
+    page.wait_for_timeout(1500)
+
+
+def shot_cache_tv_images(page):
+    _open_admin(page, "Cache e capacidade")
+    page.get_by_role("button", name="Editar Imagens da TV").click()
+    page.wait_for_selector("#tv-image-minutes")
+    page.wait_for_timeout(800)
+
+
 def shot_home_reports(page):
     page.goto(WEB + "/")
     page.wait_for_selector(".report-icon-card")
@@ -322,6 +377,9 @@ SHOTS = [
     ("tv-lista-com-status", "1.57.0", (1280, 600), shot_tv_list_status),
     ("tv-aparelhos-conectados", "1.57.0", (1280, 1000), shot_tv_devices),
     ("painel-da-tv", "1.57.0", (1280, 720), shot_tv_panel),
+    ("tv-programacao-em-imagem", "1.57.1", (1280, 900), shot_tv_images_editor),
+    ("tv-mostrando-a-imagem", "1.57.1", (1280, 720), shot_tv_images_player),
+    ("cache-imagens-da-tv", "1.57.1", (1280, 800), shot_cache_tv_images),
 ]
 
 

@@ -46,6 +46,8 @@ export interface AppSettings {
   capacity_control_enabled: boolean;
   /** Deixa relatorio com RLS sair por e-mail, arquivo e TV (vem desligado) */
   rls_output_enabled: boolean;
+  /** De quantos em quantos minutos o portal pergunta ao Power BI se o modelo de um relatorio da TV (modo imagem) atualizou. Padrao 5. */
+  tv_image_check_minutes: number;
   /** A tela /painel (onde a TV digita o codigo). Nulo = usar o padrao da interface. */
   tv_panel_title: string | null;
   tv_panel_message: string | null;

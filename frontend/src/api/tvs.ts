@@ -46,7 +46,16 @@ export interface TvItem {
   sound: boolean;
   /** Relatorio com RLS: a funcao de seguranca que a TV usa */
   rls_role?: string | null;
+  /** Pagina de relatorio: "image" = a imagem baixada do Power BI, "live" = o relatorio ao vivo */
+  display_mode?: TvDisplayMode | null;
+  /** No modo imagem: "ready" (ha imagem), "pending" (ainda sendo baixada) ou "failed" (nunca conseguiu baixar) */
+  image_state?: "ready" | "pending" | "failed" | null;
+  image_updated_at?: string | null;
+  /** O ultimo motivo de falha ao baixar; se ja ha uma imagem, ela continua na TV */
+  image_error?: string | null;
 }
+
+export type TvDisplayMode = "image" | "live";
 
 export interface TvDetail extends TvSummary {
   items: TvItem[];
@@ -63,6 +72,8 @@ export interface TvItemInput {
   video_url?: string | null;
   sound?: boolean;
   rls_role?: string | null;
+  /** So nas paginas de relatorio; vazio vale "image" */
+  display_mode?: TvDisplayMode;
 }
 
 export interface TvCode {
@@ -134,6 +145,11 @@ export async function deleteTv(id: number): Promise<void> {
 export async function replaceTvItems(id: number, items: TvItemInput[]): Promise<TvDetail> {
   const { data } = await api.put(`/tvs/${id}/items`, { items });
   return data;
+}
+
+/** "Atualizar agora": o servidor baixa de novo a imagem da pagina, em segundo plano. */
+export async function refreshTvItemImage(tvId: number, itemId: number): Promise<void> {
+  await api.post(`/tvs/${tvId}/items/${itemId}/refresh-image`);
 }
 
 export async function uploadTvImage(id: number, file: File): Promise<string> {

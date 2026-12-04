@@ -12,6 +12,25 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.57.1 - 2026-12-04 - A TV mostra os relatórios como imagem baixada do Power BI
+- **Páginas de relatório como imagem**: na programação da TV, cada página de relatório escolhe como aparece, **Imagem do relatório (mais leve)** ou **Relatório ao vivo**. Em imagem, a TV mostra o PNG da página, baixado do Power BI, sem abrir o relatório: gasta bem menos da TV e as fontes e o layout não saem diferentes do portal.
+- **Baixa sozinho quando o relatório atualiza**: o portal pergunta ao Power BI se o modelo do relatório terminou uma atualização nova e, só nesse caso, baixa a imagem de novo. A TV troca a imagem em até 1 minuto, sem piscar.
+- **Se o download falhar, a TV não fica em branco**: ela continua com a imagem anterior, e o cadastro da TV mostra o motivo da falha. O portal tenta de novo depois de 15 minutos ou na próxima atualização do modelo.
+- **Itens novos nascem como imagem; os que já existem continuam ao vivo** até você trocar, um a um, na programação da TV. Salvar a programação não muda nada sozinho.
+- **Atualizar agora**: cada item em imagem mostra "Imagem atualizada há 5 min" e tem um botão para baixar a imagem de novo na hora. Item recém-adicionado mostra "Preparando o relatório" na TV até a primeira imagem chegar.
+- **Intervalo da verificação**: em **Administração > Cache e capacidade > Imagens da TV**, de 1 a 240 minutos (padrão 5). A consulta é leve; o que usa a capacidade do Power BI é baixar a imagem, e isso só acontece quando há atualização nova. A mesma página da mesma TV ou de várias TVs é baixada uma vez só.
+- **Relatórios com segurança por linha (RLS)** seguem a regra da TV de antes: só com a chave de saída com RLS ligada e com a função escolhida por quem montou a lista, conferida a cada download. A imagem sai com a função, nunca com o e-mail de alguém, e cada download vai para a auditoria.
+- **Imagens protegidas**: elas ficam no volume de dados do sistema, fora da pasta pública, e a TV só as lê com a conexão do aparelho dela.
+- **Atualizar os dados** (no cadastro da TV) passa a valer só para os itens ao vivo.
+
+### Telas
+
+![A programação da TV com itens em imagem, o estado de cada imagem e o botão Atualizar agora (dados fictícios)](img/tv-programacao-em-imagem.jpg)
+
+![A TV mostrando a página do relatório como imagem (dados fictícios)](img/tv-mostrando-a-imagem.jpg)
+
+![Administração > Cache e capacidade > Imagens da TV, com o intervalo da verificação (dados fictícios)](img/cache-imagens-da-tv.jpg)
+
 ## 1.57.0 - 2026-12-03 - Modo TV com página fixa /painel, aparelhos conectados e tela de código da marca
 - **Página fixa `/painel`**: toda TV abre o mesmo endereço e digita só o **código de 6 dígitos**, que muda a cada 5 minutos. O código diz de qual TV se trata, então o link aleatório acabou: o botão **Trocar o link** saiu do cadastro e o endereço para copiar é sempre `/painel`.
 - **Mais seguro**: errar o código várias vezes tranca aquela origem (IP) por alguns minutos, e se duas TVs tiverem o mesmo código na mesma hora nenhuma conecta, e a pessoa espera o código mudar.

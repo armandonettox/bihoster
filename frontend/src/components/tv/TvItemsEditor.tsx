@@ -6,13 +6,14 @@ import {
   listTvReports,
   uploadTvImage,
   type ReportRlsInfo,
+  type TvDisplayMode,
   type TvItem,
   type TvItemInput,
   type TvPageChoice,
   type TvReportChoice,
 } from "../../api/tvs";
 import { useToast } from "../../context/ToastContext";
-import { formatDuration } from "../../utils/tvTime";
+import { formatAgo, formatDuration } from "../../utils/tvTime";
 import MenuIcon from "../MenuIcon";
 
 const DEFAULT_SECONDS = 30;
@@ -31,6 +32,11 @@ export interface DraftItem {
   sound: boolean;
   /** Relatorio com RLS: a funcao de seguranca que a TV usa */
   rls_role?: string | null;
+  /** Pagina de relatorio: imagem baixada do Power BI ou o relatorio ao vivo */
+  display_mode?: TvDisplayMode | null;
+  /** O id do item no servidor (so os que ja foram salvos) e o modo que ele tinha ao ser salvo: para mostrar o estado da imagem */
+  server_id?: number | null;
+  saved_mode?: TvDisplayMode | null;
   /** Texto para a pessoa reconhecer o item */
   title: string;
   subtitle: string;
@@ -50,6 +56,9 @@ export function draftsFromItems(items: TvItem[]): DraftItem[] {
     video_id: item.video_id,
     sound: item.sound,
     rls_role: item.rls_role ?? null,
+    display_mode: item.kind === "report_page" ? item.display_mode ?? "live" : null,
+    server_id: item.id,
+    saved_mode: item.kind === "report_page" ? item.display_mode ?? "live" : null,
     title:
       item.kind === "report_page"
         ? item.report_name || "Relatório"
@@ -75,7 +84,18 @@ export function inputsFromDrafts(drafts: DraftItem[]): TvItemInput[] {
     video_url: d.kind === "youtube" ? `https://youtu.be/${d.video_id}` : null,
     sound: d.sound,
     rls_role: d.rls_role ?? null,
+    ...(d.kind === "report_page" ? { display_mode: d.display_mode ?? "image" } : {}),
   }));
+}
+
+/** O que dizer sobre a imagem de um item salvo no modo imagem. */
+function imageStatusText(item: TvItem | undefined): { text: string; tone: "ok" | "wait" | "error" } {
+  if (!item || item.image_state === "pending") return { text: "Baixando a imagem do Power BI...", tone: "wait" };
+  if (item.image_state === "failed") return { text: `Não foi possível baixar a imagem${item.image_error ? `: ${item.image_error}` : "."}`, tone: "error" };
+  const base = `Imagem atualizada ${formatAgo(item.image_updated_at ?? null)}`;
+  return item.image_error
+    ? { text: `${base}. A última tentativa falhou (${item.image_error}); a TV segue com esta imagem.`, tone: "error" }
+    : { text: base, tone: "ok" };
 }
 
 function clampSeconds(value: number): number {
@@ -92,11 +112,17 @@ export default function TvItemsEditor({
   items,
   onChange,
   readOnly,
+  serverItems = [],
+  onRefreshImage,
 }: {
   tvId: number;
   items: DraftItem[];
   onChange: (next: DraftItem[]) => void;
   readOnly: boolean;
+  /** Os itens como o servidor os tem agora (traz o estado de cada imagem) */
+  serverItems?: TvItem[];
+  /** "Atualizar agora" de um item ja salvo */
+  onRefreshImage?: (serverId: number) => void;
 }) {
   const [adding, setAdding] = useState<Adding>(null);
 
@@ -136,6 +162,23 @@ export default function TvItemsEditor({
                 <span className="tv-item-text">
                   <strong>{item.title}</strong>
                   {item.subtitle && <small>{item.subtitle}</small>}
+                  {item.kind === "report_page" && (
+                    <span className="tv-item-mode">
+                      <select
+                        className="input"
+                        value={item.display_mode ?? "live"}
+                        disabled={readOnly}
+                        aria-label={`Como o item ${index + 1} aparece na TV`}
+                        onChange={(e) => update(index, { display_mode: e.target.value as TvDisplayMode })}
+                      >
+                        <option value="image">Imagem do relatório (mais leve)</option>
+                        <option value="live">Relatório ao vivo</option>
+                      </select>
+                    </span>
+                  )}
+                  {item.kind === "report_page" && item.display_mode === "image" && (
+                    <ImageStatus item={item} server={serverItems.find((s) => s.id === item.server_id)} readOnly={readOnly} onRefresh={onRefreshImage} />
+                  )}
                   {item.kind === "youtube" && (
                     <label className="tv-item-sound">
                       <input
@@ -228,6 +271,34 @@ export default function TvItemsEditor({
   );
 }
 
+function ImageStatus({
+  item,
+  server,
+  readOnly,
+  onRefresh,
+}: {
+  item: DraftItem;
+  server: TvItem | undefined;
+  readOnly: boolean;
+  onRefresh?: (serverId: number) => void;
+}) {
+  // Item novo, ou que acabou de trocar de modo: a imagem so e baixada depois de salvar
+  if (!item.server_id || item.saved_mode !== "image") {
+    return <small className="tv-image-status tv-image-status-wait">A imagem é baixada do Power BI assim que você salvar a programação.</small>;
+  }
+  const status = imageStatusText(server);
+  return (
+    <span className="tv-image-status-row">
+      <small className={`tv-image-status tv-image-status-${status.tone}`}>{status.text}</small>
+      {!readOnly && onRefresh && (
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => onRefresh(item.server_id!)} aria-label={`Atualizar agora a imagem do item`}>
+          <MenuIcon name="refresh" /> Atualizar agora
+        </button>
+      )}
+    </span>
+  );
+}
+
 function SecondsField({ value, onChange }: { value: number; onChange: (next: number) => void }) {
   return (
     <label className="tv-add-field">
@@ -252,6 +323,7 @@ function AddReport({ onAdd }: { onAdd: (draft: DraftItem) => void }) {
   const [pages, setPages] = useState<TvPageChoice[] | null>(null);
   const [pageName, setPageName] = useState("");
   const [seconds, setSeconds] = useState(DEFAULT_SECONDS);
+  const [mode, setMode] = useState<TvDisplayMode>("image");
   const [error, setError] = useState<string | null>(null);
   // Relatorio com RLS: a funcao que a TV usa (so as que a pessoa tem) e se a chave geral esta ligada
   const [rlsInfo, setRlsInfo] = useState<ReportRlsInfo | null>(null);
@@ -331,6 +403,9 @@ function AddReport({ onAdd }: { onAdd: (draft: DraftItem) => void }) {
       video_id: null,
       sound: false,
       rls_role: rlsInfo?.rls ? role : null,
+      display_mode: mode,
+      server_id: null,
+      saved_mode: null,
       title: report.name,
       subtitle: `${report.collection_name} · ${page.title}${rlsInfo?.rls ? ` · função ${role}` : ""}`,
     });
@@ -393,6 +468,18 @@ function AddReport({ onAdd }: { onAdd: (draft: DraftItem) => void }) {
           )}
         </div>
       )}
+      <label className="tv-add-field">
+        Como aparece na TV
+        <select className="input" value={mode} onChange={(e) => setMode(e.target.value as TvDisplayMode)}>
+          <option value="image">Imagem do relatório (mais leve)</option>
+          <option value="live">Relatório ao vivo</option>
+        </select>
+        <span className="field-hint">
+          {mode === "image"
+            ? "A TV mostra a imagem da página, baixada do Power BI de novo toda vez que o relatório atualiza. Fica mais leve e as fontes não mudam."
+            : "A TV abre o relatório de verdade. Gasta mais da TV e a fonte pode sair diferente do portal."}
+        </span>
+      </label>
       <SecondsField value={seconds} onChange={setSeconds} />
       <button
         type="button"

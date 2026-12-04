@@ -83,6 +83,7 @@ def _to_out(settings_row: AppSettings) -> SettingsOut:
         cache_warmup_recent_hours=settings_row.cache_warmup_recent_hours or 72,
         capacity_control_enabled=bool(settings_row.capacity_control_enabled),
         rls_output_enabled=bool(settings_row.rls_output_enabled),
+        tv_image_check_minutes=settings_row.tv_image_check_minutes or 5,
         tv_panel_title=settings_row.tv_panel_title,
         tv_panel_message=settings_row.tv_panel_message,
         tv_panel_button=settings_row.tv_panel_button,
@@ -136,6 +137,7 @@ FIELD_PERMISSIONS: dict[str, tuple[str, ...]] = {
     "cache_warmup_recent_hours": ("sistema.cache",),
     "capacity_control_enabled": ("sistema.cache",),
     "rls_output_enabled": ("sistema.geral",),
+    "tv_image_check_minutes": ("sistema.cache",),
 }
 
 

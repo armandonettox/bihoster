@@ -68,6 +68,17 @@ class TvItem(Base):
     # precisa ter a funcao e e conferida de novo na hora de passar. Nulos = relatorio sem RLS (o caminho de sempre).
     rls_role = Column(String, nullable=True)
     rls_role_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    # Como a pagina de relatorio aparece na TV (v1.57.1): "image" = a ultima imagem baixada do Power BI, "live" = o relatorio
+    # ao vivo. Nulo = "live" (itens de antes da v1.57.1 nao mudam sozinhos). Os campos `image_*` so valem no modo "image":
+    # `image_file` e o nome do PNG em DATA_DIR/tv-shots (nunca em /static, a imagem pode ter dado de beneficiario),
+    # `image_source_refresh` e o fim da atualizacao do modelo no Power BI de onde a imagem saiu (para saber se ha uma nova),
+    # `image_error` e o ultimo motivo de falha (a imagem anterior continua valendo) e `image_checked_at` a ultima tentativa.
+    display_mode = Column(String, nullable=True)
+    image_file = Column(String, nullable=True)
+    image_updated_at = Column(DateTime(timezone=True), nullable=True)
+    image_source_refresh = Column(String, nullable=True)
+    image_error = Column(String, nullable=True)
+    image_checked_at = Column(DateTime(timezone=True), nullable=True)
 
     tv = relationship("Tv", back_populates="items")
 

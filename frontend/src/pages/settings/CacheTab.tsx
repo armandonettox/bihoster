@@ -20,7 +20,11 @@ const STATS_POLL_MS = 30_000;
 const INTERVAL_MIN = 30;
 const INTERVAL_MAX = 3600;
 
-type Editing = "warmup" | "status" | "options" | "openings" | "capacity" | "querycache" | null;
+type Editing = "warmup" | "status" | "options" | "openings" | "capacity" | "querycache" | "tvimages" | null;
+
+const TV_IMAGE_MIN = 1;
+const TV_IMAGE_MAX = 240;
+const TV_IMAGE_DEFAULT = 5;
 
 /** O aquecimento automático: liga e desliga e de quanto em quanto tempo o sistema renova os tokens */
 function CacheWarmupModal({
@@ -185,6 +189,71 @@ function CacheOptionsModal({ settings, onSaved, onClose }: { settings: AppSettin
           style={{ maxWidth: 160 }}
         />
       </Field>
+    </SettingsEditModal>
+  );
+}
+
+/** De quanto em quanto tempo o portal pergunta ao Power BI se um relatório da TV (em imagem) atualizou */
+function TvImagesModal({ settings, onSaved, onClose }: { settings: AppSettings; onSaved: (updated: AppSettings) => void; onClose: () => void }) {
+  const { showToast } = useToast();
+  const saved = String(settings.tv_image_check_minutes ?? TV_IMAGE_DEFAULT);
+  const [minutes, setMinutes] = useState(saved);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const parsed = parseInt(minutes, 10);
+  const valid = !isNaN(parsed) && parsed >= TV_IMAGE_MIN && parsed <= TV_IMAGE_MAX;
+
+  async function handleSave() {
+    if (!valid) return;
+    setError(null);
+    setSaving(true);
+    try {
+      const updated = await settingsApi.updateSettings({ tv_image_check_minutes: parsed });
+      onSaved(updated);
+      showToast("Intervalo das imagens da TV salvo.");
+      onClose();
+    } catch (err) {
+      setError(extractErrorMessage(err) || "Não foi possível salvar.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <SettingsEditModal
+      title="Imagens da TV"
+      description="Os relatórios que passam na TV como imagem são baixados do Power BI de novo sempre que o modelo deles termina uma atualização. Aqui você escolhe de quanto em quanto tempo o portal pergunta ao Power BI se houve atualização nova."
+      dirty={minutes !== saved}
+      saving={saving}
+      error={error}
+      canSave={valid}
+      onSave={() => void handleSave()}
+      onClose={onClose}
+    >
+      <Field
+        id="tv-image-minutes"
+        label="Verificar a cada (minutos)"
+        hint={`De ${TV_IMAGE_MIN} a ${TV_IMAGE_MAX}. Padrão: ${TV_IMAGE_DEFAULT}. A consulta é leve; o que gasta a capacidade do Power BI é baixar a imagem, e isso só acontece quando há atualização nova.`}
+        className="field-spaced"
+      >
+        <input
+          id="tv-image-minutes"
+          type="number"
+          className="input"
+          min={TV_IMAGE_MIN}
+          max={TV_IMAGE_MAX}
+          value={minutes}
+          aria-invalid={!valid}
+          onChange={(e) => setMinutes(e.target.value)}
+          style={{ maxWidth: 160 }}
+        />
+      </Field>
+      {!valid && (
+        <span className="field-error" role="alert">
+          O intervalo deve ser entre {TV_IMAGE_MIN} e {TV_IMAGE_MAX} minutos.
+        </span>
+      )}
     </SettingsEditModal>
   );
 }
@@ -397,6 +466,14 @@ export default function CacheTab() {
       disabled: settings === null,
     },
     {
+      key: "tvimages",
+      label: "Imagens da TV",
+      description: "De quanto em quanto tempo o portal pergunta ao Power BI se um relatório mostrado na TV como imagem foi atualizado, para baixar a imagem nova.",
+      summary: `Verifica a cada ${settings?.tv_image_check_minutes ?? TV_IMAGE_DEFAULT} min`,
+      onEdit: () => setEditing("tvimages"),
+      disabled: settings === null,
+    },
+    {
       key: "openings",
       label: "Aberturas por hora",
       description: "Quantas vezes cada relatorio foi aberto nas ultimas 24 horas (so a contagem).",
@@ -446,6 +523,9 @@ export default function CacheTab() {
       )}
       {settings && editing === "options" && (
         <CacheOptionsModal settings={settings} onSaved={(updated) => void handleSaved(updated)} onClose={() => setEditing(null)} />
+      )}
+      {settings && editing === "tvimages" && (
+        <TvImagesModal settings={settings} onSaved={(updated) => void handleSaved(updated)} onClose={() => setEditing(null)} />
       )}
       {editing === "openings" && (
         <AdminSectionModal title="Aberturas por hora" onClose={() => setEditing(null)}>
