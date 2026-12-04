@@ -90,7 +90,8 @@ export async function fetchItemImage(token: string, itemId: number, version: str
   if (cached && cached.version === version) return cached.url;
   const { data } = await player.get(`/items/${itemId}/image`, { ...auth(token), responseType: "blob" });
   const url = URL.createObjectURL(data);
-  if (cached) URL.revokeObjectURL(cached.url);
+  // A anterior pode ainda estar na tela por um instante: solta so depois de um tempo
+  if (cached) setTimeout(() => URL.revokeObjectURL(cached.url), 60_000);
   imageCache.set(itemId, { version, url });
   return url;
 }

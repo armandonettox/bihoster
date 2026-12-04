@@ -204,22 +204,6 @@ function Rotation({ token, items, refreshMinutes, onExpired }: { token: string; 
     return () => clearInterval(timer);
   }, [refreshMinutes]);
 
-  // Baixa de antemao as imagens de todos os itens: quando chega a vez de cada um ela ja esta pronta e a troca e direta
-  useEffect(() => {
-    for (const it of items) {
-      // O item da vez baixa a propria imagem (ReportImage): aqui so os outros
-      if (it === current || !isImageReport(it) || !it.image_version) continue;
-      fetchItemImage(token, it.id, it.image_version)
-        .then((url) => {
-          const img = new Image();
-          img.src = url;
-        })
-        .catch((err: any) => {
-          if (err?.response?.status === 401) onExpiredRef.current();
-        });
-    }
-  }, [token, items, current]);
-
   // Se a lista encolheu, volta ao primeiro
   useEffect(() => {
     if (index >= count && count > 0) {
@@ -271,6 +255,11 @@ function Rotation({ token, items, refreshMinutes, onExpired }: { token: string; 
     <div className="tv-player">
       {count > 1 && <SlideshowProgress countdown={{ key: epoch, durationMs: current.seconds * 1000, from: 0 }} paused={paused} />}
       <div className={current.kind === "report_page" && !isImageReport(current) ? "tv-player-stage tv-player-stage-report" : "tv-player-stage"}>
+        {/* As imagens de relatorio ficam todas montadas e ja decodificadas: trocar de item so muda qual esta visivel, entao nao
+            ha tela vazia nem espera entre uma e outra */}
+        {items.filter(isImageReport).map((it) => (
+          <ReportImage key={it.id} token={token} item={it} active={it.id === current.id} onExpired={() => onExpiredRef.current()} />
+        ))}
         {/* Paginas seguidas do mesmo relatorio ficam no mesmo embed: so a pagina troca, o relatorio nao recarrega */}
         <ItemView
           key={current.kind === "report_page" && current.report_id && !isImageReport(current) ? `report-${current.report_id}` : `${current.id}-${epoch}`}
@@ -289,10 +278,9 @@ function isImageReport(item: PlayerItem): boolean {
   return item.kind === "report_page" && item.display_mode === "image";
 }
 
-/** A imagem da pagina do relatorio. Sem imagem ainda (ou falha ao buscar) mostra "Preparando"; quando chega uma versao nova
- * troca sozinha, sem piscar: a anterior fica na tela ate a nova carregar. */
-function ReportImage({ token, item, onExpired }: { token: string; item: PlayerItem; onExpired: () => void }) {
-  // Ja baixada antes (pela pre-carga da rotacao)? Entra na tela direto, sem passar por "Preparando"
+/** A imagem da pagina do relatorio, sempre montada (so a da vez fica visivel). Sem imagem ainda mostra "Preparando" quando e
+ * a da vez; quando chega uma versao nova, a anterior fica na tela ate a nova estar baixada e decodificada, sem piscar. */
+function ReportImage({ token, item, active, onExpired }: { token: string; item: PlayerItem; active: boolean; onExpired: () => void }) {
   const [url, setUrl] = useState<string | null>(() => peekItemImage(item.id));
   const version = item.image_version ?? null;
 
@@ -300,7 +288,11 @@ function ReportImage({ token, item, onExpired }: { token: string; item: PlayerIt
     if (!version) return;
     let cancelled = false;
     fetchItemImage(token, item.id, version)
-      .then((next) => {
+      .then(async (next) => {
+        // Decodifica antes de trocar: a imagem nova entra pronta, sem o quadro preto do desenho em andamento
+        const img = new Image();
+        img.src = next;
+        if (typeof img.decode === "function") await img.decode().catch(() => {});
         if (!cancelled) setUrl(next);
       })
       .catch((err: any) => {
@@ -313,6 +305,7 @@ function ReportImage({ token, item, onExpired }: { token: string; item: PlayerIt
   }, [token, item.id, version, onExpired]);
 
   if (!url) {
+    if (!active) return null;
     return (
       <div className="tv-player-wait" role="status">
         <h1>Preparando o relatório</h1>
@@ -320,7 +313,14 @@ function ReportImage({ token, item, onExpired }: { token: string; item: PlayerIt
       </div>
     );
   }
-  return <img className="tv-player-image tv-player-shot" src={url} alt={item.report_name ?? ""} />;
+  return (
+    <img
+      className={active ? "tv-player-image tv-player-shot" : "tv-player-image tv-player-shot tv-player-shot-hidden"}
+      src={url}
+      alt={active ? (item.report_name ?? "") : ""}
+      aria-hidden={active ? undefined : true}
+    />
+  );
 }
 
 function ItemView({ token, item, embedRef, onExpired }: { token: string; item: PlayerItem; embedRef: React.RefObject<ReportEmbedHandle | null>; onExpired: () => void }) {
@@ -350,9 +350,7 @@ function ItemView({ token, item, embedRef, onExpired }: { token: string; item: P
       />
     );
   }
-  if (isImageReport(item)) {
-    return <ReportImage token={token} item={item} onExpired={onExpired} />;
-  }
+  if (isImageReport(item)) return null; // fica por conta das camadas de imagem da rotacao
   if (item.kind === "report_page" && item.page_name) {
     return <ReportEmbed ref={embedRef} reportId={item.report_id ?? item.id} height="100%" loadConfig={loadConfig} forcePage={item.page_name} />;
   }

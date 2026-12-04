@@ -462,6 +462,24 @@ describe("TvPlayer - pagina de relatorio como imagem", () => {
     expect((await screen.findByAltText("Vendas")).className).toContain("tv-player-shot");
   });
 
+  it("as imagens ficam todas na tela, so a da vez visivel: a troca nao passa por tela vazia", async () => {
+    fetchItemImage.mockImplementation(async (_t, id) => `blob:img-${id}`);
+    await comItens([COMO_IMAGEM, { ...COMO_IMAGEM, id: 11, report_name: "Custos" }]);
+    const container = document.body;
+
+    const imagens = container.querySelectorAll("img.tv-player-shot");
+    expect(imagens.length).toBe(2);
+    expect(imagens[0].className).not.toContain("tv-player-shot-hidden");
+    expect(imagens[1].className).toContain("tv-player-shot-hidden");
+
+    await avancar(COMO_IMAGEM.seconds * 1000 + 100);
+
+    expect(screen.queryByRole("status")).toBeNull();
+    const depois = container.querySelectorAll("img.tv-player-shot");
+    expect(depois[0].className).toContain("tv-player-shot-hidden");
+    expect(depois[1].className).not.toContain("tv-player-shot-hidden");
+  });
+
   it("sem imagem ainda mostra Preparando e nao busca nada", async () => {
     await comItens([{ ...COMO_IMAGEM, image_version: null }]);
 

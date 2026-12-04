@@ -1319,6 +1319,15 @@ table.table tr:last-child td {
 .tv-player-shot {
   object-fit: fill;
   display: block;
+  position: absolute;
+  inset: 0;
+}
+
+/* Fora da vez: continua desenhada (por isso ja decodificada), so nao aparece */
+.tv-player-shot-hidden {
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
 }
 
 .tv-player-video {

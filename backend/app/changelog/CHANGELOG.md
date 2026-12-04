@@ -12,6 +12,12 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.57.3 - 2026-12-04 - Troca de imagens na TV sem piscar
+
+- As imagens dos relatórios na TV ficam todas prontas na tela e só muda qual está visível: a troca de um item para outro é direta, sem quadro preto nem "Preparando o relatório".
+- Quando o Power BI gera uma imagem nova, a anterior continua na tela até a nova estar baixada e pronta.
+- "Preparando o relatório" só aparece quando o item ainda não tem nenhuma imagem.
+
 ## 1.57.2 - 2026-12-04 - Imagens da TV sem faixas pretas e sem tela de espera na troca
 
 - A imagem do relatório na TV agora ocupa a tela toda, sem as faixas pretas nas laterais.
