@@ -83,6 +83,13 @@ def _to_out(settings_row: AppSettings) -> SettingsOut:
         cache_warmup_recent_hours=settings_row.cache_warmup_recent_hours or 72,
         capacity_control_enabled=bool(settings_row.capacity_control_enabled),
         rls_output_enabled=bool(settings_row.rls_output_enabled),
+        tv_panel_title=settings_row.tv_panel_title,
+        tv_panel_message=settings_row.tv_panel_message,
+        tv_panel_button=settings_row.tv_panel_button,
+        tv_panel_ended_title=settings_row.tv_panel_ended_title,
+        tv_panel_ended_message=settings_row.tv_panel_ended_message,
+        tv_panel_bg_color=settings_row.tv_panel_bg_color,
+        tv_panel_bg_url=settings_row.tv_panel_bg_url,
     )
 
 
@@ -111,6 +118,12 @@ FIELD_PERMISSIONS: dict[str, tuple[str, ...]] = {
     "no_access_title": ("sistema.marca",),
     "no_access_message": ("sistema.marca",),
     "no_access_button": ("sistema.marca",),
+    "tv_panel_title": ("sistema.marca",),
+    "tv_panel_message": ("sistema.marca",),
+    "tv_panel_button": ("sistema.marca",),
+    "tv_panel_ended_title": ("sistema.marca",),
+    "tv_panel_ended_message": ("sistema.marca",),
+    "tv_panel_bg_color": ("sistema.marca",),
     "allow_registration": ("sistema.autenticacao",),
     "google_oauth_enabled": ("sistema.autenticacao",),
     "google_client_id": ("sistema.autenticacao",),
@@ -332,6 +345,36 @@ def remove_login_image(
     settings_row = _get_or_create_settings(db)
     old_url = settings_row.login_image_url
     settings_row.login_image_url = None
+    db.commit()
+    _delete_upload_if_exists(old_url)
+    db.refresh(settings_row)
+    return _to_out(settings_row)
+
+
+@router.post("/tv-panel-background", response_model=SettingsOut)
+def upload_tv_panel_background(
+    file: UploadFile,
+    db: Session = Depends(get_db),
+    _=Depends(require_global_permission("sistema.marca")),
+):
+    """A imagem de fundo da pagina /painel (onde a TV digita o codigo)."""
+    settings_row = _get_or_create_settings(db)
+    old_url = settings_row.tv_panel_bg_url
+    settings_row.tv_panel_bg_url = _save_upload(file)
+    db.commit()
+    db.refresh(settings_row)
+    _delete_upload_if_exists(old_url)
+    return _to_out(settings_row)
+
+
+@router.delete("/tv-panel-background", response_model=SettingsOut)
+def remove_tv_panel_background(
+    db: Session = Depends(get_db),
+    _=Depends(require_global_permission("sistema.marca")),
+):
+    settings_row = _get_or_create_settings(db)
+    old_url = settings_row.tv_panel_bg_url
+    settings_row.tv_panel_bg_url = None
     db.commit()
     _delete_upload_if_exists(old_url)
     db.refresh(settings_row)

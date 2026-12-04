@@ -5,10 +5,12 @@ import SettingsRowList from "../../components/SettingsRowList";
 import BrandIdentityModal from "./brand/BrandIdentityModal";
 import BrandLoginModal from "./brand/BrandLoginModal";
 import BrandTextScreenModal from "./brand/BrandTextScreenModal";
+import BrandTvPanelModal from "./brand/BrandTvPanelModal";
 import { DEFAULT_PRIMARY, DEFAULT_SECONDARY, sameColor } from "./brand/brandShared";
 import { TEXT_SCREENS, isTextScreenCustomized, type TextScreenDef } from "./brand/textScreens";
+import { isTvPanelCustomized } from "../../utils/tvPanel";
 
-type Editing = { kind: "identity" } | { kind: "login" } | { kind: "text"; screen: TextScreenDef } | null;
+type Editing = { kind: "identity" } | { kind: "login" } | { kind: "tvPanel" } | { kind: "text"; screen: TextScreenDef } | null;
 
 interface Row {
   key: string;
@@ -42,6 +44,13 @@ function brandRows(settings: AppSettings | null): Row[] {
       description: "O layout do formulário de entrada e a imagem do painel, quando o layout é dividido.",
       customized: loginCustom,
       edit: { kind: "login" },
+    },
+    {
+      key: "tvPanel",
+      label: "Painel de TV",
+      description: "A tela do endereço /painel, onde a TV digita o código: textos, cor e imagem de fundo.",
+      customized: isTvPanelCustomized(settings),
+      edit: { kind: "tvPanel" },
     },
     ...TEXT_SCREENS.map((screen) => ({
       key: screen.id,
@@ -83,6 +92,7 @@ export default function BrandTab() {
 
       {settings && editing?.kind === "identity" && <BrandIdentityModal settings={settings} onClose={close} />}
       {settings && editing?.kind === "login" && <BrandLoginModal settings={settings} onClose={close} />}
+      {settings && editing?.kind === "tvPanel" && <BrandTvPanelModal settings={settings} onClose={close} />}
       {settings && editing?.kind === "text" && (
         <BrandTextScreenModal key={editing.screen.id} screen={editing.screen} settings={settings} onClose={close} />
       )}

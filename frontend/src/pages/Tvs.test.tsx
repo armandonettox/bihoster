@@ -11,7 +11,6 @@ vi.mock("../api/tvs", async () => ({
   listTvs: vi.fn(),
   createTv: vi.fn(),
   deleteTv: vi.fn(),
-  getTv: vi.fn(),
 }));
 const showToast = vi.fn();
 vi.mock("../context/ToastContext", () => ({ useToast: () => ({ showToast }) }));
@@ -20,7 +19,6 @@ vi.mock("../utils/clipboard", () => ({ copyText: vi.fn().mockResolvedValue(undef
 const listTvs = vi.mocked(tvsApi.listTvs);
 const createTv = vi.mocked(tvsApi.createTv);
 const deleteTv = vi.mocked(tvsApi.deleteTv);
-const getTv = vi.mocked(tvsApi.getTv);
 
 const TV = (patch: Partial<tvsApi.TvSummary> = {}): tvsApi.TvSummary => ({
   id: 1,
@@ -31,6 +29,9 @@ const TV = (patch: Partial<tvsApi.TvSummary> = {}): tvsApi.TvSummary => ({
   session_hours: null,
   refresh_minutes: null,
   online: false,
+  status: "never",
+  online_devices: 0,
+  devices_count: 0,
   last_seen_at: null,
   ...patch,
 });
@@ -52,18 +53,26 @@ function abrir(acesso: Partial<MyAccess> = { global_permissions: ["tv.criar"], t
 
 beforeEach(() => {
   vi.resetAllMocks();
-  listTvs.mockResolvedValue([TV(), TV({ id: 2, name: "Sala de reuniao", level: "ver", items_count: 1, total_seconds: 30, online: true })]);
+  listTvs.mockResolvedValue([TV(), TV({ id: 2, name: "Sala de reuniao", level: "ver", items_count: 1, total_seconds: 30, online: true, status: "live", online_devices: 2, devices_count: 2 })]);
 });
 
 describe("Tvs - a lista", () => {
-  it("mostra cada TV com os itens, a volta completa e se esta ligada", async () => {
+  it("mostra cada TV com os itens, a volta completa e se alguem esta usando", async () => {
     abrir();
 
     expect(await screen.findByText("Recepcao")).toBeTruthy();
     expect(screen.getByText("3 itens, volta completa em 2 min 30 s")).toBeTruthy();
     expect(screen.getByText("1 item, volta completa em 30 s")).toBeTruthy();
-    expect(screen.getByText("Ligada agora")).toBeTruthy();
-    expect(screen.getByText("Desligada ou sem conexão")).toBeTruthy();
+    expect(screen.getByText("Em exibição agora, em 2 aparelhos")).toBeTruthy();
+    expect(screen.getByText("Nunca conectada")).toBeTruthy();
+  });
+
+  it("TV que ja conectou mas esta sem sinal mostra ha quanto tempo", async () => {
+    const dezMinutosAtras = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    listTvs.mockResolvedValue([TV({ status: "silent", devices_count: 1, last_seen_at: dezMinutosAtras })]);
+    abrir();
+
+    expect(await screen.findByText("Sem sinal há 10 min")).toBeTruthy();
   });
 
   it("quem nao tem nenhum acesso ao modulo volta para o inicio", async () => {
@@ -99,7 +108,7 @@ describe("Tvs - a lista", () => {
 
 describe("Tvs - criar", () => {
   it("cria com o nome escrito e abre o cadastro da TV nova", async () => {
-    createTv.mockResolvedValue({ ...TV({ id: 9, name: "Nova" }), link_secret: "x", items: [] });
+    createTv.mockResolvedValue({ ...TV({ id: 9, name: "Nova" }), items: [], devices: [] });
     abrir();
     await screen.findByText("Recepcao");
 
@@ -150,29 +159,27 @@ describe("Tvs - o menu de cada TV", () => {
     expect(screen.queryByRole("button", { name: /Excluir/ })).toBeNull();
   });
 
-  it("copia o link secreto da TV", async () => {
-    getTv.mockResolvedValue({ ...TV(), link_secret: "segredo-abc", items: [] });
+  it("copia o endereco fixo do painel, o mesmo para toda TV", async () => {
     const { copyText } = await import("../utils/clipboard");
     abrir();
     await screen.findByText("Recepcao");
 
     menuDe("Recepcao");
-    fireEvent.click(screen.getByRole("button", { name: /Copiar o link/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Copiar o endereço do painel/ }));
 
-    await waitFor(() => expect(copyText).toHaveBeenCalledWith(`${window.location.origin}/tv/p/segredo-abc`));
-    expect(showToast).toHaveBeenCalledWith("Link da TV copiado.");
+    await waitFor(() => expect(copyText).toHaveBeenCalledWith(`${window.location.origin}/painel`));
+    expect(showToast).toHaveBeenCalledWith("Endereço do painel copiado.");
   });
 
-  it("abre a TV em outra aba pelo link secreto", async () => {
-    getTv.mockResolvedValue({ ...TV(), link_secret: "segredo-abc", items: [] });
+  it("abre o painel em outra aba, de forma segura", async () => {
     const abrirJanela = vi.spyOn(window, "open").mockImplementation(() => null);
     abrir();
     await screen.findByText("Recepcao");
 
     menuDe("Recepcao");
-    fireEvent.click(screen.getByRole("button", { name: /Abrir a TV/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Abrir o painel/ }));
 
-    await waitFor(() => expect(abrirJanela).toHaveBeenCalledWith(`${window.location.origin}/tv/p/segredo-abc`, "_blank", "noopener"));
+    expect(abrirJanela).toHaveBeenCalledWith(`${window.location.origin}/painel`, "_blank", "noopener");
     abrirJanela.mockRestore();
   });
 

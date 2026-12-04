@@ -1,6 +1,6 @@
 import { api } from "./client";
 
-/** "ver" inclui utilizar (abrir o link, ver o codigo, desconectar); "modificar" inclui ver. */
+/** "ver" inclui utilizar (abrir o painel, ver o codigo, desconectar); "modificar" inclui ver. */
 export type TvLevel = "ver" | "modificar";
 export type TvItemKind = "report_page" | "image" | "youtube";
 
@@ -15,7 +15,22 @@ export interface TvSummary {
   /** De quantos em quantos minutos a TV atualiza os dados dos relatorios; vazio = nao atualiza sozinha */
   refresh_minutes: number | null;
   online: boolean;
+  /** "live" = em exibicao agora, "silent" = ja conectou mas esta sem sinal, "never" = nunca foi conectada */
+  status: TvStatus;
+  online_devices: number;
+  devices_count: number;
   last_seen_at: string | null;
+}
+
+export type TvStatus = "live" | "silent" | "never";
+
+/** Um aparelho conectado a uma TV (cada vez que alguem digita o codigo em /painel nasce um). */
+export interface TvDevice {
+  id: number;
+  label: string;
+  connected_at: string | null;
+  last_seen_at: string | null;
+  online: boolean;
 }
 
 export interface TvItem {
@@ -34,9 +49,8 @@ export interface TvItem {
 }
 
 export interface TvDetail extends TvSummary {
-  /** A parte secreta do endereco que a TV abre */
-  link_secret: string;
   items: TvItem[];
+  devices: TvDevice[];
 }
 
 /** Um item para salvar: a lista inteira vai de uma vez, na ordem em que deve passar. */
@@ -88,9 +102,9 @@ export interface TvPageChoice {
   title: string;
 }
 
-/** O endereco completo que a TV abre (o link secreto), para copiar ou abrir em outra aba. */
-export function tvLinkUrl(secret: string): string {
-  return `${window.location.origin}/tv/p/${secret}`;
+/** O endereco fixo que toda TV abre (/painel): quem diz de qual TV e e o codigo digitado. */
+export function tvPanelUrl(): string {
+  return `${window.location.origin}/painel`;
 }
 
 export async function listTvs(): Promise<TvSummary[]> {
@@ -138,9 +152,9 @@ export async function disconnectTv(id: number): Promise<void> {
   await api.post(`/tvs/${id}/disconnect`);
 }
 
-export async function regenerateTvLink(id: number): Promise<TvDetail> {
-  const { data } = await api.post(`/tvs/${id}/regenerate-link`);
-  return data;
+/** Desconecta so um aparelho: ele precisa do codigo de novo, os outros seguem. */
+export async function disconnectTvDevice(tvId: number, deviceId: number): Promise<void> {
+  await api.delete(`/tvs/${tvId}/devices/${deviceId}`);
 }
 
 export async function getTvGrants(id: number): Promise<TvGrant[]> {

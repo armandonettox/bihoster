@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Navigate, Routes, Route, Outlet, useLocation } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route, Outlet, useLocation, useParams } from "react-router-dom";
+import { adoptLegacyToken } from "./api/tvPlayer";
 import { AccessProvider, useAccess } from "./context/AccessContext";
 import { AuthProvider } from "./context/AuthContext";
 import { FavoritesProvider } from "./context/FavoritesContext";
@@ -75,6 +76,13 @@ function ChatShell() {
   );
 }
 
+/** TV que ainda abre o link antigo (/tv/p/<segredo>): a conexao que ja tinha vai para o /painel e ela segue ligada. */
+function LegacyTvLink() {
+  const { secret = "" } = useParams();
+  adoptLegacyToken(secret);
+  return <Navigate to="/painel" replace />;
+}
+
 /** Reseta o ErrorBoundary a cada troca de rota -- sem isso, um erro passageiro numa tela
  * deixava o app inteiro travado mesmo depois de navegar pra outro lugar sem problema. */
 function RoutedContent() {
@@ -84,8 +92,10 @@ function RoutedContent() {
       <Suspense fallback={<PageLoading />}>
       <Routes>
         <Route path="/login" element={<Login />} />
-        {/* A pagina da propria TV: fora do login e dos provedores de pessoa, o acesso e o link secreto mais o codigo */}
-        <Route path="/tv/p/:secret" element={<TvPlayer />} />
+        {/* A pagina da propria TV: fora do login e dos provedores de pessoa, o acesso e so o codigo (que diz de qual TV e) */}
+        <Route path="/painel" element={<TvPlayer />} />
+        {/* O link antigo (com segredo) segue funcionando: leva o token ja guardado para o /painel e redireciona */}
+        <Route path="/tv/p/:secret" element={<LegacyTvLink />} />
         <Route path="/register" element={<Register />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route element={<ChatShell />}>

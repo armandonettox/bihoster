@@ -3,8 +3,9 @@
 Duas partes:
 - `router` (/tvs): para a pessoa logada. Ver (e utilizar) e modificar sao por TV (core/tv_access.py); criar TV e a
   permissao geral `tv.criar`.
-- `player_router` (/tv-player): para a TV, sem login. Ela abre o link secreto, digita o codigo que muda com o tempo
-  (core/tv.py) e recebe um token proprio, que so serve para ler a lista dela e os embeds dos relatorios dessa lista."""
+- `player_router` (/tv-player): para a TV, sem login. Ela abre a pagina fixa /painel, digita o codigo que muda com o
+  tempo (core/tv.py, o codigo diz de qual TV e) e recebe um token proprio de aparelho, que so serve para ler a lista
+  dela, mandar o sinal de vida e buscar os embeds dos relatorios dessa lista."""
 
 import logging
 import uuid
@@ -23,7 +24,7 @@ from app.core.audit import log_action
 from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.models.report import Report
-from app.models.tv import Tv, TvGrant, TvItem
+from app.models.tv import Tv, TvDevice, TvGrant, TvItem
 from app.models.user import User
 from app.models.workspace import Group, Workspace
 from app.routers import powerbi as embed_router
@@ -40,8 +41,8 @@ MAX_IMAGE_BYTES = 10 * 1024 * 1024
 MIN_SECONDS = 3
 MAX_SECONDS = 3600
 MAX_ITEMS = 100
-# A TV conta como "ligada" se pediu a lista nos ultimos minutos (ela confere a lista a cada 3)
-ONLINE_WINDOW = timedelta(minutes=8)
+# O aparelho manda um sinal a cada minuto; sem sinal por 3 minutos a TV deixa de contar como "em exibicao"
+ONLINE_WINDOW = timedelta(minutes=3)
 
 ItemKind = Literal["report_page", "image", "youtube"]
 
@@ -110,6 +111,14 @@ class TvUpdate(BaseModel):
         return value
 
 
+class DeviceOut(BaseModel):
+    id: int
+    label: str
+    connected_at: Optional[datetime]
+    last_seen_at: Optional[datetime]
+    online: bool
+
+
 class TvSummary(BaseModel):
     id: int
     name: str
@@ -119,12 +128,16 @@ class TvSummary(BaseModel):
     session_hours: Optional[int]
     refresh_minutes: Optional[int]
     online: bool
+    # "live" = em exibicao agora, "silent" = ja conectou mas esta sem sinal, "never" = nunca foi conectada
+    status: Literal["live", "silent", "never"]
+    online_devices: int
+    devices_count: int
     last_seen_at: Optional[datetime]
 
 
 class TvOut(TvSummary):
-    link_secret: str
     items: list[ItemOut]
+    devices: list[DeviceOut]
 
 
 class CodeOut(BaseModel):
@@ -210,9 +223,29 @@ def _utc(value: Optional[datetime]) -> Optional[datetime]:
     return value
 
 
-def _is_online(tv: Tv) -> bool:
-    seen = _utc(tv.last_seen_at)
+def _seen_recently(value: Optional[datetime]) -> bool:
+    seen = _utc(value)
     return seen is not None and datetime.now(timezone.utc) - seen < ONLINE_WINDOW
+
+
+def _is_online(tv: Tv) -> bool:
+    return any(_seen_recently(d.last_seen_at) for d in tv.devices) or _seen_recently(tv.last_seen_at)
+
+
+def _status(tv: Tv) -> str:
+    if _is_online(tv):
+        return "live"
+    return "silent" if (tv.devices or tv.last_seen_at is not None) else "never"
+
+
+def _device_out(device: TvDevice) -> DeviceOut:
+    return DeviceOut(
+        id=device.id,
+        label=device.label or "Aparelho sem identificacao",
+        connected_at=_utc(device.connected_at),
+        last_seen_at=_utc(device.last_seen_at),
+        online=_seen_recently(device.last_seen_at),
+    )
 
 
 def _summary(tv: Tv, level: str) -> dict:
@@ -225,7 +258,10 @@ def _summary(tv: Tv, level: str) -> dict:
         "session_hours": tv.session_hours,
         "refresh_minutes": tv.refresh_minutes,
         "online": _is_online(tv),
-        "last_seen_at": _utc(tv.last_seen_at),
+        "status": _status(tv),
+        "online_devices": sum(1 for d in tv.devices if _seen_recently(d.last_seen_at)),
+        "devices_count": len(tv.devices),
+        "last_seen_at": _utc(max((d.last_seen_at for d in tv.devices if d.last_seen_at), default=tv.last_seen_at)),
     }
 
 
@@ -248,7 +284,7 @@ def _item_out(db: Session, item: TvItem) -> ItemOut:
 
 
 def _tv_out(db: Session, tv: Tv, level: str) -> TvOut:
-    return TvOut(**_summary(tv, level), link_secret=tv.link_secret, items=[_item_out(db, i) for i in tv.items])
+    return TvOut(**_summary(tv, level), items=[_item_out(db, i) for i in tv.items], devices=[_device_out(d) for d in tv.devices])
 
 
 def _get_tv(db: Session, tv_id: int) -> Tv:
@@ -530,21 +566,23 @@ def disconnect_tv(tv_id: int, db: Session = Depends(get_db), current_user: User 
     tv, _ = _require_level(db, current_user, tv_id, tv_access.VIEW)
     tv.sessions_revoked_at = datetime.now(timezone.utc)
     tv.last_seen_at = None
+    for device in list(tv.devices):
+        db.delete(device)
     db.commit()
     _audit(db, current_user, "tv_disconnect", tv)
 
 
-@router.post("/{tv_id}/regenerate-link", response_model=TvOut)
-def regenerate_link(tv_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    """Troca o link secreto (o antigo para de funcionar) e desconecta a TV."""
-    tv, level = _require_level(db, current_user, tv_id, tv_access.MODIFY)
-    tv.link_secret = tv_core.new_secret()
-    tv.sessions_revoked_at = datetime.now(timezone.utc)
-    tv.last_seen_at = None
+@router.delete("/{tv_id}/devices/{device_id}", status_code=204)
+def disconnect_device(tv_id: int, device_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Desconecta so um aparelho: o token dele deixa de valer e ele precisa do codigo de novo. Os outros seguem."""
+    tv, _ = _require_level(db, current_user, tv_id, tv_access.VIEW)
+    device = db.query(TvDevice).filter(TvDevice.id == device_id, TvDevice.tv_id == tv.id).first()
+    if device is None:
+        raise HTTPException(status_code=404, detail="Aparelho nao encontrado")
+    label = device.label
+    db.delete(device)
     db.commit()
-    db.refresh(tv)
-    _audit(db, current_user, "tv_regenerate_link", tv)
-    return _tv_out(db, tv, level)
+    _audit(db, current_user, "tv_disconnect_device", tv, f"{tv.name}: {label}")
 
 
 @router.get("/{tv_id}/grants", response_model=list[GrantOut])
@@ -590,48 +628,83 @@ def replace_grants(tv_id: int, data: GrantsIn, db: Session = Depends(get_db), cu
 # --- Rotas da TV (sem login) -----------------------------------------------------------------------------------------
 
 
-def _device_tv(authorization: Optional[str] = Header(default=None), db: Session = Depends(get_db)) -> Tv:
-    """A TV dona do token da conexao. Token invalido, vencido, de outro tipo ou de uma conexao ja desfeita: 401."""
+def _device_auth(authorization: Optional[str] = Header(default=None), db: Session = Depends(get_db)) -> tuple[Tv, Optional[TvDevice]]:
+    """A TV e o aparelho donos do token. Token invalido, vencido, de outro tipo, de uma conexao ja desfeita ou de um
+    aparelho desconectado: 401. Token antigo (de antes do /painel) nao traz aparelho e continua valendo."""
     token = (authorization or "").removeprefix("Bearer ").strip()
     payload = tv_core.read_device_token(token) if token else None
     tv = db.query(Tv).get(payload["tv"]) if payload else None
     if tv is None or tv_core.token_is_revoked(tv, payload):
-        raise HTTPException(status_code=401, detail="Conexao da TV encerrada. Abra o link e digite o codigo de novo.")
-    return tv
+        raise HTTPException(status_code=401, detail="Conexao da TV encerrada. Abra o /painel e digite o codigo de novo.")
+    device = None
+    if payload.get("dev"):
+        device = db.query(TvDevice).filter(TvDevice.device_id == payload["dev"], TvDevice.tv_id == tv.id).first()
+        if device is None:
+            raise HTTPException(status_code=401, detail="Este aparelho foi desconectado. Digite o codigo de novo.")
+    return tv, device
 
 
-@player_router.post("/{link_secret}/connect", response_model=ConnectOut)
-@limiter.limit("20/minute")
-def connect(request: Request, link_secret: str, data: ConnectIn, db: Session = Depends(get_db)):
-    tv = db.query(Tv).filter(Tv.link_secret == link_secret).first()
-    # Link errado e codigo errado respondem igual: quem adivinha links nao descobre se a TV existe
-    if tv is None:
-        raise HTTPException(status_code=403, detail="Codigo incorreto")
-    if tv_core.is_locked(tv.id):
-        raise HTTPException(status_code=429, detail="Muitas tentativas erradas. Espere alguns minutos e tente de novo.")
-    if not tv_core.code_is_valid(tv, data.code):
-        tv_core.register_failure(tv.id)
-        raise HTTPException(status_code=403, detail="Codigo incorreto")
-    tv_core.clear_failures(tv.id)
-    token, expires_at = tv_core.create_device_token(tv)
-    tv.last_seen_at = datetime.now(timezone.utc)
+def _device_tv(auth: tuple[Tv, Optional[TvDevice]] = Depends(_device_auth)) -> Tv:
+    return auth[0]
+
+
+def _mark_seen(db: Session, tv: Tv, device: Optional[TvDevice]) -> None:
+    now = datetime.now(timezone.utc)
+    tv.last_seen_at = now
+    if device is not None:
+        device.last_seen_at = now
     db.commit()
-    _audit(db, None, "tv_connect", tv)
+
+
+def _origin(request: Request) -> str:
+    """De onde vem a tentativa. Atras do nginx o backend so enxerga o IP do proprio nginx (todo mundo igual), entao vale
+    o X-Real-IP que o nginx poe com o IP de quem chamou (e sobrescreve o que o cliente mandar; em producao a porta do
+    backend nao fica exposta). Sem o cabecalho (teste, acesso direto), vale o IP da conexao."""
+    real = (request.headers.get("x-real-ip") or "").strip()
+    if real:
+        return real[:64]
+    return request.client.host if request.client else "desconhecido"
+
+
+@player_router.post("/connect", response_model=ConnectOut)
+@limiter.limit("20/minute")
+def connect(request: Request, data: ConnectIn, db: Session = Depends(get_db)):
+    """O codigo diz de qual TV e. Codigo errado e TV inexistente respondem igual para quem chuta; o bloqueio e por
+    origem (IP), porque antes de acertar nao ha TV para trancar."""
+    origin = _origin(request)
+    if tv_core.is_locked(origin):
+        raise HTTPException(status_code=429, detail="Muitas tentativas erradas. Espere alguns minutos e tente de novo.")
+    tv, ambiguous = tv_core.find_tv_by_code(db.query(Tv).all(), data.code)
+    if tv is None:
+        tv_core.register_failure(origin)
+        if ambiguous:
+            raise HTTPException(status_code=409, detail="Este codigo esta em uso por mais de uma TV agora. Espere o codigo mudar e tente de novo.")
+        raise HTTPException(status_code=403, detail="Codigo incorreto")
+    tv_core.clear_failures(origin)
+    device = TvDevice(
+        tv_id=tv.id,
+        device_id=tv_core.new_secret(),
+        label=tv_core.describe_device(request.headers.get("user-agent")),
+        last_seen_at=datetime.now(timezone.utc),
+    )
+    db.add(device)
+    tv.last_seen_at = device.last_seen_at
+    db.commit()
+    token, expires_at = tv_core.create_device_token(tv, device.device_id)
+    _audit(db, None, "tv_connect", tv, f"{tv.name}: {device.label}")
     return ConnectOut(token=token, expires_at=expires_at, name=tv.name)
 
 
-@player_router.get("/{link_secret}/name")
-def link_name(link_secret: str, db: Session = Depends(get_db)):
-    """So confirma que o link existe, sem dar o nome da TV (a tela de codigo nao precisa dele e o link e secreto)."""
-    if db.query(Tv.id).filter(Tv.link_secret == link_secret).first() is None:
-        raise HTTPException(status_code=404, detail="Link nao encontrado")
-    return {"ok": True}
+@player_router.post("/heartbeat", status_code=204)
+def heartbeat(db: Session = Depends(get_db), auth: tuple[Tv, Optional[TvDevice]] = Depends(_device_auth)):
+    """O sinal de vida que a TV manda a cada minuto: e dele que sai "em exibicao agora"."""
+    _mark_seen(db, *auth)
 
 
 @player_router.get("/playlist", response_model=PlaylistOut)
-def playlist(db: Session = Depends(get_db), tv: Tv = Depends(_device_tv)):
-    tv.last_seen_at = datetime.now(timezone.utc)
-    db.commit()
+def playlist(db: Session = Depends(get_db), auth: tuple[Tv, Optional[TvDevice]] = Depends(_device_auth)):
+    tv = auth[0]
+    _mark_seen(db, *auth)
     items: list[PlayerItem] = []
     for item in tv.items:
         report_name = None

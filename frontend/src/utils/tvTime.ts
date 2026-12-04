@@ -39,3 +39,23 @@ export function sessionLabel(hours: number | null): string {
   if (known) return known.label;
   return hours === 1 ? "1 hora" : `${hours} horas`;
 }
+
+/** "agora", "ha 5 min", "ha 2 h", "ha 3 dias": quanto tempo faz desde um momento (data em texto ISO). */
+export function formatAgo(iso: string | null, now: number = Date.now()): string {
+  if (!iso) return "";
+  const seconds = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 1000));
+  if (seconds < 60) return "agora";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `há ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `há ${hours} h`;
+  const days = Math.floor(hours / 24);
+  return `há ${days} ${days === 1 ? "dia" : "dias"}`;
+}
+
+/** O texto do estado de uma TV: em exibicao agora, sem sinal ha quanto tempo ou nunca conectada. */
+export function tvStatusText(tv: { status: "live" | "silent" | "never"; online_devices: number; last_seen_at: string | null }, now: number = Date.now()): string {
+  if (tv.status === "live") return tv.online_devices > 1 ? `Em exibição agora, em ${tv.online_devices} aparelhos` : "Em exibição agora";
+  if (tv.status === "silent") return tv.last_seen_at ? `Sem sinal ${formatAgo(tv.last_seen_at, now)}` : "Sem sinal";
+  return "Nunca conectada";
+}

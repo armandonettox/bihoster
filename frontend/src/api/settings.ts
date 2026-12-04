@@ -46,6 +46,14 @@ export interface AppSettings {
   capacity_control_enabled: boolean;
   /** Deixa relatorio com RLS sair por e-mail, arquivo e TV (vem desligado) */
   rls_output_enabled: boolean;
+  /** A tela /painel (onde a TV digita o codigo). Nulo = usar o padrao da interface. */
+  tv_panel_title: string | null;
+  tv_panel_message: string | null;
+  tv_panel_button: string | null;
+  tv_panel_ended_title: string | null;
+  tv_panel_ended_message: string | null;
+  tv_panel_bg_color: string | null;
+  tv_panel_bg_url: string | null;
 }
 
 export interface CacheStats {
@@ -122,5 +130,17 @@ export async function uploadLoginImage(file: File): Promise<AppSettings> {
 
 export async function removeLoginImage(): Promise<AppSettings> {
   const { data } = await api.delete("/settings/login-image");
+  return data;
+}
+
+export async function uploadTvPanelBackground(file: File): Promise<AppSettings> {
+  const form = new FormData();
+  form.append("file", file);
+  const { data } = await api.post("/settings/tv-panel-background", form);
+  return data;
+}
+
+export async function removeTvPanelBackground(): Promise<AppSettings> {
+  const { data } = await api.delete("/settings/tv-panel-background");
   return data;
 }

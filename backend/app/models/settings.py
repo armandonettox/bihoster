@@ -39,6 +39,15 @@ class AppSettings(Base):
     no_access_message = Column(String, nullable=True)
     no_access_button = Column(String, nullable=True)
 
+    # Pagina /painel (onde a TV digita o codigo). Tudo nulo = o visual padrao; texto vazio vale o texto padrao
+    tv_panel_title = Column(String, nullable=True)
+    tv_panel_message = Column(String, nullable=True)
+    tv_panel_button = Column(String, nullable=True)
+    tv_panel_ended_title = Column(String, nullable=True)
+    tv_panel_ended_message = Column(String, nullable=True)
+    tv_panel_bg_color = Column(String, nullable=True)
+    tv_panel_bg_url = Column(String, nullable=True)
+
     # nullable por causa da migracao automatica: ALTER TABLE nao suporta DEFAULT, entao linhas
     # existentes chegam com NULL; _to_out usa bool() para normalizar antes de devolver ao cliente
     single_collection_redirect = Column(Boolean, default=False, nullable=True)

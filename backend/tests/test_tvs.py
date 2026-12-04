@@ -1,4 +1,4 @@
-"""Modo TV: o cadastro das TVs com as permissoes de cada uma, a lista de itens, o link secreto, o codigo que muda com o
+"""Modo TV: o cadastro das TVs com as permissoes de cada uma, a lista de itens, o codigo que muda com o
 tempo e a conexao da propria TV. Nenhum teste fala com o Power BI."""
 
 from unittest.mock import patch
@@ -7,8 +7,18 @@ import pytest
 
 from app.core import powerbi, tv as tv_core
 from app.models.audit_log import AuditLog
-from app.models.tv import Tv
+from app.models.tv import Tv, TvDevice
 from tests.test_report_delivery import _headers, _pbi, cenario  # noqa: F401  (cenario e fixture)
+
+ORIGEM = "testclient"  # o IP que o TestClient mostra ao servidor
+
+
+@pytest.fixture(autouse=True)
+def _sem_tentativas_erradas():
+    tv_core._failures.clear()
+    yield
+    tv_core._failures.clear()
+
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 32
 
@@ -98,7 +108,6 @@ class TestPermissoesPorTv:
         assert client.put(f"/tvs/{tv_id}", json={"name": "Z"}, headers=tvs.outra).status_code == 403
         assert client.put(f"/tvs/{tv_id}/items", json={"items": []}, headers=tvs.outra).status_code == 403
         assert client.delete(f"/tvs/{tv_id}", headers=tvs.outra).status_code == 403
-        assert client.post(f"/tvs/{tv_id}/regenerate-link", headers=tvs.outra).status_code == 403
         assert client.get(f"/tvs/{tv_id}/grants", headers=tvs.outra).status_code == 403
         assert client.put(f"/tvs/{tv_id}/grants", json={"grants": []}, headers=tvs.outra).status_code == 403
 
@@ -426,39 +435,34 @@ class TestCodigoELink:
         assert not tv_core.code_is_valid(row, antigo, agora)
         assert not tv_core.code_is_valid(row, "", agora)
 
-    def test_trocar_o_link_muda_o_endereco_e_o_antigo_para_de_servir(self, client, tvs):
-        antes = client.get(f"/tvs/{tvs.tv['id']}", headers=tvs.admin).json()["link_secret"]
+    def test_o_link_aleatorio_nao_existe_mais(self, client, tvs):
+        resp = client.get(f"/tvs/{tvs.tv['id']}", headers=tvs.admin).json()
 
-        depois = client.post(f"/tvs/{tvs.tv['id']}/regenerate-link", headers=tvs.admin).json()["link_secret"]
+        assert "link_secret" not in resp
+        assert client.post(f"/tvs/{tvs.tv['id']}/regenerate-link", headers=tvs.admin).status_code in (404, 405)
 
-        assert antes != depois and len(depois) >= 40
-        assert client.get(f"/tv-player/{antes}/name").status_code == 404
-        assert client.get(f"/tv-player/{depois}/name").status_code == 200
-
-    def test_ver_a_tv_mostra_o_link_para_quem_so_pode_ver(self, client, tvs):
+    def test_ver_a_tv_mostra_o_status_e_os_aparelhos_para_quem_so_pode_ver(self, client, tvs):
         _dar(client, tvs, tvs.tv["id"], [{"user_id": tvs.outra_id, "level": "ver"}])
 
         resp = client.get(f"/tvs/{tvs.tv['id']}", headers=tvs.outra).json()
 
-        assert resp["link_secret"]
+        assert resp["status"] == "never" and resp["devices"] == []
 
     def test_auditoria_registra_as_acoes_das_tvs(self, client, tvs, db_session):
         client.put(f"/tvs/{tvs.tv['id']}", json={"name": "Nova"}, headers=tvs.admin)
         client.post(f"/tvs/{tvs.tv['id']}/disconnect", headers=tvs.admin)
-        client.post(f"/tvs/{tvs.tv['id']}/regenerate-link", headers=tvs.admin)
 
         acoes = {a.action for a in db_session.query(AuditLog).filter(AuditLog.entity == "tv")}
 
-        assert {"create_tv", "update_tv", "tv_disconnect", "tv_regenerate_link"} <= acoes
+        assert {"create_tv", "update_tv", "tv_disconnect"} <= acoes
 
 
 class TestConexaoDaTv:
     def _conectar(self, client, db_session, tvs, codigo=None):
-        secret, row = _segredos(db_session, tvs.tv["id"])
         codigo = codigo or client.get(f"/tvs/{tvs.tv['id']}/code", headers=tvs.admin).json()["code"]
-        return client.post(f"/tv-player/{secret}/connect", json={"code": codigo})
+        return client.post("/tv-player/connect", json={"code": codigo})
 
-    def test_link_e_codigo_certos_dao_o_token_da_tv(self, client, db_session, tvs):
+    def test_o_codigo_certo_acha_a_tv_e_da_o_token_dela(self, client, db_session, tvs):
         resp = self._conectar(client, db_session, tvs)
 
         assert resp.status_code == 200
@@ -470,30 +474,66 @@ class TestConexaoDaTv:
 
         assert resp.status_code == 403 and "token" not in resp.json()
 
-    def test_link_que_nao_existe_responde_igual_a_codigo_errado(self, client, tvs):
-        resp = client.post("/tv-player/link-que-nao-existe/connect", json={"code": "123456"})
+    def test_codigo_que_nenhuma_tv_aceita_responde_codigo_incorreto(self, client, tvs):
+        resp = client.post("/tv-player/connect", json={"code": "123456"})
 
         assert resp.status_code == 403 and resp.json()["detail"] == "Codigo incorreto"
 
-    def test_o_codigo_de_outra_tv_nao_serve(self, client, db_session, tvs):
+    def test_o_codigo_acha_a_tv_certa_entre_varias(self, client, db_session, tvs):
         outra = client.post("/tvs", json={"name": "Outra"}, headers=tvs.admin).json()
-        codigo_da_outra = client.get(f"/tvs/{outra['id']}/code", headers=tvs.admin).json()["code"]
+        codigo = client.get(f"/tvs/{outra['id']}/code", headers=tvs.admin).json()["code"]
 
-        assert self._conectar(client, db_session, tvs, codigo=codigo_da_outra).status_code == 403
+        resp = client.post("/tv-player/connect", json={"code": codigo})
+
+        assert resp.status_code == 200 and resp.json()["name"] == "Outra"
+
+    def test_duas_tvs_com_o_mesmo_codigo_agora_ninguem_conecta(self, client, db_session, tvs):
+        outra = client.post("/tvs", json={"name": "Outra"}, headers=tvs.admin).json()
+        db_session.query(Tv).get(outra["id"]).code_secret = db_session.query(Tv).get(tvs.tv["id"]).code_secret
+        db_session.commit()
+        codigo = client.get(f"/tvs/{tvs.tv['id']}/code", headers=tvs.admin).json()["code"]
+
+        resp = client.post("/tv-player/connect", json={"code": codigo})
+
+        assert resp.status_code == 409 and "token" not in resp.json()
 
     def test_o_codigo_pode_vir_com_espacos_e_tracos(self, client, db_session, tvs):
         codigo = client.get(f"/tvs/{tvs.tv['id']}/code", headers=tvs.admin).json()["code"]
 
         assert self._conectar(client, db_session, tvs, codigo=f"{codigo[:3]} - {codigo[3:]}").status_code == 200
 
-    def test_muitas_tentativas_erradas_trancam_a_tv_por_um_tempo(self, client, db_session, tvs):
+    def test_muitas_tentativas_erradas_trancam_a_origem_por_um_tempo(self, client, db_session, tvs):
         for _ in range(tv_core.MAX_FAILURES):
-            tv_core.register_failure(tvs.tv["id"])
-        try:
-            resp = self._conectar(client, db_session, tvs)
-            assert resp.status_code == 429
-        finally:
-            tv_core.clear_failures(tvs.tv["id"])
+            tv_core.register_failure(ORIGEM)
+
+        resp = self._conectar(client, db_session, tvs)
+
+        assert resp.status_code == 429
+
+    def test_chutar_codigos_errados_ate_trancar_e_depois_nem_o_certo_serve(self, client, db_session, tvs):
+        for _ in range(tv_core.MAX_FAILURES):
+            assert client.post("/tv-player/connect", json={"code": "000000"}).status_code == 403
+
+        assert self._conectar(client, db_session, tvs).status_code == 429
+
+    def test_o_bloqueio_vale_para_quem_errou_e_nao_para_os_outros_atras_do_proxy(self, client, db_session, tvs):
+        # Atras do nginx todo mundo chega com o IP dele; o X-Real-IP diz quem e de verdade
+        for _ in range(tv_core.MAX_FAILURES):
+            resp = client.post("/tv-player/connect", json={"code": "000000"}, headers={"X-Real-IP": "203.0.113.7"})
+            assert resp.status_code == 403
+        codigo = client.get(f"/tvs/{tvs.tv['id']}/code", headers=tvs.admin).json()["code"]
+
+        trancado = client.post("/tv-player/connect", json={"code": codigo}, headers={"X-Real-IP": "203.0.113.7"})
+        outro = client.post("/tv-player/connect", json={"code": codigo}, headers={"X-Real-IP": "203.0.113.8"})
+
+        assert trancado.status_code == 429
+        assert outro.status_code == 200
+
+    def test_acertar_o_codigo_zera_as_tentativas_erradas(self, client, db_session, tvs):
+        tv_core.register_failure(ORIGEM)
+
+        assert self._conectar(client, db_session, tvs).status_code == 200
+        assert ORIGEM not in tv_core._failures
 
     def test_tempo_de_conexao_configurado_vira_o_vencimento_do_token(self, client, db_session, tvs):
         client.put(f"/tvs/{tvs.tv['id']}", json={"session_hours": 2}, headers=tvs.admin)
@@ -524,12 +564,43 @@ class TestConexaoDaTv:
         novo = self._conectar(client, db_session, tvs).json()["token"]
         assert client.get("/tv-player/playlist", headers={"Authorization": f"Bearer {novo}"}).status_code == 200
 
-    def test_trocar_o_link_tambem_derruba_a_conexao(self, client, db_session, tvs):
-        token = self._conectar(client, db_session, tvs).json()["token"]
+    def test_desconectar_um_aparelho_derruba_so_ele(self, client, db_session, tvs):
+        um = self._conectar(client, db_session, tvs).json()["token"]
+        dois = self._conectar(client, db_session, tvs).json()["token"]
+        aparelhos = client.get(f"/tvs/{tvs.tv['id']}", headers=tvs.admin).json()["devices"]
+        assert len(aparelhos) == 2
 
-        client.post(f"/tvs/{tvs.tv['id']}/regenerate-link", headers=tvs.admin)
+        assert client.delete(f"/tvs/{tvs.tv['id']}/devices/{aparelhos[0]['id']}", headers=tvs.admin).status_code == 204
 
-        assert client.get("/tv-player/playlist", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+        status = {t: client.get("/tv-player/playlist", headers={"Authorization": f"Bearer {t}"}).status_code for t in (um, dois)}
+        assert sorted(status.values()) == [200, 401]
+        assert len(client.get(f"/tvs/{tvs.tv['id']}", headers=tvs.admin).json()["devices"]) == 1
+
+    def test_desconectar_aparelho_que_nao_e_da_tv_da_404(self, client, db_session, tvs):
+        outra = client.post("/tvs", json={"name": "Outra"}, headers=tvs.admin).json()
+        self._conectar(client, db_session, tvs)
+        aparelho = client.get(f"/tvs/{tvs.tv['id']}", headers=tvs.admin).json()["devices"][0]
+
+        assert client.delete(f"/tvs/{outra['id']}/devices/{aparelho['id']}", headers=tvs.admin).status_code == 404
+
+    def test_quem_so_pode_ver_a_tv_tambem_desconecta_um_aparelho(self, client, db_session, tvs):
+        self._conectar(client, db_session, tvs)
+        _dar(client, tvs, tvs.tv["id"], [{"user_id": tvs.outra_id, "level": "ver"}])
+        aparelho = client.get(f"/tvs/{tvs.tv['id']}", headers=tvs.outra).json()["devices"][0]
+
+        assert client.delete(f"/tvs/{tvs.tv['id']}/devices/{aparelho['id']}", headers=tvs.outra).status_code == 204
+
+    def test_quem_nao_tem_acesso_a_tv_nao_desconecta_aparelho(self, client, db_session, tvs):
+        self._conectar(client, db_session, tvs)
+        aparelho = client.get(f"/tvs/{tvs.tv['id']}", headers=tvs.admin).json()["devices"][0]
+
+        assert client.delete(f"/tvs/{tvs.tv['id']}/devices/{aparelho['id']}", headers=tvs.outra).status_code in (403, 404)
+
+    def test_token_de_antes_do_painel_sem_aparelho_continua_valendo(self, client, db_session, tvs):
+        row = db_session.query(Tv).get(tvs.tv["id"])
+        token, _ = tv_core.create_device_token(row)
+
+        assert client.get("/tv-player/playlist", headers={"Authorization": f"Bearer {token}"}).status_code == 200
 
     def test_excluir_a_tv_derruba_a_conexao(self, client, db_session, tvs):
         token = self._conectar(client, db_session, tvs).json()["token"]
@@ -538,12 +609,42 @@ class TestConexaoDaTv:
 
         assert client.get("/tv-player/playlist", headers={"Authorization": f"Bearer {token}"}).status_code == 401
 
-    def test_a_tv_aparece_como_ligada_depois_de_pedir_a_lista(self, client, db_session, tvs):
-        assert client.get("/tvs", headers=tvs.admin).json()[0]["online"] is False
+    def test_a_tv_aparece_como_em_exibicao_depois_de_conectar_e_mandar_o_sinal(self, client, db_session, tvs):
+        antes = client.get("/tvs", headers=tvs.admin).json()[0]
+        assert antes["online"] is False and antes["status"] == "never" and antes["devices_count"] == 0
         token = self._conectar(client, db_session, tvs).json()["token"]
-        client.get("/tv-player/playlist", headers={"Authorization": f"Bearer {token}"})
+        assert client.post("/tv-player/heartbeat", headers={"Authorization": f"Bearer {token}"}).status_code == 204
 
-        assert client.get("/tvs", headers=tvs.admin).json()[0]["online"] is True
+        depois = client.get("/tvs", headers=tvs.admin).json()[0]
+
+        assert depois["online"] is True and depois["status"] == "live"
+        assert depois["online_devices"] == 1 and depois["devices_count"] == 1
+
+    def test_sem_sinal_por_mais_de_tres_minutos_a_tv_fica_sem_sinal_mas_nao_nunca_conectada(self, client, db_session, tvs):
+        from datetime import datetime, timedelta, timezone
+
+        self._conectar(client, db_session, tvs)
+        antigo = datetime.now(timezone.utc) - timedelta(minutes=10)
+        db_session.query(TvDevice).update({TvDevice.last_seen_at: antigo})
+        db_session.query(Tv).update({Tv.last_seen_at: antigo})
+        db_session.commit()
+
+        resp = client.get("/tvs", headers=tvs.admin).json()[0]
+
+        assert resp["status"] == "silent" and resp["online"] is False and resp["online_devices"] == 0
+
+    def test_o_aparelho_aparece_com_um_nome_curto_e_sem_o_texto_cru_do_navegador(self, client, db_session, tvs):
+        codigo = client.get(f"/tvs/{tvs.tv['id']}/code", headers=tvs.admin).json()["code"]
+        ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+        client.post("/tv-player/connect", json={"code": codigo}, headers={"user-agent": ua})
+
+        aparelho = client.get(f"/tvs/{tvs.tv['id']}", headers=tvs.admin).json()["devices"][0]
+
+        assert aparelho["label"] == "Chrome em Windows" and "Mozilla" not in str(aparelho)
+
+    def test_o_sinal_de_vida_exige_o_token_da_tv(self, client, tvs):
+        assert client.post("/tv-player/heartbeat").status_code == 401
+        assert client.post("/tv-player/heartbeat", headers=tvs.admin).status_code == 401
 
     def test_a_lista_da_tv_traz_so_o_que_a_tela_precisa(self, client, db_session, tvs):
         p1, p2 = _pbi()

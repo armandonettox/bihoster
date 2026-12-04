@@ -12,6 +12,24 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.57.0 - 2026-12-03 - Modo TV com página fixa /painel, aparelhos conectados e tela de código da marca
+- **Página fixa `/painel`**: toda TV abre o mesmo endereço e digita só o **código de 6 dígitos**, que muda a cada 5 minutos. O código diz de qual TV se trata, então o link aleatório acabou: o botão **Trocar o link** saiu do cadastro e o endereço para copiar é sempre `/painel`.
+- **Mais seguro**: errar o código várias vezes tranca aquela origem (IP) por alguns minutos, e se duas TVs tiverem o mesmo código na mesma hora nenhuma conecta, e a pessoa espera o código mudar.
+- **TV que já estava ligada continua ligada**: quem abrir o link antigo (`/tv/p/...`) vai para o `/painel` levando a conexão que já tinha, sem digitar o código de novo.
+- **Quem está usando cada TV**: a TV manda um sinal por minuto e a lista mostra **Em exibição agora**, **Sem sinal há 12 min** ou **Nunca conectada**, com quantos aparelhos estão em exibição.
+- **Aparelhos conectados**: no cadastro da TV, cada aparelho que digitou o código aparece com um nome curto (por exemplo "Chrome em Windows" ou "Smart TV"), o estado e quando conectou. Dá para **desconectar um aparelho** sem derrubar os outros, e **Desconectar a TV** continua derrubando todos.
+- **Tela do código personalizável**: em **Administração > Marca > Painel de TV**, o título, a mensagem, o texto do botão, a mensagem de conexão encerrada, a cor de fundo e a imagem de fundo, com a prévia ao lado (a mesma tela que a TV mostra). O logo é o da marca, e o botão usa a cor da marca, ou a cor do texto quando ela some no fundo escolhido.
+
+### Telas
+
+![A lista de TVs com o estado de uso de cada uma (dados fictícios)](img/tv-lista-com-status.jpg)
+
+![O cadastro da TV com os aparelhos conectados e o botão de desconectar cada um (dados fictícios)](img/tv-aparelhos-conectados.jpg)
+
+![Administração > Marca > Painel de TV, com a prévia da tela do código (dados fictícios)](img/painel-de-tv-marca.jpg)
+
+![A página /painel com o visual da marca, onde a TV digita o código](img/painel-da-tv.jpg)
+
 ## 1.56.5 - 2026-12-03 - Sai o card "Homepage" da Administração
 - O card **Homepage** (coleção que abria primeiro e atalho para quem só tem uma coleção) saiu de **Administração > Geral**: desde a 1.56.2 o Início mostra só relatórios e nunca leva a uma coleção, então a opção não tinha mais efeito.
 - Sem mudança de banco, de permissões ou do que cada pessoa enxerga.

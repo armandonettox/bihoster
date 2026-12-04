@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { extractErrorMessage } from "../api/client";
-import { createTv, deleteTv, getTv, listTvs, tvLinkUrl, type TvSummary } from "../api/tvs";
+import { createTv, deleteTv, listTvs, tvPanelUrl, type TvSummary } from "../api/tvs";
 import ConfirmDialog from "../components/ConfirmDialog";
 import KebabMenu from "../components/KebabMenu";
 import MenuIcon from "../components/MenuIcon";
@@ -9,10 +9,10 @@ import PageLoading from "../components/PageLoading";
 import { useAccess } from "../context/AccessContext";
 import { useToast } from "../context/ToastContext";
 import { copyText } from "../utils/clipboard";
-import { formatDuration } from "../utils/tvTime";
+import { formatDuration, tvStatusText } from "../utils/tvTime";
 
 /** Modo TV: as TVs cadastradas. Cada TV tem a propria programacao (paginas de relatorios, imagens e videos do YouTube),
- * o link secreto e quem pode acessar. Pagina propria, fora das colecoes. */
+ * os aparelhos conectados e quem pode acessar. Pagina propria, fora das colecoes. */
 export default function Tvs() {
   const access = useAccess();
   const navigate = useNavigate();
@@ -53,25 +53,19 @@ export default function Tvs() {
     }
   }
 
-  async function copyLink(tv: TvSummary, close: () => void) {
+  async function copyPanelAddress(close: () => void) {
     close();
     try {
-      const detail = await getTv(tv.id);
-      await copyText(tvLinkUrl(detail.link_secret));
-      showToast("Link da TV copiado.");
-    } catch (err) {
-      showToast(extractErrorMessage(err) || "Não foi possível copiar o link.", "error");
+      await copyText(tvPanelUrl());
+      showToast("Endereço do painel copiado.");
+    } catch {
+      showToast("Não foi possível copiar o endereço.", "error");
     }
   }
 
-  async function openLink(tv: TvSummary, close: () => void) {
+  function openPanel(close: () => void) {
     close();
-    try {
-      const detail = await getTv(tv.id);
-      window.open(tvLinkUrl(detail.link_secret), "_blank", "noopener");
-    } catch (err) {
-      showToast(extractErrorMessage(err) || "Não foi possível abrir a TV.", "error");
-    }
+    window.open(tvPanelUrl(), "_blank", "noopener");
   }
 
   async function confirmDelete() {
@@ -131,20 +125,18 @@ export default function Tvs() {
                   {tv.items_count} {tv.items_count === 1 ? "item" : "itens"}
                   {tv.items_count > 0 ? `, volta completa em ${formatDuration(tv.total_seconds)}` : ""}
                 </small>
-                <small className={tv.online ? "tv-status tv-status-on" : "tv-status"}>
-                  {tv.online ? "Ligada agora" : "Desligada ou sem conexão"}
-                </small>
+                <small className={`tv-status tv-status-${tv.status}`}>{tvStatusText(tv)}</small>
               </Link>
               <KebabMenu floating>
                 {(close) => (
                   <>
-                    <button className="kebab-menu-item kebab-menu-item-with-icon" onClick={() => openLink(tv, close)}>
+                    <button className="kebab-menu-item kebab-menu-item-with-icon" onClick={() => openPanel(close)}>
                       <MenuIcon name="open_in_new" />
-                      Abrir a TV
+                      Abrir o painel
                     </button>
-                    <button className="kebab-menu-item kebab-menu-item-with-icon" onClick={() => copyLink(tv, close)}>
+                    <button className="kebab-menu-item kebab-menu-item-with-icon" onClick={() => copyPanelAddress(close)}>
                       <MenuIcon name="link" />
-                      Copiar o link
+                      Copiar o endereço do painel
                     </button>
                     <button
                       className="kebab-menu-item kebab-menu-item-with-icon"

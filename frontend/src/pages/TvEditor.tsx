@@ -4,10 +4,10 @@ import { extractErrorMessage } from "../api/client";
 import {
   deleteTv,
   disconnectTv,
+  disconnectTvDevice,
   getTv,
-  regenerateTvLink,
   replaceTvItems,
-  tvLinkUrl,
+  tvPanelUrl,
   updateTv,
   type TvDetail,
 } from "../api/tvs";
@@ -19,12 +19,28 @@ import TvGrantsEditor from "../components/tv/TvGrantsEditor";
 import TvItemsEditor, { draftsFromItems, inputsFromDrafts, type DraftItem } from "../components/tv/TvItemsEditor";
 import { useToast } from "../context/ToastContext";
 import { copyText } from "../utils/clipboard";
-import { REFRESH_OPTIONS, refreshLabel, SESSION_OPTIONS, sessionLabel } from "../utils/tvTime";
+import { formatAgo, REFRESH_OPTIONS, refreshLabel, SESSION_OPTIONS, sessionLabel, tvStatusText } from "../utils/tvTime";
 
-type Confirm = "disconnect" | "regenerate" | "delete" | null;
+type Confirm = "disconnect" | "delete" | null;
 
-/** Uma TV: o acesso (link secreto, codigo e tempo de conexao), a programacao e quem pode acessar. Quem so pode ver a TV
- * enxerga tudo em leitura, e ainda abre o link, ve o codigo e desconecta a TV. */
+// De quanto em quanto tempo a tela confere quem esta usando a TV (o aparelho manda sinal a cada minuto)
+const STATUS_REFRESH_MS = 30 * 1000;
+
+/** Do que o servidor devolveu, so o que muda sozinho (o estado de uso e os aparelhos); o resto fica como esta. */
+function withFreshStatus(current: TvDetail, fresh: TvDetail): TvDetail {
+  return {
+    ...current,
+    online: fresh.online,
+    status: fresh.status,
+    online_devices: fresh.online_devices,
+    devices_count: fresh.devices_count,
+    last_seen_at: fresh.last_seen_at,
+    devices: fresh.devices,
+  };
+}
+
+/** Uma TV: o acesso (endereco do painel, codigo, tempo de conexao e aparelhos conectados), a programacao e quem pode
+ * acessar. Quem so pode ver a TV enxerga tudo em leitura, e ainda abre o painel, ve o codigo e desconecta a TV ou um aparelho. */
 export default function TvEditor() {
   const { tvId } = useParams();
   const id = Number(tvId);
@@ -56,6 +72,17 @@ export default function TvEditor() {
       .catch((err) => setError(extractErrorMessage(err) || "TV nao encontrada ou voce nao tem acesso a ela."));
   }, [id, apply]);
 
+  // Quem esta usando a TV muda sozinho: confere de tempos em tempos sem mexer no que esta sendo editado
+  useEffect(() => {
+    if (!Number.isFinite(id)) return;
+    const timer = setInterval(() => {
+      getTv(id)
+        .then((fresh) => setTv((current) => (current ? withFreshStatus(current, fresh) : current)))
+        .catch(() => undefined);
+    }, STATUS_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [id]);
+
   const itemsDirty = useMemo(() => JSON.stringify(inputsFromDrafts(drafts)) !== savedItems, [drafts, savedItems]);
 
   if (error) {
@@ -69,7 +96,7 @@ export default function TvEditor() {
   if (!tv) return <PageLoading />;
 
   const canEdit = tv.level === "modificar";
-  const link = tvLinkUrl(tv.link_secret);
+  const link = tvPanelUrl();
 
   async function saveName() {
     const trimmed = name.trim();
@@ -113,9 +140,20 @@ export default function TvEditor() {
   async function copyLink() {
     try {
       await copyText(link);
-      showToast("Link da TV copiado.");
+      showToast("Endereço do painel copiado.");
     } catch {
-      showToast("Não foi possível copiar. Selecione o link e copie na mao.", "error");
+      showToast("Não foi possível copiar. Selecione o endereço e copie na mão.", "error");
+    }
+  }
+
+  async function disconnectDevice(deviceId: number) {
+    try {
+      await disconnectTvDevice(id, deviceId);
+      const fresh = await getTv(id);
+      setTv((current) => (current ? withFreshStatus(current, fresh) : current));
+      showToast("Aparelho desconectado. Para voltar, ele precisa do código.");
+    } catch (err) {
+      showToast(extractErrorMessage(err) || "Não foi possível desconectar o aparelho.", "error");
     }
   }
 
@@ -138,11 +176,7 @@ export default function TvEditor() {
       if (action === "disconnect") {
         await disconnectTv(id);
         showToast("TV desconectada. Para voltar, ela precisa do código.");
-        setTv((current) => (current ? { ...current, online: false } : current));
-      } else if (action === "regenerate") {
-        const detail = await regenerateTvLink(id);
-        setTv((current) => (current ? { ...current, link_secret: detail.link_secret, online: false } : current));
-        showToast("Link trocado. O link antigo parou de funcionar e a TV foi desconectada.");
+        setTv((current) => (current ? { ...current, online: false, status: "never", online_devices: 0, devices_count: 0, devices: [] } : current));
       } else if (action === "delete") {
         await deleteTv(id);
         showToast("TV excluída.");
@@ -156,13 +190,8 @@ export default function TvEditor() {
   const confirmTexts: Record<Exclude<Confirm, null>, { title: string; message: string; label: string }> = {
     disconnect: {
       title: "Desconectar a TV",
-      message: "A TV sai do ar agora e, para voltar, precisa abrir o link e digitar o código de novo. Continuar?",
+      message: "Todos os aparelhos desta TV saem do ar agora e, para voltar, precisam abrir o /painel e digitar o código de novo. Continuar?",
       label: "Desconectar",
-    },
-    regenerate: {
-      title: "Trocar o link",
-      message: "O link atual para de funcionar e a TV é desconectada. Será preciso abrir o link novo na TV e digitar o código. Continuar?",
-      label: "Trocar o link",
     },
     delete: {
       title: "Excluir a TV",
@@ -190,17 +219,17 @@ export default function TvEditor() {
         ) : (
           <h1>{tv.name}</h1>
         )}
-        <p className={tv.online ? "tv-status tv-status-on" : "tv-status"}>{tv.online ? "Ligada agora" : "Desligada ou sem conexão"}</p>
+        <p className={`tv-status tv-status-${tv.status}`}>{tvStatusText(tv)}</p>
       </div>
 
       <section className="card tv-section">
         <h2>Acesso da TV</h2>
         <p className="tv-muted">
-          Abra o link na TV (ou no navegador dela) e digite o código que aparece aqui. O código muda com o tempo. Depois de digitado, a TV fica conectada pelo tempo
-          escolhido abaixo.
+          Abra o endereço abaixo na TV (ou no navegador dela) e digite o código que aparece aqui: é o código que diz de qual TV se trata. O código muda com o tempo.
+          Depois de digitado, a TV fica conectada pelo tempo escolhido abaixo.
         </p>
         <div className="tv-link-row">
-          <input className="input" readOnly value={link} aria-label="Link da TV" onFocus={(e) => e.currentTarget.select()} />
+          <input className="input" readOnly value={link} aria-label="Endereço do painel" onFocus={(e) => e.currentTarget.select()} />
           <button type="button" className="btn btn-secondary btn-sm" onClick={copyLink}>
             <MenuIcon name="content_copy" /> Copiar
           </button>
@@ -256,12 +285,34 @@ export default function TvEditor() {
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirm("disconnect")}>
             <MenuIcon name="link_off" /> Desconectar a TV
           </button>
-          {canEdit && (
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirm("regenerate")}>
-              <MenuIcon name="autorenew" /> Trocar o link
-            </button>
-          )}
         </div>
+      </section>
+
+      <section className="card tv-section">
+        <h2>Aparelhos conectados</h2>
+        <p className="tv-muted">
+          Cada vez que alguém digita o código no /painel, o aparelho aparece aqui. Ele manda um sinal por minuto: sem sinal por 3 minutos, deixa de contar como em exibição.
+        </p>
+        {tv.devices.length === 0 ? (
+          <p className="tv-muted">Nenhum aparelho conectado agora.</p>
+        ) : (
+          <ul className="tv-devices">
+            {tv.devices.map((device) => (
+              <li key={device.id} className="tv-device">
+                <span className="tv-device-text">
+                  <strong>{device.label}</strong>
+                  <small className={device.online ? "tv-status tv-status-live" : "tv-status tv-status-silent"}>
+                    {device.online ? "Em exibição agora" : `Sem sinal ${formatAgo(device.last_seen_at)}`}
+                  </small>
+                  {device.connected_at && <small>Conectado {formatAgo(device.connected_at)}</small>}
+                </span>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => disconnectDevice(device.id)} aria-label={`Desconectar ${device.label}`}>
+                  <MenuIcon name="link_off" /> Desconectar
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section className="card tv-section">

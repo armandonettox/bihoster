@@ -22,6 +22,8 @@ vi.mock("../../api/settings", () => ({
   removeFavicon: vi.fn(),
   uploadLoginImage: vi.fn(),
   removeLoginImage: vi.fn(),
+  uploadTvPanelBackground: vi.fn(),
+  removeTvPanelBackground: vi.fn(),
 }));
 // As prévias têm o desenho da tela inteira: aqui só importa o que cada uma recebe
 vi.mock("../../components/AppShellPreview", () => ({
@@ -103,7 +105,7 @@ beforeEach(() => {
     mocks.settings = { ...(mocks.settings as object), ...data };
     return mocks.settings as AppSettings;
   });
-  for (const fn of [api.uploadLogo, api.removeLogo, api.uploadFavicon, api.removeFavicon, api.uploadLoginImage, api.removeLoginImage]) {
+  for (const fn of [api.uploadLogo, api.removeLogo, api.uploadFavicon, api.removeFavicon, api.uploadLoginImage, api.removeLoginImage, api.uploadTvPanelBackground, api.removeTvPanelBackground]) {
     (fn as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
   }
 });
@@ -115,6 +117,7 @@ describe("BrandTab - a lista", () => {
     const nomes = [
       "Cores e logos",
       "Tela de login",
+      "Painel de TV",
       "Página não encontrada",
       "Algo deu errado",
       "Fora do horário de acesso",
@@ -534,5 +537,129 @@ describe("BrandTab - telas de erro e de aviso", () => {
 
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(api.updateSettings).not.toHaveBeenCalled();
+  });
+});
+
+describe("BrandTab - painel de TV", () => {
+  const texto = (nome: string) => screen.getByLabelText(new RegExp(`^${nome}$`)) as HTMLInputElement;
+  const previa = () => screen.getByTestId("tv-panel");
+
+  it("a linha diz Padrao e passa a dizer Personalizado quando algo foi mudado", () => {
+    const { unmount } = abrir();
+    expect(within(linha("Painel de TV")).getByText("Padrão")).toBeTruthy();
+    unmount();
+
+    abrir({ tv_panel_title: "Painel da Best" } as Partial<AppSettings>);
+    expect(within(linha("Painel de TV")).getByText("Personalizado")).toBeTruthy();
+  });
+
+  it("abre com os campos vazios (vale o padrao), a previa e o Salvar desligado", () => {
+    abrir();
+    editar("Painel de TV");
+
+    expect(texto("Título").value).toBe("");
+    expect(texto("Título").placeholder).toBe("Conectar esta TV");
+    expect(within(previa()).getByRole("heading", { name: "Conectar esta TV" })).toBeTruthy();
+    expect(salvar().disabled).toBe(true);
+  });
+
+  it("a previa segue o que esta digitado, sem salvar", () => {
+    abrir();
+    editar("Painel de TV");
+
+    fireEvent.change(texto("Título"), { target: { value: "Painel da Best" } });
+    fireEvent.change(texto("Texto do botão"), { target: { value: "Entrar" } });
+    fireEvent.change(texto("Cor de fundo"), { target: { value: "#252D65" } });
+
+    expect(within(previa()).getByRole("heading", { name: "Painel da Best" })).toBeTruthy();
+    expect(within(previa()).getByRole("button", { name: "Entrar" })).toBeTruthy();
+    expect(previa().style.backgroundColor).toBe("rgb(37, 45, 101)");
+    expect(api.updateSettings).not.toHaveBeenCalled();
+  });
+
+  it("o botao da previa troca para a tela de conexao encerrada", () => {
+    abrir({ tv_panel_ended_title: "Sessão acabou" } as Partial<AppSettings>);
+    editar("Painel de TV");
+
+    fireEvent.click(screen.getByRole("button", { name: "Ver a tela de conexão encerrada" }));
+
+    expect(within(previa()).getByRole("heading", { name: "Sessão acabou" })).toBeTruthy();
+  });
+
+  it("Salvar manda so o que mudou; texto apagado vai como nulo", async () => {
+    abrir({ tv_panel_title: "Antigo", tv_panel_message: "Mensagem" } as Partial<AppSettings>);
+    editar("Painel de TV");
+
+    fireEvent.change(texto("Título"), { target: { value: "" } });
+    fireEvent.change(texto("Cor de fundo"), { target: { value: "#252D65" } });
+    fireEvent.click(salvar());
+
+    await waitFor(() => expect(api.updateSettings).toHaveBeenCalledWith({ tv_panel_title: null, tv_panel_bg_color: "#252D65" }));
+    expect(mocks.reload).toHaveBeenCalled();
+  });
+
+  it("cor invalida avisa e nao deixa salvar", () => {
+    abrir();
+    editar("Painel de TV");
+
+    fireEvent.change(texto("Cor de fundo"), { target: { value: "#12" } });
+
+    expect(screen.getByText("Use o formato #RRGGBB")).toBeTruthy();
+    expect(salvar().disabled).toBe(true);
+  });
+
+  it("apagar a cor volta ao fundo padrao e grava nulo", async () => {
+    abrir({ tv_panel_bg_color: "#252D65" } as Partial<AppSettings>);
+    editar("Painel de TV");
+
+    fireEvent.change(texto("Cor de fundo"), { target: { value: "" } });
+    fireEvent.click(salvar());
+
+    await waitFor(() => expect(api.updateSettings).toHaveBeenCalledWith({ tv_panel_bg_color: null }));
+  });
+
+  it("a imagem de fundo vale assim que e enviada e pode ser removida", async () => {
+    abrir({ tv_panel_bg_url: "/static/uploads/fundo.png" } as Partial<AppSettings>);
+    editar("Painel de TV");
+
+    const arquivo = new File(["x"], "novo.png", { type: "image/png" });
+    fireEvent.change(arquivos()[0], { target: { files: [arquivo] } });
+    await waitFor(() => expect(api.uploadTvPanelBackground).toHaveBeenCalledWith(arquivo));
+
+    fireEvent.click(screen.getByRole("button", { name: "Mais opções" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remover" }));
+    fireEvent.click(within(screen.getAllByRole("dialog").at(-1) as HTMLElement).getByRole("button", { name: "Remover" }));
+    await waitFor(() => expect(api.removeTvPanelBackground).toHaveBeenCalled());
+  });
+
+  it("Restaurar o padrao limpa os textos e a cor e tira a imagem", async () => {
+    abrir({ tv_panel_title: "Painel", tv_panel_bg_url: "/static/uploads/fundo.png" } as Partial<AppSettings>);
+    editar("Painel de TV");
+
+    fireEvent.click(screen.getByRole("button", { name: "Restaurar o padrão" }));
+
+    await waitFor(() => expect(api.removeTvPanelBackground).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(api.updateSettings).toHaveBeenCalledWith({
+        tv_panel_title: null,
+        tv_panel_message: null,
+        tv_panel_button: null,
+        tv_panel_ended_title: null,
+        tv_panel_ended_message: null,
+        tv_panel_bg_color: null,
+      }),
+    );
+  });
+
+  it("falha ao salvar mostra o motivo e mantem a janela aberta", async () => {
+    api.updateSettings.mockRejectedValueOnce({ response: { data: { detail: "Cor invalida" } } });
+    abrir();
+    editar("Painel de TV");
+
+    fireEvent.change(texto("Título"), { target: { value: "Novo" } });
+    fireEvent.click(salvar());
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Cor invalida");
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 });

@@ -7,7 +7,8 @@ from app.core.database import Base
 class Tv(Base):
     """Uma TV cadastrada no Modo TV: tem a propria lista de itens, o link secreto e o codigo de acesso.
 
-    `link_secret` vai na URL que a TV abre. `code_secret` nunca sai do servidor: dele sai o codigo de 6 digitos que
+    `link_secret` era a URL que a TV abria; desde a pagina fixa /painel ela nao e mais usada nem mostrada (a coluna
+    fica so porque tirar coluna do SQLite e arriscado). `code_secret` nunca sai do servidor: dele sai o codigo de 6 digitos que
     muda com o tempo e que a TV precisa digitar ao conectar (ver core/tv.py). A conexao da TV e um token assinado;
     `sessions_revoked_at` corta todos os tokens emitidos antes dele (desconectar a TV ou trocar o link).
     `session_hours` vazio = a TV fica conectada para sempre. E tabela nova, entao o create_all() cria sozinho."""
@@ -28,6 +29,24 @@ class Tv(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     items = relationship("TvItem", order_by="TvItem.position", cascade="all, delete-orphan", back_populates="tv")
+    devices = relationship("TvDevice", order_by="TvDevice.connected_at", cascade="all, delete-orphan", back_populates="tv")
+
+
+class TvDevice(Base):
+    """Um aparelho conectado a uma TV (cada vez que alguem digita o codigo em /painel nasce um). O token do aparelho
+    leva o `device_id`; apagar a linha desconecta so esse aparelho. `last_seen_at` vem do sinal que o aparelho manda
+    a cada minuto: e dele que sai "em exibicao agora". Tabela nova, entao o create_all() cria sozinho."""
+
+    __tablename__ = "tv_devices"
+
+    id = Column(Integer, primary_key=True, index=True)
+    tv_id = Column(Integer, ForeignKey("tvs.id", ondelete="CASCADE"), nullable=False, index=True)
+    device_id = Column(String, nullable=False, unique=True, index=True)
+    label = Column(String, nullable=False, default="")
+    connected_at = Column(DateTime(timezone=True), server_default=func.now())
+    last_seen_at = Column(DateTime(timezone=True), nullable=True)
+
+    tv = relationship("Tv", back_populates="devices")
 
 
 class TvItem(Base):

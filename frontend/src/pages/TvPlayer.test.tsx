@@ -6,13 +6,15 @@ import type { PlayerItem } from "../api/tvPlayer";
 import TvPlayer from "./TvPlayer";
 
 vi.mock("../api/tvPlayer", () => ({
-  linkExists: vi.fn(),
   connectTv: vi.fn(),
   fetchPlaylist: vi.fn(),
   fetchItemEmbed: vi.fn(),
   savedTvToken: vi.fn(),
   forgetTvToken: vi.fn(),
+  sendHeartbeat: vi.fn(),
 }));
+const marca = vi.hoisted(() => ({ settings: null as unknown }));
+vi.mock("../context/BrandingContext", () => ({ useBranding: () => ({ settings: marca.settings, loaded: true, reload: vi.fn() }) }));
 const embedMontagens = vi.hoisted(() => ({ count: 0, refresh: (() => {}) as () => void }));
 vi.mock("../components/ReportEmbed", async () => {
   const React = await import("react");
@@ -27,7 +29,7 @@ vi.mock("../components/ReportEmbed", async () => {
   };
 });
 
-const linkExists = vi.mocked(playerApi.linkExists);
+const sendHeartbeat = vi.mocked(playerApi.sendHeartbeat);
 const connectTv = vi.mocked(playerApi.connectTv);
 const fetchPlaylist = vi.mocked(playerApi.fetchPlaylist);
 const savedTvToken = vi.mocked(playerApi.savedTvToken);
@@ -49,9 +51,9 @@ const VIDEO: PlayerItem = { id: 12, report_id: null, kind: "youtube", seconds: 4
 
 function abrir() {
   return render(
-    <MemoryRouter initialEntries={["/tv/p/segredo123"]}>
+    <MemoryRouter initialEntries={["/painel"]}>
       <Routes>
-        <Route path="/tv/p/:secret" element={<TvPlayer />} />
+        <Route path="/painel" element={<TvPlayer />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -67,7 +69,8 @@ beforeEach(() => {
   embedMontagens.count = 0;
   embedMontagens.refresh = () => {};
   savedTvToken.mockReturnValue(null);
-  linkExists.mockResolvedValue(true);
+  sendHeartbeat.mockResolvedValue(undefined);
+  marca.settings = null;
 });
 
 afterEach(() => {
@@ -75,14 +78,6 @@ afterEach(() => {
 });
 
 describe("TvPlayer - entrar", () => {
-  it("link que nao existe avisa e nao pede codigo", async () => {
-    linkExists.mockResolvedValue(false);
-    abrir();
-
-    expect(await screen.findByText("Link não encontrado")).toBeTruthy();
-    expect(screen.queryByLabelText("Código de acesso")).toBeNull();
-  });
-
   it("sem conexao guardada, pede o codigo", async () => {
     abrir();
 
@@ -126,6 +121,46 @@ describe("TvPlayer - entrar", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Muitas tentativas");
   });
 
+  it("codigo de duas TVs ao mesmo tempo avisa para esperar o proximo", async () => {
+    connectTv.mockRejectedValue({ response: { status: 409 } });
+    abrir();
+    await screen.findByLabelText("Código de acesso");
+
+    digitar("111111");
+    enviar();
+
+    expect((await screen.findByRole("alert")).textContent).toContain("mais de uma TV");
+  });
+
+  it("a tela do codigo usa os textos, a cor e a imagem da marca", async () => {
+    marca.settings = {
+      primary_color: "#252D65",
+      logo_url: "/static/uploads/logo.png",
+      tv_panel_title: "Painel da Best",
+      tv_panel_message: "Digite o código da sua TV.",
+      tv_panel_button: "Entrar",
+      tv_panel_bg_color: "#FFFFFF",
+      tv_panel_bg_url: "/static/uploads/fundo.png",
+    };
+    abrir();
+
+    expect(await screen.findByRole("heading", { name: "Painel da Best" })).toBeTruthy();
+    expect(screen.getByText("Digite o código da sua TV.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Entrar" })).toBeTruthy();
+    expect(document.querySelector("img.tv-panel-logo")?.getAttribute("src")).toContain("logo.png");
+    expect((screen.getByTestId("tv-panel") as HTMLElement).style.backgroundImage).toContain("fundo.png");
+  });
+
+  it("a tela de conexao encerrada usa o titulo e a mensagem da marca", async () => {
+    marca.settings = { tv_panel_ended_title: "Sessão acabou", tv_panel_ended_message: "Peça um código novo." };
+    savedTvToken.mockReturnValue("token-velho");
+    fetchPlaylist.mockRejectedValue({ response: { status: 401 } });
+    abrir();
+
+    expect(await screen.findByRole("heading", { name: "Sessão acabou" })).toBeTruthy();
+    expect(screen.getByText("Peça um código novo.")).toBeTruthy();
+  });
+
   it("codigo certo conecta e passa o primeiro item", async () => {
     connectTv.mockResolvedValue("token-novo");
     fetchPlaylist.mockResolvedValue({ name: "Recepcao", items: [RELATORIO] });
@@ -136,7 +171,7 @@ describe("TvPlayer - entrar", () => {
     enviar();
 
     expect((await screen.findByTestId("embed")).textContent).toBe("embed 7 pagina ReportSection2");
-    expect(connectTv).toHaveBeenCalledWith("segredo123", "123456");
+    expect(connectTv).toHaveBeenCalledWith("123456");
     expect(fetchPlaylist).toHaveBeenCalledWith("token-novo");
   });
 
@@ -147,7 +182,6 @@ describe("TvPlayer - entrar", () => {
 
     await waitFor(() => expect(imagem()).not.toBeNull());
     expect(screen.queryByLabelText("Código de acesso")).toBeNull();
-    expect(linkExists).not.toHaveBeenCalled();
   });
 
   it("conexao guardada que o servidor recusou: esquece e pede o codigo de novo", async () => {
@@ -156,7 +190,8 @@ describe("TvPlayer - entrar", () => {
     abrir();
 
     expect(await screen.findByText(/A conexão desta TV acabou/)).toBeTruthy();
-    expect(forgetTvToken).toHaveBeenCalledWith("segredo123");
+    expect(screen.getByRole("heading", { name: "Conexão encerrada" })).toBeTruthy();
+    expect(forgetTvToken).toHaveBeenCalled();
     expect(screen.getByLabelText("Código de acesso")).toBeTruthy();
   });
 
@@ -313,7 +348,7 @@ describe("TvPlayer - passar a programacao", () => {
 
     await avancar(3 * 60 * 1000 + 500);
 
-    expect(await screen.findByText(/foi encerrada/)).toBeTruthy();
+    expect(await screen.findByText(/A conexão desta TV acabou/)).toBeTruthy();
     expect(forgetTvToken).toHaveBeenCalled();
   });
 
@@ -324,6 +359,44 @@ describe("TvPlayer - passar a programacao", () => {
     await avancar(3 * 60 * 1000 + 500);
 
     expect(imagem()).not.toBeNull();
+    expect(forgetTvToken).not.toHaveBeenCalled();
+  });
+});
+
+describe("TvPlayer - sinal de vida", () => {
+  it("manda o sinal ao entrar em exibicao e de minuto em minuto", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    savedTvToken.mockReturnValue("token-guardado");
+    fetchPlaylist.mockResolvedValue({ name: "Recepcao", items: [IMAGEM] });
+    abrir();
+    await waitFor(() => expect(imagem()).not.toBeNull());
+    expect(sendHeartbeat).toHaveBeenCalledWith("token-guardado");
+    const antes = sendHeartbeat.mock.calls.length;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000 + 100);
+    });
+
+    expect(sendHeartbeat.mock.calls.length).toBeGreaterThan(antes);
+  });
+
+  it("o servidor recusar o sinal (aparelho desconectado) volta para a tela do codigo", async () => {
+    savedTvToken.mockReturnValue("token-guardado");
+    fetchPlaylist.mockResolvedValue({ name: "Recepcao", items: [IMAGEM] });
+    sendHeartbeat.mockRejectedValue({ response: { status: 401 } });
+    abrir();
+
+    expect(await screen.findByText(/A conexão desta TV acabou/)).toBeTruthy();
+    expect(forgetTvToken).toHaveBeenCalled();
+  });
+
+  it("falha de rede no sinal nao derruba a tela", async () => {
+    savedTvToken.mockReturnValue("token-guardado");
+    fetchPlaylist.mockResolvedValue({ name: "Recepcao", items: [IMAGEM] });
+    sendHeartbeat.mockRejectedValue(new Error("Network Error"));
+    abrir();
+
+    await waitFor(() => expect(imagem()).not.toBeNull());
     expect(forgetTvToken).not.toHaveBeenCalled();
   });
 });

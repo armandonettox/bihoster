@@ -63,8 +63,15 @@ class SettingsUpdate(BaseModel):
     cache_warmup_recent_hours: Optional[int] = Field(default=None, ge=1, le=720)
     capacity_control_enabled: Optional[bool] = None
     rls_output_enabled: Optional[bool] = None
+    tv_panel_title: Optional[str] = Field(default=None, max_length=ERROR_TITLE_MAX_CHARS)
+    tv_panel_message: Optional[str] = Field(default=None, max_length=ERROR_MESSAGE_MAX_CHARS)
+    tv_panel_button: Optional[str] = Field(default=None, max_length=ERROR_BUTTON_MAX_CHARS)
+    tv_panel_ended_title: Optional[str] = Field(default=None, max_length=ERROR_TITLE_MAX_CHARS)
+    tv_panel_ended_message: Optional[str] = Field(default=None, max_length=ERROR_MESSAGE_MAX_CHARS)
+    tv_panel_bg_color: Optional[str] = None
 
     @field_validator(
+        "tv_panel_title", "tv_panel_message", "tv_panel_button", "tv_panel_ended_title", "tv_panel_ended_message",
         "not_found_title", "not_found_message", "not_found_button", "error_title", "error_message", "error_button",
         "outside_hours_title", "outside_hours_message", "outside_hours_button",
         "no_access_title", "no_access_message", "no_access_button",
@@ -95,7 +102,7 @@ class SettingsUpdate(BaseModel):
             raise ValueError("Fuso horario invalido")
         return value
 
-    @field_validator("primary_color", "secondary_color")
+    @field_validator("primary_color", "secondary_color", "tv_panel_bg_color")
     @classmethod
     def color_valid(cls, value: Optional[str]) -> Optional[str]:
         if value is None:
@@ -150,6 +157,13 @@ class SettingsOut(BaseModel):
     cache_warmup_recent_hours: int = 72
     capacity_control_enabled: bool = False
     rls_output_enabled: bool = False
+    tv_panel_title: Optional[str] = None
+    tv_panel_message: Optional[str] = None
+    tv_panel_button: Optional[str] = None
+    tv_panel_ended_title: Optional[str] = None
+    tv_panel_ended_message: Optional[str] = None
+    tv_panel_bg_color: Optional[str] = None
+    tv_panel_bg_url: Optional[str] = None
 
     class Config:
         from_attributes = True

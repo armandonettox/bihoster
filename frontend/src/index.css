@@ -773,9 +773,56 @@ table.table tr:last-child td {
   color: var(--color-text-muted);
 }
 
-.tv-status-on {
+.tv-status-on,
+.tv-status-live {
   color: #16a34a;
   font-weight: 600;
+}
+
+.tv-status-silent {
+  color: #b45309;
+}
+
+/* Os cartoes e os aparelhos pintam as linhas pequenas de cinza; o estado de uso tem a propria cor */
+.tv-card-text .tv-status-live,
+.tv-device-text .tv-status-live {
+  color: #16a34a;
+  font-weight: 600;
+}
+
+.tv-card-text .tv-status-silent,
+.tv-device-text .tv-status-silent {
+  color: #b45309;
+}
+
+.tv-devices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tv-device {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.tv-device-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tv-device-text small {
+  color: var(--color-text-muted);
 }
 
 .tv-editor {
@@ -1123,6 +1170,69 @@ table.table tr:last-child td {
 
 .tv-player-button:disabled {
   opacity: 0.4;
+  cursor: default;
+}
+
+/* A tela de codigo (/painel): o fundo, o logo e as cores vem da marca; a mesma tela serve de previa na Administracao */
+.tv-panel {
+  position: fixed;
+  overflow: hidden;
+}
+
+.tv-panel-veil {
+  position: absolute;
+  inset: 0;
+}
+
+.tv-panel-content {
+  position: relative;
+}
+
+.tv-panel-logo {
+  max-width: 260px;
+  max-height: 110px;
+  object-fit: contain;
+}
+
+.tv-panel-preview {
+  position: relative;
+  inset: auto;
+  z-index: 0;
+  min-height: 300px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+}
+
+.tv-panel-preview h1 {
+  font-size: 20px;
+}
+
+.tv-panel-preview p {
+  font-size: 12px;
+}
+
+.tv-panel-preview .tv-player-icon {
+  font-size: 36px !important;
+}
+
+.tv-panel-preview .tv-panel-logo {
+  max-width: 130px;
+  max-height: 50px;
+}
+
+.tv-panel-preview .tv-player-input {
+  width: 180px;
+  padding: 8px 10px;
+  font-size: 20px;
+}
+
+.tv-panel-preview .tv-player-button {
+  padding: 7px 22px;
+  font-size: 13px;
+}
+
+.tv-panel-preview .tv-player-button:disabled {
+  opacity: 1;
   cursor: default;
 }
 

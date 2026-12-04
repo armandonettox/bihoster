@@ -1,52 +1,58 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { useParams } from "react-router-dom";
 import { assetUrl } from "../api/client";
 import {
   connectTv,
   fetchItemEmbed,
   fetchPlaylist,
   forgetTvToken,
-  linkExists,
   savedTvToken,
+  sendHeartbeat,
   type PlayerItem,
   type Playlist,
 } from "../api/tvPlayer";
+import TvPanelCard from "../components/tv/TvPanelCard";
+import { useBranding } from "../context/BrandingContext";
+import { tvPanelLook } from "../utils/tvPanel";
 import ReportEmbed, { type ReportEmbedHandle } from "../components/ReportEmbed";
 import SlideshowProgress from "../components/SlideshowProgress";
 import { NoWorkspaceProvider } from "../context/WorkspaceContext";
 
 const PLAYLIST_REFRESH_MS = 3 * 60 * 1000;
+// O sinal de vida e o que faz o portal mostrar "em exibicao agora" (o servidor espera ate 3 minutos sem sinal)
+const HEARTBEAT_MS = 60 * 1000;
 
-type Phase = "checking" | "notfound" | "code" | "playing";
+type Phase = "checking" | "code" | "playing";
+
+/** Por que a tela de codigo apareceu: a conexao acabou (mensagem da marca) ou so nao deu para carregar a lista. */
+type Reason = "ended" | "load-failed" | null;
 
 /** Mesma lista? Compara so o que muda o que passa na tela, para a recarga periodica nao reiniciar a rotacao a toa. */
 function sameItems(a: PlayerItem[], b: PlayerItem[]): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** A pagina da propria TV: abre pelo link secreto, pede o codigo (que aparece no cadastro da TV) e passa a programacao
- * em tela cheia. Nao tem login: a conexao e um token guardado neste aparelho, que o servidor corta quando a TV e
- * desconectada ou o tempo configurado acaba. */
+/** A pagina da propria TV (/painel): pede o codigo (que aparece no cadastro da TV e diz de qual TV se trata) e passa a
+ * programacao em tela cheia. Nao tem login: a conexao e um token guardado neste aparelho, que o servidor corta quando a
+ * TV (ou so este aparelho) e desconectada ou o tempo configurado acaba. */
 export default function TvPlayer() {
-  const { secret = "" } = useParams();
   const [phase, setPhase] = useState<Phase>("checking");
   const [token, setToken] = useState<string | null>(null);
   const [playlist, setPlaylist] = useState<Playlist | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [reason, setReason] = useState<Reason>(null);
 
-  const askForCode = useCallback((message: string | null) => {
-    forgetTvToken(secret);
+  const askForCode = useCallback((why: Reason) => {
+    forgetTvToken();
     setToken(null);
     setPlaylist(null);
-    setNotice(message);
+    setReason(why);
     setPhase("code");
-  }, [secret]);
+  }, []);
 
   // Ao abrir: com um token guardado, tenta voltar direto; sem ele (ou se o servidor recusar), pede o codigo
   useEffect(() => {
     let cancelled = false;
     async function start() {
-      const saved = savedTvToken(secret);
+      const saved = savedTvToken();
       if (saved) {
         try {
           const list = await fetchPlaylist(saved);
@@ -58,7 +64,7 @@ export default function TvPlayer() {
         } catch (err: any) {
           if (cancelled) return;
           if (err?.response?.status === 401) {
-            askForCode("A conexão desta TV acabou. Digite o código para conectar de novo.");
+            askForCode("ended");
             return;
           }
           // Sem rede agora: continua tentando em vez de pedir o codigo a toa
@@ -68,14 +74,26 @@ export default function TvPlayer() {
           return;
         }
       }
-      const exists = await linkExists(secret);
-      if (!cancelled) setPhase(exists ? "code" : "notfound");
+      if (!cancelled) setPhase("code");
     }
     start();
     return () => {
       cancelled = true;
     };
-  }, [secret, askForCode]);
+  }, [askForCode]);
+
+  // O sinal de vida: sem ele o portal nao sabe que a TV esta em exibicao. Falha de rede nao derruba a tela
+  useEffect(() => {
+    if (phase !== "playing" || !token) return;
+    const send = () => {
+      sendHeartbeat(token).catch((err: any) => {
+        if (err?.response?.status === 401) askForCode("ended");
+      });
+    };
+    send();
+    const timer = setInterval(send, HEARTBEAT_MS);
+    return () => clearInterval(timer);
+  }, [phase, token, askForCode]);
 
   // Uma TV fica ligada por dias: confere a lista de tempos em tempos, sem mexer na tela se nada mudou
   useEffect(() => {
@@ -85,7 +103,7 @@ export default function TvPlayer() {
         const list = await fetchPlaylist(token);
         setPlaylist((current) => (current && current.name === list.name && (current.refresh_minutes ?? null) === (list.refresh_minutes ?? null) && sameItems(current.items, list.items) ? current : list));
       } catch (err: any) {
-        if (err?.response?.status === 401) askForCode("A conexão desta TV foi encerrada. Digite o código para conectar de novo.");
+        if (err?.response?.status === 401) askForCode("ended");
         // Outra falha (rede): segue mostrando o que ja tem
       }
     }, PLAYLIST_REFRESH_MS);
@@ -93,28 +111,19 @@ export default function TvPlayer() {
   }, [phase, token, askForCode]);
 
   if (phase === "checking") return <div className="tv-player tv-player-center">Carregando...</div>;
-  if (phase === "notfound") {
-    return (
-      <div className="tv-player tv-player-center">
-        <h1>Link não encontrado</h1>
-        <p>Este link de TV não existe mais ou foi trocado. Peça o link novo a quem cuida do Modo TV.</p>
-      </div>
-    );
-  }
   if (phase === "code" || !token || !playlist) {
     return (
       <CodeScreen
-        secret={secret}
-        notice={notice}
+        reason={reason}
         onConnected={async (newToken) => {
           try {
             const list = await fetchPlaylist(newToken);
             setToken(newToken);
             setPlaylist(list);
-            setNotice(null);
+            setReason(null);
             setPhase("playing");
           } catch {
-            askForCode("Não foi possível carregar a programacao. Tente de novo.");
+            askForCode("load-failed");
           }
         }}
       />
@@ -123,20 +132,13 @@ export default function TvPlayer() {
 
   return (
     <NoWorkspaceProvider>
-      <Rotation token={token} items={playlist.items} refreshMinutes={playlist.refresh_minutes ?? null} onExpired={() => askForCode("A conexão desta TV foi encerrada. Digite o código para conectar de novo.")} />
+      <Rotation token={token} items={playlist.items} refreshMinutes={playlist.refresh_minutes ?? null} onExpired={() => askForCode("ended")} />
     </NoWorkspaceProvider>
   );
 }
 
-function CodeScreen({
-  secret,
-  notice,
-  onConnected,
-}: {
-  secret: string;
-  notice: string | null;
-  onConnected: (token: string) => void;
-}) {
+function CodeScreen({ reason, onConnected }: { reason: Reason; onConnected: (token: string) => void }) {
+  const { settings } = useBranding();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -147,15 +149,17 @@ function CodeScreen({
     setBusy(true);
     setError(null);
     try {
-      onConnected(await connectTv(secret, code));
+      onConnected(await connectTv(code));
     } catch (err: any) {
       const status = err?.response?.status;
       setError(
         status === 429
           ? "Muitas tentativas erradas. Espere alguns minutos e tente de novo."
-          : status === 403
-            ? "Código incorreto. Confira o código atual no cadastro desta TV, ele muda com o tempo."
-            : "Não foi possível conectar. Confira a internet da TV e tente de novo.",
+          : status === 409
+            ? "Este código está em uso por mais de uma TV agora. Espere o código mudar e tente de novo."
+            : status === 403
+              ? "Código incorreto. Confira o código atual no cadastro desta TV, ele muda com o tempo."
+              : "Não foi possível conectar. Confira a internet da TV e tente de novo.",
       );
       setCode("");
     } finally {
@@ -164,34 +168,16 @@ function CodeScreen({
   }
 
   return (
-    <div className="tv-player tv-player-center">
-      <form className="tv-player-code" onSubmit={submit}>
-        <span className="material-symbols-outlined tv-player-icon" aria-hidden="true">
-          tv
-        </span>
-        <h1>Conectar esta TV</h1>
-        <p>Digite o código de acesso que aparece no módulo Modo TV, no cadastro desta TV.</p>
-        {notice && <p className="tv-player-notice">{notice}</p>}
-        <input
-          className="tv-player-input"
-          value={code}
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          autoFocus
-          placeholder="000000"
-          aria-label="Código de acesso"
-        />
-        {error && (
-          <p className="tv-player-error" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit" className="tv-player-button" disabled={busy || code.length < 6}>
-          {busy ? "Conectando..." : "Conectar"}
-        </button>
-      </form>
-    </div>
+    <TvPanelCard
+      look={tvPanelLook(settings)}
+      ended={reason === "ended"}
+      notice={reason === "load-failed" ? "Não foi possível carregar a programação. Tente de novo." : null}
+      error={error}
+      code={code}
+      busy={busy}
+      onCodeChange={setCode}
+      onSubmit={submit}
+    />
   );
 }
 

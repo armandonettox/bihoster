@@ -21,6 +21,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import json
 import tempfile
 import time
 import urllib.request
@@ -180,6 +181,88 @@ def shot_admin_sem_homepage(page):
     _open_admin(page, "Geral")
 
 
+def _api(method, path, body=None, token=None, headers=None):
+    """Chama a API da demonstracao direto (sem o navegador), para montar o que a foto precisa mostrar."""
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{API_PORT}{path}",
+        data=json.dumps(body).encode("utf-8") if body is not None else None,
+        method=method,
+        headers={"Content-Type": "application/json", **({"Authorization": f"Bearer {token}"} if token else {}), **(headers or {})},
+    )
+    with urllib.request.urlopen(request, timeout=15) as response:
+        raw = response.read()
+    return json.loads(raw) if raw else None
+
+
+def _admin_token():
+    return _api("POST", "/auth/login", {"email": EMAIL, "password": PASSWORD})["access_token"]
+
+
+CHROME_WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+SMART_TV = "Mozilla/5.0 (SMART-TV; Linux; Tizen 7.0) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/7.0 Chrome/94.0 TV Safari/537.36"
+_tv_ids = {}
+
+
+def _make_tvs():
+    """Duas TVs: a da recepcao com dois aparelhos em exibicao e a da sala de reunioes que nunca foi conectada."""
+    if _tv_ids:
+        return
+    token = _admin_token()
+    sala = _api("POST", "/tvs", {"name": "Sala de reuniões"}, token)
+    recepcao = _api("POST", "/tvs", {"name": "TV da recepção"}, token)
+    code = _api("GET", f"/tvs/{recepcao['id']}/code", token=token)["code"]
+    for agent in (CHROME_WINDOWS, SMART_TV):
+        connected = _api("POST", "/tv-player/connect", {"code": code}, headers={"User-Agent": agent})
+        _api("POST", "/tv-player/heartbeat", token=connected["token"])
+    _tv_ids.update(sala=sala["id"], recepcao=recepcao["id"])
+
+
+def shot_tv_list_status(page):
+    _make_tvs()
+    page.goto(WEB + "/tv")
+    page.wait_for_selector(".tv-card")
+    page.wait_for_timeout(1200)
+
+
+def shot_tv_devices(page):
+    _make_tvs()
+    page.goto(WEB + f"/tv/{_tv_ids['recepcao']}")
+    page.get_by_role("heading", name="Aparelhos conectados").wait_for()
+    page.get_by_role("heading", name="Aparelhos conectados").scroll_into_view_if_needed()
+    page.wait_for_timeout(1500)
+
+
+def shot_brand_tv_panel(page):
+    _open_admin(page, "Marca")
+    page.get_by_role("button", name="Editar Painel de TV").click()
+    page.wait_for_selector("#tv-panel-title")
+    page.fill("#tv-panel-title", "Painel de TV da Best")
+    page.fill("#tv-panel-message", "Digite o código que aparece no cadastro da sua TV.")
+    page.fill("#tv-panel-button", "Entrar")
+    page.fill("#tv-panel-bg-color", "#252D65")
+    page.wait_for_timeout(800)
+
+
+def shot_tv_panel(page):
+    token = _admin_token()
+    _api(
+        "PUT",
+        "/settings/",
+        {
+            "tv_panel_title": "Painel de TV da Best",
+            "tv_panel_message": "Digite o código que aparece no cadastro da sua TV.",
+            "tv_panel_button": "Entrar",
+            "tv_panel_bg_color": "#252D65",
+        },
+        token,
+    )
+    page.evaluate("() => localStorage.removeItem('tv_token')")
+    page.goto(WEB + "/painel")
+    page.wait_for_selector("input[aria-label='Código de acesso']")
+    page.fill("input[aria-label='Código de acesso']", "482915")
+    page.wait_for_timeout(1200)
+
+
 def shot_home_reports(page):
     page.goto(WEB + "/")
     page.wait_for_selector(".report-icon-card")
@@ -235,6 +318,10 @@ SHOTS = [
     ("relatorio-em-colecoes", "1.56.3", (1500, 760), shot_report_collections),
     ("administracao-com-icones", "1.56.4", (1280, 760), shot_admin_icons),
     ("administracao-sem-homepage", "1.56.5", (1280, 760), shot_admin_sem_homepage),
+    ("painel-de-tv-marca", "1.57.0", (1280, 1100), shot_brand_tv_panel),
+    ("tv-lista-com-status", "1.57.0", (1280, 600), shot_tv_list_status),
+    ("tv-aparelhos-conectados", "1.57.0", (1280, 1000), shot_tv_devices),
+    ("painel-da-tv", "1.57.0", (1280, 720), shot_tv_panel),
 ]
 
 

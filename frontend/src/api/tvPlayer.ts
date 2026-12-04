@@ -26,33 +26,40 @@ export interface Playlist {
   items: PlayerItem[];
 }
 
-const storageKey = (secret: string) => `tv_token_${secret}`;
+// A pagina fixa /painel guarda um token so por aparelho: quem diz de qual TV e e o codigo digitado
+const TOKEN_KEY = "tv_token";
+const legacyKey = (secret: string) => `tv_token_${secret}`;
 
-export function savedTvToken(secret: string): string | null {
-  return safeStorage.getItem(storageKey(secret));
+export function savedTvToken(): string | null {
+  return safeStorage.getItem(TOKEN_KEY);
 }
 
-export function forgetTvToken(secret: string) {
-  safeStorage.removeItem(storageKey(secret));
+export function forgetTvToken() {
+  safeStorage.removeItem(TOKEN_KEY);
+}
+
+/** TV que ja estava conectada pelo link antigo (/tv/p/<segredo>): leva o token para a pagina nova, para nao pedir o
+ * codigo de novo a quem ja estava ligado. Devolve true se havia um token para levar. */
+export function adoptLegacyToken(secret: string): boolean {
+  const old = safeStorage.getItem(legacyKey(secret));
+  if (!old) return false;
+  safeStorage.setItem(TOKEN_KEY, old);
+  safeStorage.removeItem(legacyKey(secret));
+  return true;
 }
 
 const auth = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
 
-/** Confere se o link existe (sem dar nenhum dado da TV). */
-export async function linkExists(secret: string): Promise<boolean> {
-  try {
-    await player.get(`/${encodeURIComponent(secret)}/name`);
-    return true;
-  } catch {
-    return false;
-  }
+/** Troca o codigo pelo token da TV (o servidor descobre de qual TV e) e guarda o token neste aparelho. */
+export async function connectTv(code: string): Promise<string> {
+  const { data } = await player.post("/connect", { code });
+  safeStorage.setItem(TOKEN_KEY, data.token);
+  return data.token;
 }
 
-/** Troca o codigo pelo token da TV e guarda o token neste aparelho. */
-export async function connectTv(secret: string, code: string): Promise<string> {
-  const { data } = await player.post(`/${encodeURIComponent(secret)}/connect`, { code });
-  safeStorage.setItem(storageKey(secret), data.token);
-  return data.token;
+/** O sinal de vida: o servidor sabe assim que a TV esta em exibicao. Falha de rede aqui nao derruba a tela. */
+export async function sendHeartbeat(token: string): Promise<void> {
+  await player.post("/heartbeat", null, auth(token));
 }
 
 export async function fetchPlaylist(token: string): Promise<Playlist> {
