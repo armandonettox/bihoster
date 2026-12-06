@@ -230,8 +230,19 @@ def execute_dax_query_strict(
 
 
 def list_measures(connection: PowerBIConnection, workspace_id: str, dataset_id: str) -> list[dict]:
-    """Lista as medidas do dataset via INFO.MEASURES() (requer executeQueries habilitado no tenant).
-    Devolve lista de dicts com 'measure_name' e 'table_name'."""
+    """Lista as medidas do dataset (requer executeQueries habilitado no tenant).
+    Devolve lista de dicts com 'measure_name' e 'table_name'.
+
+    Tenta INFO.MEASURES() com INFO.TABLES(); alguns modelos recusam essa forma (erro interno do Analysis Services, como no
+    modelo Carteira da Best Saude), e ai INFO.VIEW.MEASURES() ja traz o nome da tabela e funciona."""
+    try:
+        measures = _measures_from_info_tables(connection, workspace_id, dataset_id)
+    except PowerBIError:
+        measures = _measures_from_info_view(connection, workspace_id, dataset_id)
+    return sorted(measures, key=lambda m: (m["table_name"], m["measure_name"]))
+
+
+def _measures_from_info_tables(connection: PowerBIConnection, workspace_id: str, dataset_id: str) -> list[dict]:
     rows = execute_dax_query(
         connection,
         workspace_id,
@@ -251,7 +262,17 @@ def list_measures(connection: PowerBIConnection, workspace_id: str, dataset_id: 
         table_id = row.get("[TableID]") or row.get("TableID")
         if name:
             measures.append({"measure_name": name, "table_name": table_map.get(table_id, "")})
-    return sorted(measures, key=lambda m: (m["table_name"], m["measure_name"]))
+    return measures
+
+
+def _measures_from_info_view(connection: PowerBIConnection, workspace_id: str, dataset_id: str) -> list[dict]:
+    rows = execute_dax_query(connection, workspace_id, dataset_id, "EVALUATE INFO.VIEW.MEASURES()")
+    measures = []
+    for row in rows:
+        name = row.get("[Name]") or row.get("Name")
+        if name:
+            measures.append({"measure_name": name, "table_name": row.get("[Table]") or row.get("Table") or ""})
+    return measures
 
 
 def query_measure_value(

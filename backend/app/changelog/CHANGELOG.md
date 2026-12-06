@@ -12,6 +12,11 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.57.4 - 2026-12-06 - Lista de medidas dos Alertas funciona em mais modelos
+
+- Ao criar ou editar um alerta, a lista de medidas agora também carrega em modelos do Power BI que recusavam a consulta antiga. Se a primeira forma falhar, o portal tenta outra que já traz o nome da tabela.
+- Antes, nesses modelos a lista ficava vazia e o alerta acabava cadastrado só com o rótulo do cartão (por exemplo "Vidas ativas") em vez do nome real da medida, e falhava em toda checagem.
+
 ## 1.57.3 - 2026-12-04 - Troca de imagens na TV sem piscar
 
 - As imagens dos relatórios na TV ficam todas prontas na tela e só muda qual está visível: a troca de um item para outro é direta, sem quadro preto nem "Preparando o relatório".
