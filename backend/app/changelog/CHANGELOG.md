@@ -17,6 +17,7 @@ Toda tag nova precisa de uma seção aqui antes de ser criada.
 - A página Relatórios deixa de ser a diferente: ocupa a largura toda e tem o título no mesmo tamanho e com o mesmo ícone das outras páginas, em vez da coluna estreita centralizada com o título menor.
 - O Chat de IA também passa a usar o título grande com ícone, igual ao das demais páginas.
 - Só muda a aparência; nada muda no que cada página faz.
+- As versões 1.57.5, 1.57.6 e 1.57.7 não chegaram a ser publicadas: a 1.57.5 e a 1.57.6 por um erro do painel da TV, e a 1.57.7 por um teste automático que dependia da data do dia (corrigido). Esta versão traz tudo delas junto: a TV não apaga a tela enquanto o painel está aberto, o ícone ao lado do título das páginas e o padrão de título de todas as páginas.
 
 ![Página Relatórios no mesmo padrão das outras (dados fictícios)](img/relatorios-no-padrao-das-paginas.jpg)
 

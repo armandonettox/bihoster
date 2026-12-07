@@ -1,11 +1,12 @@
 """Pedido de mais tempo de acesso: quem esta fora do horario pede, quem tem a permissao de liberar aprova (por um tempo
 limitado) ou recusa, e a liberacao acaba sozinha."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
 
+from app.core import access_schedule as schedule
 from app.core.email_sender import EmailError
 from app.models.access_extension import AccessExtensionRequest
 from app.models.audit_log import AuditLog
@@ -265,7 +266,9 @@ class TestLista:
     def test_pedido_antigo_ja_decidido_sai_da_lista(self, client, limitada, aprovador, db_session):
         pedido = _pedir(client, limitada).json()
         client.post(f"/access-extensions/{pedido['id']}/deny", json={}, headers=aprovador)
-        db_session.query(AccessExtensionRequest).update({"created_at": datetime.now(timezone.utc) - timedelta(days=30)})
+        # Usa o relogio fixado pela fixture (e o que a rota usa para a janela de 14 dias), nao a data real: com a data real o
+        # teste passava num dia e falhava no outro
+        db_session.query(AccessExtensionRequest).update({"created_at": schedule.now_utc() - timedelta(days=30)})
         db_session.commit()
 
         assert client.get("/access-extensions/", headers=aprovador).json() == []
