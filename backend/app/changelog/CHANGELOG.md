@@ -12,6 +12,11 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.57.5 - 2026-12-07 - TV não apaga a tela nem entra em economia de energia
+
+- Enquanto o painel (`/painel`) está aberto, a TV deixa de apagar a tela ou ligar o protetor de tela por falta de uso. O painel pede ao navegador da TV para manter a tela acesa (Wake Lock) e, de reserva, toca um vídeo mudo, minúsculo e quase invisível em loop, que o webOS entende como "tem algo sendo assistido".
+- Não muda nada na aparência do painel. Para valer, recarregue o `/painel` na TV depois de atualizar o portal.
+
 ## 1.57.4 - 2026-12-06 - Lista de medidas dos Alertas funciona em mais modelos
 
 - Ao criar ou editar um alerta, a lista de medidas agora também carrega em modelos do Power BI que recusavam a consulta antiga. Se a primeira forma falhar, o portal tenta outra que já traz o nome da tabela.
