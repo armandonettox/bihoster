@@ -12,6 +12,11 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.57.7 - 2026-12-07 - Correção do painel da TV que mantém a tela acesa
+
+- Corrige um erro da v1.57.5: em navegadores que não devolvem uma promessa ao tocar o vídeo que mantém a TV acordada, o painel (`/painel`) podia ficar em branco. Agora a falha é ignorada e o painel segue normal.
+- As versões 1.57.5 e 1.57.6 não chegaram a ser publicadas por causa desse erro; esta traz tudo delas junto: a TV não apaga a tela enquanto o painel está aberto e o ícone do módulo ao lado do título das páginas.
+
 ## 1.57.6 - 2026-12-07 - Ícone ao lado do título das páginas
 
 - O título grande de cada página agora tem o ícone do módulo ao lado, o mesmo do menu de módulos: Minha conta, Gerenciar usuários, Coleções, Assinaturas, Alertas, Relatórios, Modo TV, Administração, Auditoria e Analíticos.

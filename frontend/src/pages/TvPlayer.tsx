@@ -164,7 +164,14 @@ function KeepAwake() {
 
     function playVideo() {
       const video = videoRef.current;
-      if (video && video.paused) video.play().catch(() => {});
+      if (!video || !video.paused) return;
+      // Navegador antigo (ou o jsdom dos testes) pode devolver nada em vez de uma promessa: nao pode derrubar a tela
+      try {
+        const result = video.play() as Promise<void> | undefined;
+        if (result && typeof result.catch === "function") result.catch(() => {});
+      } catch {
+        // Sem permissao para tocar agora: tenta de novo na proxima rodada
+      }
     }
 
     function onVisible() {
