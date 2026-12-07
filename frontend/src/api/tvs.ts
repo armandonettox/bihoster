@@ -31,6 +31,8 @@ export interface TvDevice {
   connected_at: string | null;
   last_seen_at: string | null;
   online: boolean;
+  /** O item que o aparelho esta mostrando agora (so com o aparelho em exibicao) */
+  current_item_id?: number | null;
 }
 
 export interface TvItem {
@@ -166,6 +168,21 @@ export async function getTvCode(id: number): Promise<TvCode> {
 
 export async function disconnectTv(id: number): Promise<void> {
   await api.post(`/tvs/${id}/disconnect`);
+}
+
+const previewShots = new Map<string, { version: string; url: string }>();
+
+/** A imagem real de uma pagina de relatorio, para a previa do cadastro. Vem com o login de quem olha e so chega se a pessoa
+ * ve o relatorio (e tem a funcao, se for com RLS); guarda por versao para nao baixar de novo a cada conferencia. */
+export async function fetchTvItemPreview(tvId: number, itemId: number, version: string): Promise<string> {
+  const key = `${tvId}:${itemId}`;
+  const cached = previewShots.get(key);
+  if (cached && cached.version === version) return cached.url;
+  const { data } = await api.get(`/tvs/${tvId}/items/${itemId}/image`, { responseType: "blob" });
+  const url = URL.createObjectURL(data);
+  if (cached) setTimeout(() => URL.revokeObjectURL(cached.url), 60_000);
+  previewShots.set(key, { version, url });
+  return url;
 }
 
 /** Desconecta so um aparelho: ele precisa do codigo de novo, os outros seguem. */

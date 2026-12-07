@@ -620,6 +620,26 @@ class TestConexaoDaTv:
         assert depois["online"] is True and depois["status"] == "live"
         assert depois["online_devices"] == 1 and depois["devices_count"] == 1
 
+    def test_o_sinal_leva_o_item_que_a_tv_mostra_e_o_cadastro_devolve(self, client, db_session, tvs):
+        tv_id = tvs.tv["id"]
+        itens = client.put(
+            f"/tvs/{tv_id}/items",
+            json={"items": [{"kind": "youtube", "seconds": 30, "video_url": "https://youtu.be/dQw4w9WgXcQ"}]},
+            headers=tvs.admin,
+        ).json()["items"]
+        token = self._conectar(client, db_session, tvs).json()["token"]
+        auth = {"Authorization": f"Bearer {token}"}
+
+        assert client.post("/tv-player/heartbeat", headers=auth).status_code == 204  # TV antiga: sem corpo
+        assert client.get(f"/tvs/{tv_id}", headers=tvs.admin).json()["devices"][0]["current_item_id"] is None
+
+        assert client.post("/tv-player/heartbeat", json={"item_id": itens[0]["id"]}, headers=auth).status_code == 204
+        assert client.get(f"/tvs/{tv_id}", headers=tvs.admin).json()["devices"][0]["current_item_id"] == itens[0]["id"]
+
+        # Id que nao e desta TV nao vale
+        client.post("/tv-player/heartbeat", json={"item_id": 999999}, headers=auth)
+        assert client.get(f"/tvs/{tv_id}", headers=tvs.admin).json()["devices"][0]["current_item_id"] is None
+
     def test_sem_sinal_por_mais_de_tres_minutos_a_tv_fica_sem_sinal_mas_nao_nunca_conectada(self, client, db_session, tvs):
         from datetime import datetime, timedelta, timezone
 

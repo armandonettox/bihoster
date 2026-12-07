@@ -375,7 +375,7 @@ describe("TvPlayer - sinal de vida", () => {
     fetchPlaylist.mockResolvedValue({ name: "Recepcao", items: [IMAGEM] });
     abrir();
     await waitFor(() => expect(imagem()).not.toBeNull());
-    expect(sendHeartbeat).toHaveBeenCalledWith("token-guardado");
+    expect(sendHeartbeat.mock.calls[0][0]).toBe("token-guardado");
     const antes = sendHeartbeat.mock.calls.length;
 
     await act(async () => {
@@ -383,6 +383,15 @@ describe("TvPlayer - sinal de vida", () => {
     });
 
     expect(sendHeartbeat.mock.calls.length).toBeGreaterThan(antes);
+  });
+
+  it("o sinal leva o item que esta na tela", async () => {
+    savedTvToken.mockReturnValue("token-guardado");
+    fetchPlaylist.mockResolvedValue({ name: "Recepcao", items: [IMAGEM] });
+    abrir();
+    await waitFor(() => expect(imagem()).not.toBeNull());
+
+    await waitFor(() => expect(sendHeartbeat).toHaveBeenCalledWith("token-guardado", IMAGEM.id));
   });
 
   it("o servidor recusar o sinal (aparelho desconectado) volta para a tela do codigo", async () => {

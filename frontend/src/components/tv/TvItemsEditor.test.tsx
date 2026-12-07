@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as tvsApi from "../../api/tvs";
-import TvItemsEditor, { draftsFromItems, inputsFromDrafts, youtubeIdFromLink, type DraftItem } from "./TvItemsEditor";
+import TvItemsEditor, { draftsFromItems, inputsFromDrafts, itemsFromDrafts, youtubeIdFromLink, type DraftItem } from "./TvItemsEditor";
 
 vi.mock("../../api/tvs", () => ({
   listTvReports: vi.fn(),
@@ -51,6 +51,12 @@ function Editor({
 }
 
 const ordem = () => screen.getAllByRole("listitem").map((li) => li.querySelector("strong")?.textContent);
+
+// Adicionar e um unico botao com uma janela solta: abre e escolhe o tipo
+function adicionar(tipo: RegExp) {
+  fireEvent.click(screen.getByRole("button", { name: /Adicionar$/ }));
+  fireEvent.click(screen.getByRole("menuitem", { name: tipo }));
+}
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -145,7 +151,7 @@ describe("TvItemsEditor - a lista", () => {
 
     expect(screen.queryByLabelText("Subir o item 1")).toBeNull();
     expect(screen.queryByLabelText("Remover o item 1")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Página de relatório/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Adicionar/ })).toBeNull();
     expect((screen.getByLabelText("Segundos do item 1") as HTMLInputElement).disabled).toBe(true);
   });
 
@@ -164,7 +170,7 @@ describe("TvItemsEditor - adicionar", () => {
   it("pagina de relatorio: escolhe o relatorio (agrupado por colecao), a pagina e o tempo", async () => {
     render(<Editor inicial={[]} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Página de relatório/ }));
+    adicionar(/Página de relatório/);
     const relatorio = await screen.findByLabelText("Relatório");
     await waitFor(() => expect(within(relatorio).getAllByRole("option").length).toBeGreaterThan(1));
     expect(within(relatorio).getAllByRole("group").map((g) => g.getAttribute("label"))).toEqual(["Comercial", "Logistica"]);
@@ -186,7 +192,7 @@ describe("TvItemsEditor - adicionar", () => {
     listTvReportPages.mockResolvedValue([{ name: "P1", title: "Resumo" }]);
     render(<Editor inicial={[]} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Página de relatório/ }));
+    adicionar(/Página de relatório/);
     fireEvent.change(await screen.findByLabelText("Relatório"), { target: { value: "7" } });
 
     await waitFor(() => expect((screen.getByLabelText("Página") as HTMLSelectElement).value).toBe("P1"));
@@ -196,7 +202,7 @@ describe("TvItemsEditor - adicionar", () => {
   it("video do YouTube: valida o link, escolhe o som e o tempo", () => {
     render(<Editor inicial={[]} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Vídeo do YouTube/ }));
+    adicionar(/Vídeo do YouTube/);
     fireEvent.change(screen.getByLabelText("Link do vídeo"), { target: { value: "https://exemplo.com/x" } });
     expect(screen.getByText(/não parece ser de um vídeo do YouTube/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Adicionar à lista" }) as HTMLButtonElement).disabled).toBe(true);
@@ -215,7 +221,7 @@ describe("TvItemsEditor - adicionar", () => {
     const mudou = vi.fn();
     render(<Editor inicial={[]} onChange={mudou} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /^.*Imagem$/ }));
+    adicionar(/Imagem/);
     fireEvent.change(screen.getByLabelText("Tempo na tela (segundos)"), { target: { value: "20" } });
     const arquivo = new File(["x"], "capa.png", { type: "image/png" });
     fireEvent.change(screen.getByLabelText(/Imagem \(PNG, JPG, GIF ou WebP/), { target: { files: [arquivo] } });
@@ -229,7 +235,7 @@ describe("TvItemsEditor - adicionar", () => {
     uploadTvImage.mockRejectedValue({ response: { data: { detail: "Formato de imagem nao suportado" } } });
     render(<Editor inicial={[]} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /^.*Imagem$/ }));
+    adicionar(/Imagem/);
     fireEvent.change(screen.getByLabelText(/Imagem \(PNG, JPG, GIF ou WebP/), { target: { files: [new File(["x"], "a.png")] } });
 
     expect(await screen.findByText("Formato de imagem nao suportado")).toBeTruthy();
@@ -240,7 +246,7 @@ describe("TvItemsEditor - adicionar", () => {
 describe("TvItemsEditor - relatorio com RLS", () => {
   async function escolherRelatorio() {
     render(<Editor inicial={[]} />);
-    fireEvent.click(screen.getByRole("button", { name: /Página de relatório/ }));
+    adicionar(/Página de relatório/);
     fireEvent.change(await screen.findByLabelText("Relatório"), { target: { value: "8" } });
     const pagina = await screen.findByLabelText("Página");
     await waitFor(() => expect(within(pagina).getAllByRole("option").length).toBe(3));
@@ -323,7 +329,7 @@ describe("TvItemsEditor - imagem ou ao vivo", () => {
     listTvReportPages.mockResolvedValue([{ name: "P1", title: "Resumo" }]);
     render(<Editor inicial={[]} onChange={mudou} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Página de relatório/ }));
+    adicionar(/Página de relatório/);
     fireEvent.change(await screen.findByLabelText("Relatório"), { target: { value: "7" } });
     await waitFor(() => expect((screen.getByLabelText("Página") as HTMLSelectElement).value).toBe("P1"));
     expect((screen.getByLabelText(/^Como aparece na TV/) as HTMLSelectElement).value).toBe("image");
@@ -338,7 +344,7 @@ describe("TvItemsEditor - imagem ou ao vivo", () => {
     listTvReportPages.mockResolvedValue([{ name: "P1", title: "Resumo" }]);
     render(<Editor inicial={[]} onChange={mudou} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Página de relatório/ }));
+    adicionar(/Página de relatório/);
     fireEvent.change(await screen.findByLabelText("Relatório"), { target: { value: "7" } });
     await waitFor(() => expect((screen.getByLabelText("Página") as HTMLSelectElement).value).toBe("P1"));
     fireEvent.change(screen.getByLabelText(/^Como aparece na TV/), { target: { value: "live" } });
@@ -405,5 +411,29 @@ describe("TvItemsEditor - imagem ou ao vivo", () => {
     expect(screen.queryByRole("button", { name: /Atualizar agora/ })).toBeNull();
     expect((screen.getByLabelText("Como o item 1 aparece na TV") as HTMLSelectElement).disabled).toBe(true);
     expect(screen.getByText(/Imagem atualizada/)).toBeTruthy();
+  });
+});
+
+describe("itemsFromDrafts (a lista em edicao para a previa)", () => {
+  it("item salvo leva o estado da imagem do servidor; item novo recebe id negativo e nao tem imagem", () => {
+    const salvos: tvsApi.TvItem[] = [{ ...ITENS[0], display_mode: "image", image_state: "ready", image_updated_at: "2026-12-07T10:00:00Z" }, ITENS[1]];
+    const drafts = draftsFromItems(salvos);
+    const novo: DraftItem = { ...drafts[1], key: "novo", server_id: null, saved_mode: null, kind: "report_page", report_id: 9, display_mode: "image", title: "Estoque" };
+
+    const itens = itemsFromDrafts([drafts[0], novo], salvos);
+
+    expect(itens[0]).toMatchObject({ id: salvos[0].id, image_state: "ready", image_updated_at: "2026-12-07T10:00:00Z" });
+    expect(itens[1]).toMatchObject({ id: -2, report_name: "Estoque", image_state: null });
+  });
+
+  it("mudar o modo de um item salvo descarta o estado da imagem antiga, e a ordem e o tempo seguem a lista", () => {
+    const salvos: tvsApi.TvItem[] = [{ ...ITENS[0], display_mode: "live", image_state: null }, ITENS[1]];
+    const drafts = draftsFromItems(salvos);
+
+    const itens = itemsFromDrafts([{ ...drafts[1], seconds: 5 }, { ...drafts[0], display_mode: "image" }], salvos);
+
+    expect(itens.map((i) => i.id)).toEqual([salvos[1].id, salvos[0].id]);
+    expect(itens[0].seconds).toBe(5);
+    expect(itens[1].image_state).toBeNull();
   });
 });

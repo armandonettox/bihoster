@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
@@ -124,6 +124,12 @@ class DeviceOut(BaseModel):
     connected_at: Optional[datetime]
     last_seen_at: Optional[datetime]
     online: bool
+    # O item que o aparelho esta mostrando agora (so vale com o aparelho em exibicao; vazio se nao informou)
+    current_item_id: Optional[int] = None
+
+
+class HeartbeatIn(BaseModel):
+    item_id: Optional[int] = None
 
 
 class TvSummary(BaseModel):
@@ -255,6 +261,7 @@ def _device_out(device: TvDevice) -> DeviceOut:
         connected_at=_utc(device.connected_at),
         last_seen_at=_utc(device.last_seen_at),
         online=_seen_recently(device.last_seen_at),
+        current_item_id=device.current_item_id if _seen_recently(device.last_seen_at) else None,
     )
 
 
@@ -585,6 +592,39 @@ def replace_items(tv_id: int, data: ItemsIn, db: Session = Depends(get_db), curr
     return _tv_out(db, tv, level)
 
 
+@router.get("/{tv_id}/items/{item_id}/image")
+def item_image_preview(
+    tv_id: int,
+    item_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """A imagem da pagina de um item, para a previa do cadastro. A imagem pode ter dado de beneficiario, entao so sai para quem
+    ve a TV E tambem ve aquele relatorio (nas regras de sempre, inclusive o horario do relatorio); num item com funcao de
+    RLS, so para quem tem essa mesma funcao no modelo (falha fechada, administrador incluido)."""
+    from app.core.access_catalog import REPORT_VIEW
+    from app.core.access_engine import can_in_report
+    from app.core.report_schedule import ensure_report_open
+
+    _require_level(db, current_user, tv_id, tv_access.VIEW)
+    item = db.query(TvItem).filter(TvItem.id == item_id, TvItem.tv_id == tv_id).first()
+    report = db.query(Report).get(item.report_id) if item is not None and item.report_id else None
+    path = tv_images.image_path(item) if item is not None and tv_images.item_mode(item) == tv_images.MODE_IMAGE else None
+    if report is None or path is None:
+        raise HTTPException(status_code=404, detail="Imagem nao encontrada")
+    if not can_in_report(db, current_user.id, REPORT_VIEW, report):
+        raise HTTPException(status_code=403, detail="Voce nao tem acesso a este relatorio")
+    ensure_report_open(db, current_user, report.id)
+    if item.rls_role:
+        if item.rls_role not in rls_output.roles_held_by(db, current_user, report):
+            raise HTTPException(status_code=403, detail="Este item usa uma funcao de seguranca que voce nao tem")
+        log_action(
+            db, action="rls_output_tv_preview", entity="tv", user_id=current_user.id, entity_id=str(tv_id),
+            details=f"item {item.id}: funcao {item.rls_role}",
+        )
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "private, no-store"})
+
+
 @router.post("/{tv_id}/items/{item_id}/refresh-image", status_code=202)
 def refresh_item_image(tv_id: int, item_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """"Atualizar agora": baixa de novo a imagem da pagina, em segundo plano. A tela acompanha pelo estado do item."""
@@ -757,9 +797,19 @@ def connect(request: Request, data: ConnectIn, db: Session = Depends(get_db)):
 
 
 @player_router.post("/heartbeat", status_code=204)
-def heartbeat(db: Session = Depends(get_db), auth: tuple[Tv, Optional[TvDevice]] = Depends(_device_auth)):
-    """O sinal de vida que a TV manda a cada minuto: e dele que sai "em exibicao agora"."""
-    _mark_seen(db, *auth)
+def heartbeat(
+    payload: Optional[HeartbeatIn] = Body(default=None),
+    db: Session = Depends(get_db),
+    auth: tuple[Tv, Optional[TvDevice]] = Depends(_device_auth),
+):
+    """O sinal de vida que a TV manda a cada minuto: e dele que sai "em exibicao agora". Pode levar o item que a TV
+    esta mostrando (`item_id`), para a previa do cadastro; TV antiga manda sem corpo e segue funcionando."""
+    tv, device = auth
+    if device is not None and payload is not None:
+        shown = payload.item_id
+        # So vale item desta TV: o id de outra TV (ou de um item apagado) vira "nao informado"
+        device.current_item_id = shown if shown is not None and any(i.id == shown for i in tv.items) else None
+    _mark_seen(db, tv, device)
 
 
 @player_router.get("/playlist", response_model=PlaylistOut)

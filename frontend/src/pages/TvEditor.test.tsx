@@ -43,7 +43,6 @@ vi.mock("../components/tv/TvItemsEditor", async () => {
 });
 const showToast = vi.fn();
 vi.mock("../context/ToastContext", () => ({ useToast: () => ({ showToast }) }));
-vi.mock("../utils/clipboard", () => ({ copyText: vi.fn().mockResolvedValue(undefined) }));
 
 const getTv = vi.mocked(tvsApi.getTv);
 const updateTv = vi.mocked(tvsApi.updateTv);
@@ -83,66 +82,85 @@ function abrir(id = "4") {
   );
 }
 
+// Abre o menu de tres pontinhos do topo e escolhe uma opcao (as janelas de acesso, aparelhos e permissoes ficam la)
+function escolherNoMenu(opcao: RegExp) {
+  fireEvent.click(screen.getByRole("button", { name: "Mais opções" }));
+  fireEvent.click(screen.getByRole("button", { name: opcao }));
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
   getTv.mockResolvedValue(TV());
 });
 
 describe("TvEditor - quem pode modificar", () => {
-  it("mostra o nome, o endereco do painel, o codigo, a programacao, as permissoes e o excluir", async () => {
+  it("mostra so o nome e a programacao; o resto fica no menu de tres pontinhos", async () => {
     abrir();
 
-    expect(((await screen.findByLabelText("Nome da TV")) as HTMLInputElement).value).toBe("Recepcao");
-    expect((screen.getByLabelText("Endereço do painel") as HTMLInputElement).value).toBe(`${window.location.origin}/painel`);
-    expect(screen.getByTestId("codigo")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Recepcao" })).toBeTruthy();
     expect(screen.getByTestId("itens").getAttribute("data-readonly")).toBe("false");
-    expect(screen.getByTestId("permissoes")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Excluir a TV/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Trocar o link/ })).toBeNull();
+    expect(screen.queryByLabelText("Endereço do painel")).toBeNull();
+    expect(screen.queryByTestId("codigo")).toBeNull();
+    expect(screen.queryByTestId("permissoes")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Excluir a TV/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Mais opções" }));
+    for (const opcao of [/^Editar/, /Aparelhos conectados/, /Acesso da TV/, /Quem pode acessar/, /Excluir a TV/]) {
+      expect(screen.getByRole("button", { name: opcao })).toBeTruthy();
+    }
   });
 
-  it("o endereco do painel abre em outra aba, de forma segura", async () => {
+  it("Acesso da TV abre uma janela com o codigo e sem o endereco do painel", async () => {
     abrir();
+    await screen.findByRole("heading", { name: "Recepcao" });
 
-    const link = (await screen.findByRole("link", { name: /Abrir em outra aba/ })) as HTMLAnchorElement;
+    escolherNoMenu(/Acesso da TV/);
 
-    expect(link.getAttribute("href")).toBe(`${window.location.origin}/painel`);
-    expect(link.getAttribute("target")).toBe("_blank");
-    expect(link.getAttribute("rel")).toContain("noopener");
+    const janela = within(screen.getByRole("dialog"));
+    expect(janela.getByTestId("codigo")).toBeTruthy();
+    expect(janela.queryByLabelText("Endereço do painel")).toBeNull();
+    expect(janela.getByLabelText(/Tempo de conexão/)).toBeTruthy();
   });
 
-  it("copia o endereco do painel", async () => {
-    const { copyText } = await import("../utils/clipboard");
+  it("Quem pode acessar abre uma janela com as permissoes", async () => {
     abrir();
-    await screen.findByLabelText("Nome da TV");
+    await screen.findByRole("heading", { name: "Recepcao" });
 
-    fireEvent.click(screen.getByRole("button", { name: /Copiar/ }));
+    escolherNoMenu(/Quem pode acessar/);
 
-    await waitFor(() => expect(copyText).toHaveBeenCalledWith(`${window.location.origin}/painel`));
-    expect(showToast).toHaveBeenCalledWith("Endereço do painel copiado.");
+    expect(within(screen.getByRole("dialog")).getByTestId("permissoes")).toBeTruthy();
   });
 
-  it("salva o nome ao sair do campo, e nome vazio volta ao anterior sem chamar o servidor", async () => {
+  it("o nome nao e mais um campo na pagina: Editar abre a janela e o Salvar so aparece quando o nome muda", async () => {
     updateTv.mockResolvedValue(TV({ name: "Sala nova" }));
     abrir();
-    const campo = (await screen.findByLabelText("Nome da TV")) as HTMLInputElement;
+    expect(await screen.findByRole("heading", { name: "Recepcao" })).toBeTruthy();
+    expect(screen.queryByLabelText("Nome da TV")).toBeNull();
+
+    escolherNoMenu(/^Editar/);
+    const janela = within(screen.getByRole("dialog"));
+    const campo = janela.getByLabelText("Nome da TV") as HTMLInputElement;
+    expect(campo.value).toBe("Recepcao");
+    expect(janela.queryByRole("button", { name: "Salvar" })).toBeNull();
 
     fireEvent.change(campo, { target: { value: "   " } });
-    fireEvent.blur(campo);
-    expect(campo.value).toBe("Recepcao");
+    expect(janela.queryByRole("button", { name: "Salvar" })).toBeNull();
     expect(updateTv).not.toHaveBeenCalled();
 
     fireEvent.change(campo, { target: { value: "Sala nova" } });
-    fireEvent.blur(campo);
+    fireEvent.click(janela.getByRole("button", { name: "Salvar" }));
 
     await waitFor(() => expect(updateTv).toHaveBeenCalledWith(4, { name: "Sala nova" }));
     expect(showToast).toHaveBeenCalledWith("Nome da TV salvo.");
+    expect(await screen.findByRole("heading", { name: "Sala nova" })).toBeTruthy();
   });
 
   it("a atualizacao dos dados vem em 'Nao atualizar' e muda para o intervalo escolhido", async () => {
     updateTv.mockResolvedValue(TV({ refresh_minutes: 15 }));
     abrir();
-    const campo = (await screen.findByLabelText(/Atualizar os dados/)) as HTMLSelectElement;
+    await screen.findByRole("heading", { name: "Recepcao" });
+    escolherNoMenu(/Acesso da TV/);
+    const campo = screen.getByLabelText(/Atualizar os dados/) as HTMLSelectElement;
     expect(campo.value).toBe("never");
 
     fireEvent.change(campo, { target: { value: "15" } });
@@ -154,7 +172,9 @@ describe("TvEditor - quem pode modificar", () => {
   it("o tempo de conexao vem com 'Para sempre' marcado e muda para o escolhido", async () => {
     updateTv.mockResolvedValue(TV({ session_hours: 24 }));
     abrir();
-    const campo = (await screen.findByLabelText(/Tempo de conexão/)) as HTMLSelectElement;
+    await screen.findByRole("heading", { name: "Recepcao" });
+    escolherNoMenu(/Acesso da TV/);
+    const campo = screen.getByLabelText(/Tempo de conexão/) as HTMLSelectElement;
     expect(campo.value).toBe("forever");
     expect(within(campo).getAllByRole("option").map((o) => o.textContent)).toContain("Para sempre");
 
@@ -168,7 +188,9 @@ describe("TvEditor - quem pode modificar", () => {
     getTv.mockResolvedValue(TV({ session_hours: 8 }));
     updateTv.mockResolvedValue(TV({ session_hours: null }));
     abrir();
-    const campo = (await screen.findByLabelText(/Tempo de conexão/)) as HTMLSelectElement;
+    await screen.findByRole("heading", { name: "Recepcao" });
+    escolherNoMenu(/Acesso da TV/);
+    const campo = screen.getByLabelText(/Tempo de conexão/) as HTMLSelectElement;
     expect(campo.value).toBe("8");
 
     fireEvent.change(campo, { target: { value: "forever" } });
@@ -179,11 +201,13 @@ describe("TvEditor - quem pode modificar", () => {
   it("desconectar pede confirmacao e so desconecta depois dela", async () => {
     disconnectTv.mockResolvedValue(undefined);
     abrir();
-    await screen.findByLabelText("Nome da TV");
+    await screen.findByRole("heading", { name: "Recepcao" });
+    escolherNoMenu(/Acesso da TV/);
 
     fireEvent.click(screen.getByRole("button", { name: /Desconectar a TV/ }));
     expect(disconnectTv).not.toHaveBeenCalled();
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Desconectar" }));
+    const dialogos = screen.getAllByRole("dialog");
+    fireEvent.click(within(dialogos[dialogos.length - 1]).getByRole("button", { name: "Desconectar" }));
 
     await waitFor(() => expect(disconnectTv).toHaveBeenCalledWith(4));
     expect(showToast).toHaveBeenCalledWith("TV desconectada. Para voltar, ela precisa do código.");
@@ -207,8 +231,10 @@ describe("TvEditor - quem pode modificar", () => {
     abrir();
 
     // O mesmo texto aparece no topo (a TV) e no aparelho que esta em exibicao
-    expect((await screen.findAllByText("Em exibição agora")).length).toBe(2);
-    const lista = screen.getByRole("heading", { name: "Aparelhos conectados" }).closest("section") as HTMLElement;
+    await screen.findByRole("heading", { name: "Recepcao" });
+    escolherNoMenu(/Aparelhos conectados/);
+    expect(screen.getAllByText("Em exibição agora").length).toBe(2);
+    const lista = screen.getByRole("dialog");
     expect(within(lista).getByText("Chrome em Windows")).toBeTruthy();
     expect(within(lista).getByText("Smart TV (Chrome)")).toBeTruthy();
     expect(within(lista).getByText("Sem sinal há 20 min")).toBeTruthy();
@@ -216,8 +242,11 @@ describe("TvEditor - quem pode modificar", () => {
 
   it("sem aparelho conectado avisa em vez de mostrar uma lista vazia", async () => {
     abrir();
+    await screen.findByRole("heading", { name: "Recepcao" });
 
-    expect(await screen.findByText("Nenhum aparelho conectado agora.")).toBeTruthy();
+    escolherNoMenu(/Aparelhos conectados/);
+
+    expect(screen.getByText("Nenhum aparelho conectado agora.")).toBeTruthy();
   });
 
   it("desconectar um aparelho chama so ele e atualiza a lista", async () => {
@@ -227,8 +256,10 @@ describe("TvEditor - quem pode modificar", () => {
     getTv.mockResolvedValue(TV());
     disconnectTvDevice.mockResolvedValue(undefined);
     abrir();
+    await screen.findByRole("heading", { name: "Recepcao" });
+    escolherNoMenu(/Aparelhos conectados/);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Desconectar Chrome em Windows" }));
+    fireEvent.click(screen.getByRole("button", { name: "Desconectar Chrome em Windows" }));
 
     await waitFor(() => expect(disconnectTvDevice).toHaveBeenCalledWith(4, 7));
     expect(await screen.findByText("Nenhum aparelho conectado agora.")).toBeTruthy();
@@ -237,7 +268,7 @@ describe("TvEditor - quem pode modificar", () => {
 
   it("nao existe mais o botao de trocar o link", async () => {
     abrir();
-    await screen.findByLabelText("Nome da TV");
+    await screen.findByRole("heading", { name: "Recepcao" });
 
     expect(screen.queryByRole("button", { name: /Trocar o link/ })).toBeNull();
   });
@@ -245,36 +276,58 @@ describe("TvEditor - quem pode modificar", () => {
   it("excluir pede confirmacao, apaga e volta para a lista", async () => {
     deleteTv.mockResolvedValue(undefined);
     abrir();
-    await screen.findByLabelText("Nome da TV");
+    await screen.findByRole("heading", { name: "Recepcao" });
 
-    fireEvent.click(screen.getByRole("button", { name: /Excluir a TV/ }));
+    escolherNoMenu(/Excluir a TV/);
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Excluir" }));
 
     expect(await screen.findByTestId("lista")).toBeTruthy();
     expect(deleteTv).toHaveBeenCalledWith(4);
   });
 
-  it("a programacao so salva quando mudou, e depois de salvar o botao desliga de novo", async () => {
+  it("o Salvar da programacao so aparece (flutuante) quando algo mudou, e some depois de salvar", async () => {
     replaceTvItems.mockResolvedValue(TV({ items: [{ ...ITEM, id: 2, video_id: "aaaaaaaaaaa" }] }));
     abrir();
-    await screen.findByLabelText("Nome da TV");
-    const salvar = screen.getByRole("button", { name: "Salvar programação" }) as HTMLButtonElement;
-    expect(salvar.disabled).toBe(true);
+    await screen.findByRole("heading", { name: "Recepcao" });
+    expect(screen.queryByRole("button", { name: "Salvar programação" })).toBeNull();
 
     fireEvent.click(screen.getByText("tirar primeiro"));
-    expect(salvar.disabled).toBe(false);
-    expect(screen.getByText("Há mudanças ainda não salvas.")).toBeTruthy();
-    fireEvent.click(salvar);
+    const barra = screen.getByRole("region", { name: "Salvar alterações" });
+    expect(within(barra).getByText("Há mudanças ainda não salvas.")).toBeTruthy();
+    fireEvent.click(within(barra).getByRole("button", { name: "Salvar programação" }));
 
     await waitFor(() => expect(replaceTvItems).toHaveBeenCalledTimes(1));
     expect(replaceTvItems.mock.calls[0][1]).toHaveLength(1);
-    await waitFor(() => expect((screen.getByRole("button", { name: "Salvar programação" }) as HTMLButtonElement).disabled).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Salvar alterações" })).toBeNull());
   });
 
-  it("erro ao salvar a programacao mostra o motivo e mantem as mudancas", async () => {
+  it("a previa acompanha a lista em edicao antes de salvar e volta ao salvo ao descartar", async () => {
+    abrir();
+    await screen.findByRole("heading", { name: "Recepcao" });
+    expect(screen.getByText(/Simulação da programação salva: item 1 de 2/)).toBeTruthy();
+
+    fireEvent.click(screen.getByText("tirar primeiro"));
+
+    expect(screen.getByText(/com as mudanças ainda não salvas\): item 1 de 1/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
+    expect(screen.getByText(/Simulação da programação salva: item 1 de 2/)).toBeTruthy();
+  });
+
+  it("Descartar na barra volta a programacao ao que esta salvo", async () => {
+    abrir();
+    await screen.findByRole("heading", { name: "Recepcao" });
+    fireEvent.click(screen.getByText("tirar primeiro"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
+
+    expect(screen.queryByRole("region", { name: "Salvar alterações" })).toBeNull();
+    expect(replaceTvItems).not.toHaveBeenCalled();
+  });
+
+  it("erro ao salvar a programacao mostra o motivo e mantem as mudancas e a barra", async () => {
     replaceTvItems.mockRejectedValue({ response: { data: { detail: "O relatorio Vendas tem seguranca por linha (RLS) e nao pode passar na TV." } } });
     abrir();
-    await screen.findByLabelText("Nome da TV");
+    await screen.findByRole("heading", { name: "Recepcao" });
     fireEvent.click(screen.getByText("tirar primeiro"));
 
     fireEvent.click(screen.getByRole("button", { name: "Salvar programação" }));
@@ -289,18 +342,23 @@ describe("TvEditor - quem so pode ver", () => {
     getTv.mockResolvedValue(TV({ level: "ver" }));
   });
 
-  it("ve tudo em leitura, abre o painel, ve o codigo e desconecta, mas nao edita nem exclui", async () => {
+  it("ve a programacao em leitura, ve o codigo e desconecta, mas nao edita, nao ve permissoes nem exclui", async () => {
     abrir();
 
     expect(await screen.findByRole("heading", { name: "Recepcao" })).toBeTruthy();
     expect(screen.queryByLabelText("Nome da TV")).toBeNull();
     expect(screen.getByTestId("itens").getAttribute("data-readonly")).toBe("true");
-    expect(screen.getByTestId("codigo")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Abrir em outra aba/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Desconectar a TV/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Excluir a TV/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Salvar programação" })).toBeNull();
-    expect(screen.queryByTestId("permissoes")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Mais opções" }));
+    expect(screen.getByRole("button", { name: /Aparelhos conectados/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Editar/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Quem pode acessar/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Excluir a TV/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Acesso da TV/ }));
+
+    expect(screen.getByTestId("codigo")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Desconectar a TV/ })).toBeTruthy();
     expect((screen.getByLabelText(/Tempo de conexão/) as HTMLSelectElement).disabled).toBe(true);
   });
 });
@@ -366,8 +424,11 @@ describe("TvEditor - imagens dos relatorios", () => {
 
   it("explica que Atualizar os dados e dos itens ao vivo", async () => {
     abrir();
+    await screen.findByRole("heading", { name: "Recepcao" });
 
-    expect(await screen.findByText(/relatórios ao vivo buscam os dados novos/)).toBeTruthy();
+    escolherNoMenu(/Acesso da TV/);
+
+    expect(screen.getByText(/relatórios ao vivo buscam os dados novos/)).toBeTruthy();
     expect(screen.getByText(/itens em imagem se atualizam sozinhos/)).toBeTruthy();
   });
 });

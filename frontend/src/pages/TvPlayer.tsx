@@ -42,6 +42,8 @@ export default function TvPlayer() {
   const [token, setToken] = useState<string | null>(null);
   const [playlist, setPlaylist] = useState<Playlist | null>(null);
   const [reason, setReason] = useState<Reason>(null);
+  // O item que esta na tela agora (vai junto com o sinal de vida)
+  const [shownItemId, setShownItemId] = useState<number | null>(null);
 
   const askForCode = useCallback((why: Reason) => {
     forgetTvToken();
@@ -85,18 +87,19 @@ export default function TvPlayer() {
     };
   }, [askForCode]);
 
-  // O sinal de vida: sem ele o portal nao sabe que a TV esta em exibicao. Falha de rede nao derruba a tela
+  // O sinal de vida: sem ele o portal nao sabe que a TV esta em exibicao. Sai ao entrar, a cada troca de item (para a
+  // previa do cadastro acompanhar) e de minuto em minuto. Falha de rede nao derruba a tela
   useEffect(() => {
     if (phase !== "playing" || !token) return;
     const send = () => {
-      sendHeartbeat(token).catch((err: any) => {
+      sendHeartbeat(token, shownItemId).catch((err: any) => {
         if (err?.response?.status === 401) askForCode("ended");
       });
     };
     send();
     const timer = setInterval(send, HEARTBEAT_MS);
     return () => clearInterval(timer);
-  }, [phase, token, askForCode]);
+  }, [phase, token, shownItemId, askForCode]);
 
   // Uma TV fica ligada por dias: confere a lista de tempos em tempos, sem mexer na tela se nada mudou
   useEffect(() => {
@@ -136,7 +139,7 @@ export default function TvPlayer() {
   return (
     <NoWorkspaceProvider>
       <KeepAwake />
-      <Rotation token={token} items={playlist.items} refreshMinutes={playlist.refresh_minutes ?? null} onExpired={() => askForCode("ended")} />
+      <Rotation token={token} items={playlist.items} refreshMinutes={playlist.refresh_minutes ?? null} onExpired={() => askForCode("ended")} onShown={setShownItemId} />
     </NoWorkspaceProvider>
   );
 }
@@ -256,7 +259,7 @@ function CodeScreen({ reason, onConnected }: { reason: Reason; onConnected: (tok
 }
 
 /** Passa os itens um a um, cada um pelo seu tempo, e volta ao primeiro no fim. As setas trocam de item e o espaco pausa. */
-function Rotation({ token, items, refreshMinutes, onExpired }: { token: string; items: PlayerItem[]; refreshMinutes: number | null; onExpired: () => void }) {
+function Rotation({ token, items, refreshMinutes, onExpired, onShown }: { token: string; items: PlayerItem[]; refreshMinutes: number | null; onExpired: () => void; onShown: (itemId: number | null) => void }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [epoch, setEpoch] = useState(0);
@@ -264,7 +267,15 @@ function Rotation({ token, items, refreshMinutes, onExpired }: { token: string; 
   const current = count > 0 ? items[index % count] : null;
   const onExpiredRef = useRef(onExpired);
   onExpiredRef.current = onExpired;
+  // Funcao estavel: uma nova a cada render refazia o download das imagens toda vez que a tela atualizava
+  const expire = useCallback(() => onExpiredRef.current(), []);
   const embedRef = useRef<ReportEmbedHandle>(null);
+
+  // Avisa qual item esta na tela (o sinal de vida leva isso ao portal)
+  const currentId = current?.id ?? null;
+  useEffect(() => {
+    onShown(currentId);
+  }, [currentId, onShown]);
 
   // Atualiza os dados do relatorio que esta na tela de tempos em tempos, sem recarregar a pagina
   useEffect(() => {
@@ -329,7 +340,7 @@ function Rotation({ token, items, refreshMinutes, onExpired }: { token: string; 
         {/* As imagens de relatorio ficam todas montadas e ja decodificadas: trocar de item so muda qual esta visivel, entao nao
             ha tela vazia nem espera entre uma e outra */}
         {items.filter(isImageReport).map((it) => (
-          <ReportImage key={it.id} token={token} item={it} active={it.id === current.id} onExpired={() => onExpiredRef.current()} />
+          <ReportImage key={it.id} token={token} item={it} active={it.id === current.id} onExpired={expire} />
         ))}
         {/* Paginas seguidas do mesmo relatorio ficam no mesmo embed: so a pagina troca, o relatorio nao recarrega */}
         <ItemView
@@ -337,7 +348,7 @@ function Rotation({ token, items, refreshMinutes, onExpired }: { token: string; 
           token={token}
           item={current}
           embedRef={embedRef}
-          onExpired={() => onExpiredRef.current()}
+          onExpired={expire}
         />
       </div>
     </div>

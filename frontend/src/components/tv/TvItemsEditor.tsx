@@ -74,6 +74,31 @@ export function draftsFromItems(items: TvItem[]): DraftItem[] {
   }));
 }
 
+/** A lista em edicao no formato dos itens do servidor, para a previa mostrar o que a TV vai passar depois de salvar. Item que ja
+ * existe leva o estado da imagem dele; item novo (id negativo) ainda nao tem imagem baixada. */
+export function itemsFromDrafts(drafts: DraftItem[], serverItems: TvItem[]): TvItem[] {
+  return drafts.map((d, index) => {
+    const server = d.server_id != null ? serverItems.find((s) => s.id === d.server_id) : undefined;
+    const sameMode = server !== undefined && d.display_mode === d.saved_mode;
+    return {
+      id: d.server_id ?? -(index + 1),
+      kind: d.kind,
+      seconds: d.seconds,
+      report_id: d.report_id,
+      report_name: server?.report_name ?? (d.kind === "report_page" ? d.title : null),
+      collection_name: server?.collection_name ?? null,
+      page_name: d.page_name,
+      image_url: d.image_url,
+      video_id: d.video_id,
+      sound: d.sound,
+      rls_role: d.rls_role ?? null,
+      display_mode: d.display_mode ?? null,
+      image_state: sameMode ? server.image_state : null,
+      image_updated_at: sameMode ? server.image_updated_at : null,
+    };
+  });
+}
+
 export function inputsFromDrafts(drafts: DraftItem[]): TvItemInput[] {
   return drafts.map((d) => ({
     kind: d.kind,
@@ -114,6 +139,7 @@ export default function TvItemsEditor({
   readOnly,
   serverItems = [],
   onRefreshImage,
+  liveItemId = null,
 }: {
   tvId: number;
   items: DraftItem[];
@@ -123,8 +149,34 @@ export default function TvItemsEditor({
   serverItems?: TvItem[];
   /** "Atualizar agora" de um item ja salvo */
   onRefreshImage?: (serverId: number) => void;
+  /** O item que uma TV esta mostrando agora (destaca na lista) */
+  liveItemId?: number | null;
 }) {
   const [adding, setAdding] = useState<Adding>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const addMenuRef = useRef<HTMLDivElement>(null);
+
+  // O menu de adicionar e uma janela solta: fecha com Esc ou clicando fora
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onClickOutside(event: MouseEvent) {
+      if (addMenuRef.current && !addMenuRef.current.contains(event.target as Node)) setMenuOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenuOpen(false);
+    }
+    document.addEventListener("mousedown", onClickOutside);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onClickOutside);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
+
+  function chooseToAdd(kind: Exclude<Adding, null>) {
+    setMenuOpen(false);
+    setAdding(adding === kind ? null : kind);
+  }
 
   function move(index: number, delta: -1 | 1) {
     const target = index + delta;
@@ -148,7 +200,7 @@ export default function TvItemsEditor({
         <>
           <ol className="tv-item-list">
             {items.map((item, index) => (
-              <li key={item.key} className="tv-item">
+              <li key={item.key} className={item.server_id != null && item.server_id === liveItemId ? "tv-item tv-item-live" : "tv-item"}>
                 <span className="tv-item-position">{index + 1}</span>
                 <span className="tv-item-thumb" aria-hidden="true">
                   {item.kind === "image" && item.image_url ? (
@@ -160,7 +212,10 @@ export default function TvItemsEditor({
                   )}
                 </span>
                 <span className="tv-item-text">
-                  <strong>{item.title}</strong>
+                  <strong>
+                    {item.title}
+                    {item.server_id != null && item.server_id === liveItemId && <span className="tv-item-live-badge">Na TV agora</span>}
+                  </strong>
                   {item.subtitle && <small>{item.subtitle}</small>}
                   {item.kind === "report_page" && (
                     <span className="tv-item-mode">
@@ -229,16 +284,32 @@ export default function TvItemsEditor({
 
       {!readOnly && (
         <div className="tv-add">
-          <div className="tv-add-buttons">
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAdding(adding === "report" ? null : "report")}>
-              <MenuIcon name="bar_chart" /> Página de relatório
+          <div className="tv-add-menu" ref={addMenuRef}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(!menuOpen)}
+            >
+              <MenuIcon name="add" /> Adicionar
             </button>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAdding(adding === "image" ? null : "image")}>
-              <MenuIcon name="image" /> Imagem
-            </button>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAdding(adding === "youtube" ? null : "youtube")}>
-              <MenuIcon name="smart_display" /> Vídeo do YouTube
-            </button>
+            {menuOpen && (
+              <div className="tv-add-dropdown" role="menu">
+                <button type="button" role="menuitem" className="kebab-menu-item kebab-menu-item-with-icon" onClick={() => chooseToAdd("report")}>
+                  <MenuIcon name="bar_chart" />
+                  Página de relatório
+                </button>
+                <button type="button" role="menuitem" className="kebab-menu-item kebab-menu-item-with-icon" onClick={() => chooseToAdd("image")}>
+                  <MenuIcon name="image" />
+                  Imagem
+                </button>
+                <button type="button" role="menuitem" className="kebab-menu-item kebab-menu-item-with-icon" onClick={() => chooseToAdd("youtube")}>
+                  <MenuIcon name="smart_display" />
+                  Vídeo do YouTube
+                </button>
+              </div>
+            )}
           </div>
           {adding === "report" && (
             <AddReport

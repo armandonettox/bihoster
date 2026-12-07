@@ -12,6 +12,26 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.58.0 - 2026-12-07 - Modo TV com prévia da transmissão e página mais limpa
+
+- **Prévia da TV** no topo da página de cada TV, numa tela 16:9 que ocupa a largura da página. Tem dois modos:
+  - **Simulação:** passa os itens da programação na ordem e no tempo de cada um, como a TV faria, mesmo sem nenhuma TV conectada. Acompanha o que você está editando antes de salvar (ordem, tempo, itens removidos e novos) e tem botões para voltar, pausar e avançar.
+  - **Ao vivo na TV:** mostra o item que uma TV conectada está exibindo agora, e a lista da programação marca esse item com "Na TV agora". Com mais de um aparelho conectado, você escolhe qual acompanhar.
+- A prévia mostra a **imagem real** das páginas de relatório em modo imagem, mas só para quem também tem acesso ao relatório (e, nos itens com segurança por linha, a mesma função de segurança). Cada visualização de item com segurança por linha fica registrada na Auditoria.
+- A TV passa a avisar qual item está mostrando junto com o sinal que já mandava a cada minuto. TVs com a versão antiga do painel continuam funcionando; só não aparecem no "Ao vivo" até recarregarem o `/painel`.
+- A página da TV ficou mais limpa: o endereço do `/painel` saiu da página, e o nome, o código de acesso, os aparelhos conectados, quem pode acessar e excluir a TV ficam no menu de três pontinhos do topo, em janelas.
+- O botão **Salvar programação** deixa de ficar parado na página: uma barra flutuante no rodapé só aparece quando há algo para salvar, com as opções Descartar e Salvar. Esse passa a ser o padrão para as telas do sistema, que vão migrando aos poucos.
+- Os três botões de adicionar (página de relatório, imagem e vídeo do YouTube) viraram um só, **+ Adicionar**, com as três opções numa janela.
+- Correção no painel da TV: as imagens de relatório deixam de ser baixadas de novo a cada troca de item.
+
+![Prévia ao vivo: o que a TV conectada está mostrando (dados fictícios)](img/tv-previa-ao-vivo.jpg)
+
+![Prévia em simulação, com os botões de voltar, pausar e avançar (dados fictícios)](img/tv-previa-simulacao.jpg)
+
+![Menu de três pontinhos da TV com Editar, Aparelhos conectados, Acesso, Quem pode acessar e Excluir (dados fictícios)](img/tv-menu-de-opcoes.jpg)
+
+![Barra de salvar flutuante e o botão + Adicionar com as três opções (dados fictícios)](img/tv-adicionar-e-salvar.jpg)
+
 ## 1.57.8 - 2026-12-07 - Todas as páginas com o mesmo padrão de título
 
 - A página Relatórios deixa de ser a diferente: ocupa a largura toda e tem o título no mesmo tamanho e com o mesmo ícone das outras páginas, em vez da coluna estreita centralizada com o título menor.

@@ -234,11 +234,18 @@ def shot_tv_list_status(page):
     page.wait_for_timeout(1200)
 
 
+def _open_tv_menu_option(page, option):
+    """Abre o menu de tres pontinhos do topo da TV e escolhe uma opcao (acesso, aparelhos e permissoes ficam em janelas)."""
+    page.get_by_role("button", name="Mais opções").click()
+    page.get_by_role("button", name=option).click()
+    page.get_by_role("dialog").wait_for()
+
+
 def shot_tv_devices(page):
     _make_tvs()
     page.goto(WEB + f"/tv/{_tv_ids['recepcao']}")
-    page.get_by_role("heading", name="Aparelhos conectados").wait_for()
-    page.get_by_role("heading", name="Aparelhos conectados").scroll_into_view_if_needed()
+    page.get_by_role("heading", name="Prévia da TV").wait_for()
+    _open_tv_menu_option(page, "Aparelhos conectados")
     page.wait_for_timeout(1500)
 
 
@@ -321,6 +328,58 @@ def shot_tv_images_player(page):
     page.wait_for_timeout(1500)
 
 
+_tv_live = {}
+
+
+def _make_tv_live():
+    """A TV das imagens com um aparelho em exibicao, que informa qual item esta mostrando (o primeiro, uma pagina em imagem)."""
+    _make_tv_images()
+    if _tv_live:
+        return
+    token = _admin_token()
+    tv_id = _tv_image_state["id"]
+    detail = _api("GET", f"/tvs/{tv_id}", token=token)
+    code = _api("GET", f"/tvs/{tv_id}/code", token=token)["code"]
+    connected = _api("POST", "/tv-player/connect", {"code": code}, headers={"User-Agent": SMART_TV})
+    _api("POST", "/tv-player/heartbeat", {"item_id": detail["items"][0]["id"]}, token=connected["token"])
+    _tv_live["token"] = connected["token"]
+
+
+def _open_tv_editor_with_preview(page):
+    _make_tv_live()
+    page.goto(WEB + f"/tv/{_tv_image_state['id']}")
+    page.get_by_role("heading", name="Prévia da TV").wait_for()
+
+
+def shot_tv_preview_live(page):
+    _open_tv_editor_with_preview(page)
+    page.wait_for_selector(".tv-preview-media")
+    page.wait_for_timeout(1500)
+
+
+def shot_tv_preview_simulation(page):
+    _open_tv_editor_with_preview(page)
+    page.get_by_role("button", name="Simulação").click()
+    page.wait_for_selector(".tv-preview-media")
+    page.wait_for_timeout(1500)
+
+
+def shot_tv_menu(page):
+    _open_tv_editor_with_preview(page)
+    page.get_by_role("button", name="Mais opções").click()
+    page.wait_for_timeout(600)
+
+
+def shot_tv_add_and_save(page):
+    """A lista com uma mudanca ainda nao salva: aparece a barra de salvar flutuante, e o menu do + Adicionar aberto."""
+    _open_tv_editor_with_preview(page)
+    page.get_by_label("Segundos do item 1").fill("15")
+    page.get_by_role("button", name="Adicionar", exact=True).click()
+    page.get_by_role("heading", name="Programação").evaluate("el => el.scrollIntoView({block: 'start'})")
+    page.wait_for_selector(".floating-save-bar")
+    page.wait_for_timeout(800)
+
+
 def shot_cache_tv_images(page):
     _open_admin(page, "Cache e capacidade")
     page.get_by_role("button", name="Editar Imagens da TV").click()
@@ -392,6 +451,10 @@ SHOTS = [
     ("cache-imagens-da-tv", "1.57.1", (1280, 800), shot_cache_tv_images),
     ("titulos-com-icones", "1.57.6", (1280, 520), shot_title_icons),
     ("relatorios-no-padrao-das-paginas", "1.57.8", (1280, 520), shot_titles_standard),
+    ("tv-previa-ao-vivo", "1.58.0", (1280, 960), shot_tv_preview_live),
+    ("tv-previa-simulacao", "1.58.0", (1280, 960), shot_tv_preview_simulation),
+    ("tv-menu-de-opcoes", "1.58.0", (1280, 560), shot_tv_menu),
+    ("tv-adicionar-e-salvar", "1.58.0", (1280, 760), shot_tv_add_and_save),
 ]
 
 

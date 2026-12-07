@@ -45,6 +45,9 @@ class TvDevice(Base):
     label = Column(String, nullable=False, default="")
     connected_at = Column(DateTime(timezone=True), server_default=func.now())
     last_seen_at = Column(DateTime(timezone=True), nullable=True)
+    # O item que o aparelho mostrava no ultimo sinal (sem chave estrangeira: o item pode ser apagado ao editar a lista).
+    # Coluna nova e nullable: o ensure_schema_up_to_date() a cria em instalacao que ja roda.
+    current_item_id = Column(Integer, nullable=True)
 
     tv = relationship("Tv", back_populates="devices")
 

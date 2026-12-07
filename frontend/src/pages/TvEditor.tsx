@@ -8,24 +8,28 @@ import {
   getTv,
   refreshTvItemImage,
   replaceTvItems,
-  tvPanelUrl,
   updateTv,
   type TvDetail,
 } from "../api/tvs";
 import ConfirmDialog from "../components/ConfirmDialog";
+import KebabMenu from "../components/KebabMenu";
 import MenuIcon from "../components/MenuIcon";
+import FloatingSaveBar from "../components/FloatingSaveBar";
+import Modal from "../components/Modal";
 import PageLoading from "../components/PageLoading";
 import TvCodePanel from "../components/tv/TvCodePanel";
 import TvGrantsEditor from "../components/tv/TvGrantsEditor";
-import TvItemsEditor, { draftsFromItems, inputsFromDrafts, type DraftItem } from "../components/tv/TvItemsEditor";
+import TvPreview from "../components/tv/TvPreview";
+import TvItemsEditor, { draftsFromItems, inputsFromDrafts, itemsFromDrafts, type DraftItem } from "../components/tv/TvItemsEditor";
 import { useToast } from "../context/ToastContext";
-import { copyText } from "../utils/clipboard";
 import { formatAgo, REFRESH_OPTIONS, refreshLabel, SESSION_OPTIONS, sessionLabel, tvStatusText } from "../utils/tvTime";
 
 type Confirm = "disconnect" | "delete" | null;
+// Janelas abertas pelo menu de tres pontinhos do topo
+type Panel = "access" | "devices" | "grants" | "edit" | null;
 
 // De quanto em quanto tempo a tela confere quem esta usando a TV (o aparelho manda sinal a cada minuto)
-const STATUS_REFRESH_MS = 30 * 1000;
+const STATUS_REFRESH_MS = 10 * 1000;
 
 /** Do que o servidor devolveu, so o que muda sozinho (o estado de uso e os aparelhos); o resto fica como esta. */
 function withFreshStatus(current: TvDetail, fresh: TvDetail): TvDetail {
@@ -41,8 +45,8 @@ function withFreshStatus(current: TvDetail, fresh: TvDetail): TvDetail {
   };
 }
 
-/** Uma TV: o acesso (endereco do painel, codigo, tempo de conexao e aparelhos conectados), a programacao e quem pode
- * acessar. Quem so pode ver a TV enxerga tudo em leitura, e ainda abre o painel, ve o codigo e desconecta a TV ou um aparelho. */
+/** Uma TV: a programacao na pagina; o acesso (codigo e tempo de conexao), os aparelhos conectados e quem pode acessar
+ * ficam no menu de tres pontinhos do topo, em janelas. Quem so pode ver a TV enxerga tudo em leitura, e ainda abre o painel, ve o codigo e desconecta a TV ou um aparelho. */
 export default function TvEditor() {
   const { tvId } = useParams();
   const id = Number(tvId);
@@ -50,15 +54,15 @@ export default function TvEditor() {
   const { showToast } = useToast();
   const [tv, setTv] = useState<TvDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [name, setName] = useState("");
+  const [nameDraft, setNameDraft] = useState("");
   const [drafts, setDrafts] = useState<DraftItem[]>([]);
   const [savedItems, setSavedItems] = useState("");
   const [savingItems, setSavingItems] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
+  const [panel, setPanel] = useState<Panel>(null);
 
   const apply = useCallback((detail: TvDetail) => {
     setTv(detail);
-    setName(detail.name);
     const fresh = draftsFromItems(detail.items);
     setDrafts(fresh);
     setSavedItems(JSON.stringify(inputsFromDrafts(fresh)));
@@ -98,21 +102,18 @@ export default function TvEditor() {
   if (!tv) return <PageLoading />;
 
   const canEdit = tv.level === "modificar";
-  const link = tvPanelUrl();
+  // O item que algum aparelho em exibicao mostra agora (destaca na lista)
+  const liveItemId = tv.devices.find((d) => d.online && d.current_item_id != null)?.current_item_id ?? null;
 
   async function saveName() {
-    const trimmed = name.trim();
-    if (!trimmed || trimmed === tv!.name) {
-      setName(tv!.name);
-      return;
-    }
+    const trimmed = nameDraft.trim();
+    if (!trimmed || trimmed === tv!.name) return;
     try {
       const detail = await updateTv(id, { name: trimmed });
       setTv((current) => (current ? { ...current, name: detail.name } : current));
-      setName(detail.name);
+      setPanel(null);
       showToast("Nome da TV salvo.");
     } catch (err) {
-      setName(tv!.name);
       showToast(extractErrorMessage(err) || "Não foi possível salvar o nome.", "error");
     }
   }
@@ -136,15 +137,6 @@ export default function TvEditor() {
       showToast("Tempo de conexão salvo.");
     } catch (err) {
       showToast(extractErrorMessage(err) || "Não foi possível salvar o tempo de conexao.", "error");
-    }
-  }
-
-  async function copyLink() {
-    try {
-      await copyText(link);
-      showToast("Endereço do painel copiado.");
-    } catch {
-      showToast("Não foi possível copiar. Selecione o endereço e copie na mão.", "error");
     }
   }
 
@@ -225,146 +217,215 @@ export default function TvEditor() {
         <Link to="/tv" className="tv-back">
           <MenuIcon name="arrow_back" /> Modo TV
         </Link>
-        {canEdit ? (
-          <input
-            className="input tv-name-input"
-            value={name}
-            maxLength={120}
-            aria-label="Nome da TV"
-            onChange={(e) => setName(e.target.value)}
-            onBlur={saveName}
-            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-          />
-        ) : (
-          <h1>{tv.name}</h1>
-        )}
-        <p className={`tv-status tv-status-${tv.status}`}>{tvStatusText(tv)}</p>
+        <div className="tv-head-row">
+          <div className="tv-head-title">
+            <h1>{tv.name}</h1>
+            <p className={`tv-status tv-status-${tv.status}`}>{tvStatusText(tv)}</p>
+          </div>
+          <KebabMenu floating>
+            {(close) => (
+              <>
+                {canEdit && (
+                  <button
+                    className="kebab-menu-item kebab-menu-item-with-icon"
+                    onClick={() => {
+                      close();
+                      setNameDraft(tv.name);
+                      setPanel("edit");
+                    }}
+                  >
+                    <MenuIcon name="edit" />
+                    Editar
+                  </button>
+                )}
+                <button
+                  className="kebab-menu-item kebab-menu-item-with-icon"
+                  onClick={() => {
+                    close();
+                    setPanel("devices");
+                  }}
+                >
+                  <MenuIcon name="devices" />
+                  Aparelhos conectados
+                </button>
+                <button
+                  className="kebab-menu-item kebab-menu-item-with-icon"
+                  onClick={() => {
+                    close();
+                    setPanel("access");
+                  }}
+                >
+                  <MenuIcon name="key" />
+                  Acesso da TV
+                </button>
+                {canEdit && (
+                  <button
+                    className="kebab-menu-item kebab-menu-item-with-icon"
+                    onClick={() => {
+                      close();
+                      setPanel("grants");
+                    }}
+                  >
+                    <MenuIcon name="group" />
+                    Quem pode acessar
+                  </button>
+                )}
+                {canEdit && (
+                  <button
+                    className="kebab-menu-item kebab-menu-item-with-icon kebab-menu-item-danger"
+                    onClick={() => {
+                      close();
+                      setConfirm("delete");
+                    }}
+                  >
+                    <MenuIcon name="delete" />
+                    Excluir a TV
+                  </button>
+                )}
+              </>
+            )}
+          </KebabMenu>
+        </div>
       </div>
 
-      <section className="card tv-section">
-        <h2>Acesso da TV</h2>
-        <p className="tv-muted">
-          Abra o endereço abaixo na TV (ou no navegador dela) e digite o código que aparece aqui: é o código que diz de qual TV se trata. O código muda com o tempo.
-          Depois de digitado, a TV fica conectada pelo tempo escolhido abaixo.
-        </p>
-        <div className="tv-link-row">
-          <input className="input" readOnly value={link} aria-label="Endereço do painel" onFocus={(e) => e.currentTarget.select()} />
-          <button type="button" className="btn btn-secondary btn-sm" onClick={copyLink}>
-            <MenuIcon name="content_copy" /> Copiar
-          </button>
-          <a className="btn btn-secondary btn-sm" href={link} target="_blank" rel="noopener noreferrer">
-            <MenuIcon name="open_in_new" /> Abrir em outra aba
-          </a>
-        </div>
-        <div className="tv-access-grid">
-          <div>
-            <span className="tv-label">Código de acesso</span>
-            <TvCodePanel tvId={id} />
-          </div>
-          <label className="tv-field">
-            <span className="tv-label">Tempo de conexão</span>
-            <select
-              className="input"
-              value={tv.session_hours === null ? "forever" : String(tv.session_hours)}
-              disabled={!canEdit}
-              onChange={(e) => changeSession(e.target.value)}
-            >
-              {SESSION_OPTIONS.map((option) => (
-                <option key={option.label} value={option.hours === null ? "forever" : String(option.hours)}>
-                  {option.label}
-                </option>
-              ))}
-              {tv.session_hours !== null && !SESSION_OPTIONS.some((o) => o.hours === tv.session_hours) && (
-                <option value={String(tv.session_hours)}>{sessionLabel(tv.session_hours)}</option>
-              )}
-            </select>
-            <small className="tv-muted">Depois desse tempo a TV pede o código de novo. Toda nova conexão sempre pede o código.</small>
-          </label>
-          <label className="tv-field">
-            <span className="tv-label">Atualizar os dados</span>
-            <select
-              className="input"
-              value={tv.refresh_minutes === null ? "never" : String(tv.refresh_minutes)}
-              disabled={!canEdit}
-              onChange={(e) => changeRefresh(e.target.value)}
-            >
-              {REFRESH_OPTIONS.map((option) => (
-                <option key={option.label} value={option.minutes === null ? "never" : String(option.minutes)}>
-                  {option.label}
-                </option>
-              ))}
-              {tv.refresh_minutes !== null && !REFRESH_OPTIONS.some((o) => o.minutes === tv.refresh_minutes) && (
-                <option value={String(tv.refresh_minutes)}>{refreshLabel(tv.refresh_minutes)}</option>
-              )}
-            </select>
-            <small className="tv-muted">
-              De quanto em quanto tempo os relatórios ao vivo buscam os dados novos, sem recarregar a página. Os itens em imagem se atualizam sozinhos quando o relatório atualiza no Power BI.
-            </small>
-          </label>
-        </div>
-        <div className="tv-actions">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirm("disconnect")}>
-            <MenuIcon name="link_off" /> Desconectar a TV
-          </button>
-        </div>
-      </section>
-
-      <section className="card tv-section">
-        <h2>Aparelhos conectados</h2>
-        <p className="tv-muted">
-          Cada vez que alguém digita o código no /painel, o aparelho aparece aqui. Ele manda um sinal por minuto: sem sinal por 3 minutos, deixa de contar como em exibição.
-        </p>
-        {tv.devices.length === 0 ? (
-          <p className="tv-muted">Nenhum aparelho conectado agora.</p>
-        ) : (
-          <ul className="tv-devices">
-            {tv.devices.map((device) => (
-              <li key={device.id} className="tv-device">
-                <span className="tv-device-text">
-                  <strong>{device.label}</strong>
-                  <small className={device.online ? "tv-status tv-status-live" : "tv-status tv-status-silent"}>
-                    {device.online ? "Em exibição agora" : `Sem sinal ${formatAgo(device.last_seen_at)}`}
-                  </small>
-                  {device.connected_at && <small>Conectado {formatAgo(device.connected_at)}</small>}
-                </span>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => disconnectDevice(device.id)} aria-label={`Desconectar ${device.label}`}>
-                  <MenuIcon name="link_off" /> Desconectar
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <TvPreview tvId={id} items={tv.items} devices={tv.devices} draftItems={itemsDirty ? itemsFromDrafts(drafts, tv.items) : undefined} />
 
       <section className="card tv-section">
         <h2>Programação</h2>
         <p className="tv-muted">A TV passa os itens nesta ordem, cada um pelo tempo definido, e volta ao primeiro no fim. A TV confere mudanças a cada poucos minutos.</p>
-        <TvItemsEditor tvId={id} items={drafts} onChange={setDrafts} readOnly={!canEdit} serverItems={tv.items} onRefreshImage={refreshImage} />
-        {canEdit && (
-          <div className="tv-actions">
-            <button type="button" className="btn btn-primary btn-sm" onClick={saveItems} disabled={!itemsDirty || savingItems}>
-              {savingItems ? "Salvando..." : "Salvar programação"}
-            </button>
-            {itemsDirty && <span className="tv-muted">Há mudanças ainda não salvas.</span>}
-          </div>
-        )}
+        <TvItemsEditor tvId={id} items={drafts} onChange={setDrafts} readOnly={!canEdit} serverItems={tv.items} onRefreshImage={refreshImage} liveItemId={liveItemId} />
       </section>
 
       {canEdit && (
-        <section className="card tv-section">
-          <h2>Quem pode acessar</h2>
-          <TvGrantsEditor tvId={id} />
-        </section>
+        <FloatingSaveBar
+          visible={itemsDirty}
+          saving={savingItems}
+          onSave={saveItems}
+          onDiscard={() => setDrafts(draftsFromItems(tv.items))}
+          saveLabel="Salvar programação"
+        />
       )}
 
-      {canEdit && (
-        <section className="card tv-section">
-          <h2>Excluir a TV</h2>
-          <p className="tv-muted">Apaga a TV, a programação e as permissões, e desconecta a TV.</p>
-          <button type="button" className="btn btn-danger btn-sm" onClick={() => setConfirm("delete")}>
-            <MenuIcon name="delete" /> Excluir a TV
-          </button>
-        </section>
+      {panel === "edit" && canEdit && (
+        <Modal title="Editar a TV" onClose={() => setPanel(null)}>
+          <form
+            className="tv-modal-stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveName();
+            }}
+          >
+            <label className="tv-field">
+              <span className="tv-label">Nome da TV</span>
+              <input className="input" value={nameDraft} maxLength={120} onChange={(e) => setNameDraft(e.target.value)} autoFocus />
+            </label>
+            {nameDraft.trim() !== "" && nameDraft.trim() !== tv.name && (
+              <div className="tv-actions">
+                <button type="submit" className="btn btn-primary btn-sm">
+                  Salvar
+                </button>
+              </div>
+            )}
+          </form>
+        </Modal>
+      )}
+
+      {panel === "access" && (
+        <Modal title="Acesso da TV" onClose={() => setPanel(null)}>
+          <div className="tv-modal-stack">
+            <p className="tv-muted">
+              Abra o /painel na TV (ou no navegador dela) e digite o código abaixo: é ele que diz de qual TV se trata. O código muda com o tempo.
+              Depois de digitado, a TV fica conectada pelo tempo escolhido.
+            </p>
+            <div className="tv-access-grid">
+              <div>
+                <span className="tv-label">Código de acesso</span>
+                <TvCodePanel tvId={id} />
+              </div>
+              <label className="tv-field">
+                <span className="tv-label">Tempo de conexão</span>
+                <select
+                  className="input"
+                  value={tv.session_hours === null ? "forever" : String(tv.session_hours)}
+                  disabled={!canEdit}
+                  onChange={(e) => changeSession(e.target.value)}
+                >
+                  {SESSION_OPTIONS.map((option) => (
+                    <option key={option.label} value={option.hours === null ? "forever" : String(option.hours)}>
+                      {option.label}
+                    </option>
+                  ))}
+                  {tv.session_hours !== null && !SESSION_OPTIONS.some((o) => o.hours === tv.session_hours) && (
+                    <option value={String(tv.session_hours)}>{sessionLabel(tv.session_hours)}</option>
+                  )}
+                </select>
+                <small className="tv-muted">Depois desse tempo a TV pede o código de novo. Toda nova conexão sempre pede o código.</small>
+              </label>
+              <label className="tv-field">
+                <span className="tv-label">Atualizar os dados</span>
+                <select
+                  className="input"
+                  value={tv.refresh_minutes === null ? "never" : String(tv.refresh_minutes)}
+                  disabled={!canEdit}
+                  onChange={(e) => changeRefresh(e.target.value)}
+                >
+                  {REFRESH_OPTIONS.map((option) => (
+                    <option key={option.label} value={option.minutes === null ? "never" : String(option.minutes)}>
+                      {option.label}
+                    </option>
+                  ))}
+                  {tv.refresh_minutes !== null && !REFRESH_OPTIONS.some((o) => o.minutes === tv.refresh_minutes) && (
+                    <option value={String(tv.refresh_minutes)}>{refreshLabel(tv.refresh_minutes)}</option>
+                  )}
+                </select>
+                <small className="tv-muted">
+                  De quanto em quanto tempo os relatórios ao vivo buscam os dados novos, sem recarregar a página. Os itens em imagem se atualizam sozinhos quando o relatório atualiza no Power BI.
+                </small>
+              </label>
+            </div>
+            <div className="tv-actions">
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirm("disconnect")}>
+                <MenuIcon name="link_off" /> Desconectar a TV
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {panel === "devices" && (
+        <Modal title="Aparelhos conectados" onClose={() => setPanel(null)}>
+          <div className="tv-modal-stack">
+            <p className="tv-muted">
+              Cada vez que alguém digita o código no /painel, o aparelho aparece aqui. Ele manda um sinal por minuto: sem sinal por 3 minutos, deixa de contar como em exibição.
+            </p>
+            {tv.devices.length === 0 ? (
+              <p className="tv-muted">Nenhum aparelho conectado agora.</p>
+            ) : (
+              <ul className="tv-devices">
+                {tv.devices.map((device) => (
+                  <li key={device.id} className="tv-device">
+                    <span className="tv-device-text">
+                      <strong>{device.label}</strong>
+                      <small className={device.online ? "tv-status tv-status-live" : "tv-status tv-status-silent"}>
+                        {device.online ? "Em exibição agora" : `Sem sinal ${formatAgo(device.last_seen_at)}`}
+                      </small>
+                      {device.connected_at && <small>Conectado {formatAgo(device.connected_at)}</small>}
+                    </span>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => disconnectDevice(device.id)} aria-label={`Desconectar ${device.label}`}>
+                      <MenuIcon name="link_off" /> Desconectar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </Modal>
+      )}
+
+      {panel === "grants" && canEdit && (
+        <Modal title="Quem pode acessar" onClose={() => setPanel(null)} wide>
+          <TvGrantsEditor tvId={id} />
+        </Modal>
       )}
 
       {confirm && (

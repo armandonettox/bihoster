@@ -209,6 +209,90 @@ class TestEntregaParaATv:
         assert client.get(f"/static/tv-shots/{nome}").status_code == 404
 
 
+class TestPreviaDoCadastro:
+    """A previa do cadastro mostra a imagem real, mas so para quem ve a TV E o relatorio (e, com RLS, tem a funcao)."""
+
+    def _pronto(self, client, db_session, tvs):
+        tv = _salvar(client, tvs, [_item(tvs, "P1")])
+        with _exportar():
+            tv_images.refresh_items(db_session, _linhas(db_session, tvs.tv["id"]))
+        return tv["items"][0]["id"]
+
+    def _url(self, tvs, item_id):
+        return f"/tvs/{tvs.tv['id']}/items/{item_id}/image"
+
+    def test_quem_ve_a_tv_e_o_relatorio_recebe_a_imagem(self, client, db_session, tvs):
+        item_id = self._pronto(client, db_session, tvs)
+
+        resp = client.get(self._url(tvs, item_id), headers=tvs.admin)
+
+        assert resp.status_code == 200 and resp.content == PNG
+        assert resp.headers["content-type"] == "image/png" and "no-store" in resp.headers["cache-control"]
+
+    def test_sem_acesso_a_tv_responde_404_e_sem_login_401(self, client, db_session, tvs):
+        item_id = self._pronto(client, db_session, tvs)
+
+        assert client.get(self._url(tvs, item_id), headers=tvs.outra).status_code == 404
+        assert client.get(self._url(tvs, item_id)).status_code in (401, 403)
+
+    def test_ve_a_tv_mas_nao_ve_o_relatorio_nao_recebe_a_imagem(self, client, db_session, tvs):
+        item_id = self._pronto(client, db_session, tvs)
+        client.put(f"/tvs/{tvs.tv['id']}/grants", json={"grants": [{"user_id": tvs.outra_id, "level": "ver"}]}, headers=tvs.admin)
+        from tests.test_tvs import _tirar_a_leitura_do_grupo_padrao
+
+        _tirar_a_leitura_do_grupo_padrao(client, tvs)
+
+        assert client.get(self._url(tvs, item_id), headers=tvs.outra).status_code == 403
+
+    def test_ve_a_tv_e_o_relatorio_recebe(self, client, db_session, tvs):
+        item_id = self._pronto(client, db_session, tvs)
+        client.put(f"/tvs/{tvs.tv['id']}/grants", json={"grants": [{"user_id": tvs.outra_id, "level": "ver"}]}, headers=tvs.admin)
+
+        assert client.get(self._url(tvs, item_id), headers=tvs.outra).status_code == 200
+
+    def test_item_ao_vivo_pendente_ou_de_outra_tv_responde_404(self, client, db_session, tvs):
+        item_id = self._pronto(client, db_session, tvs)
+        outra = client.post("/tvs", json={"name": "Outra"}, headers=tvs.admin).json()
+        pendente = _salvar(client, tvs, [_item(tvs, "P9")], tv_id=outra["id"])["items"][0]["id"]
+        ao_vivo = _salvar(client, tvs, [_item(tvs, "P1", display_mode="live")], tv_id=outra["id"])["items"][0]["id"]
+
+        assert client.get(f"/tvs/{outra['id']}/items/{item_id}/image", headers=tvs.admin).status_code == 404  # item de outra TV
+        assert client.get(f"/tvs/{outra['id']}/items/{pendente}/image", headers=tvs.admin).status_code == 404
+        assert client.get(f"/tvs/{outra['id']}/items/{ao_vivo}/image", headers=tvs.admin).status_code == 404
+
+    def _item_rls_pronto(self, db_session, tvs):
+        nome = "previa-rls.png"
+        (tv_images.shots_dir() / nome).write_bytes(PNG)
+        item = TvItem(
+            tv_id=tvs.tv["id"], position=0, kind="report_page", seconds=20, report_id=tvs.rel["id"], page_name="P1",
+            display_mode="image", rls_role="Vendas SP", rls_role_user_id=tvs.pessoa_id, image_file=nome,
+        )
+        db_session.add(item)
+        db_session.commit()
+        return item.id
+
+    def test_item_com_rls_so_para_quem_tem_a_funcao_nem_o_administrador_escapa(self, client, db_session, tvs):
+        item_id = self._item_rls_pronto(db_session, tvs)
+
+        with patch.object(rls_output, "roles_held_by", return_value=[]):
+            assert client.get(self._url(tvs, item_id), headers=tvs.admin).status_code == 403
+        with patch.object(rls_output, "roles_held_by", return_value=["Vendas SP"]):
+            resp = client.get(self._url(tvs, item_id), headers=tvs.admin)
+
+        assert resp.status_code == 200 and resp.content == PNG
+
+    def test_a_previa_de_item_com_rls_fica_na_auditoria(self, client, db_session, tvs):
+        from app.models.audit_log import AuditLog
+
+        item_id = self._item_rls_pronto(db_session, tvs)
+
+        with patch.object(rls_output, "roles_held_by", return_value=["Vendas SP"]):
+            client.get(self._url(tvs, item_id), headers=tvs.admin)
+
+        linhas = db_session.query(AuditLog).filter(AuditLog.action == "rls_output_tv_preview").all()
+        assert len(linhas) == 1 and "Vendas SP" in (linhas[0].details or "")
+
+
 class TestBaixarAImagem:
     def _itens(self, client, db_session, tvs, paginas=("P1",)):
         _salvar(client, tvs, [_item(tvs, p) for p in paginas])

@@ -62,8 +62,9 @@ export async function connectTv(code: string): Promise<string> {
 }
 
 /** O sinal de vida: o servidor sabe assim que a TV esta em exibicao. Falha de rede aqui nao derruba a tela. */
-export async function sendHeartbeat(token: string): Promise<void> {
-  await player.post("/heartbeat", null, auth(token));
+export async function sendHeartbeat(token: string, itemId: number | null = null): Promise<void> {
+  // O item que esta na tela vai junto: e dele que a previa do cadastro sabe o que a TV esta mostrando
+  await player.post("/heartbeat", { item_id: itemId }, auth(token));
 }
 
 export async function fetchPlaylist(token: string): Promise<Playlist> {
