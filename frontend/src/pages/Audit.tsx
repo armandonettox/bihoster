@@ -10,6 +10,7 @@ import { useAnalyticsAccess } from "../hooks/useAnalyticsAccess";
 import { useUrlTab } from "../hooks/useUrlTab";
 import { DEFAULT_FILTERS, toggleFilter, type AuditFilterState } from "../utils/auditFilterState";
 import { periodRange } from "../utils/auditPeriod";
+import PageTitle from "../components/PageTitle";
 
 type Tab = "records" | "analytics";
 
@@ -69,7 +70,7 @@ export default function Audit() {
   return (
     <div className="settings-page audit-page">
       <div className="settings-header">
-        <h1>{canRecords ? "Auditoria" : "Analíticos"}</h1>
+        <PageTitle icon={canRecords ? "fact_check" : "monitoring"}>{canRecords ? "Auditoria" : "Analíticos"}</PageTitle>
         <p>
           Historico de acoes no sistema: acessos, mudancas de configuracao e de permissao. Horarios no fuso{" "}
           {timezone || "America/Sao_Paulo"} (configuravel em Geral).

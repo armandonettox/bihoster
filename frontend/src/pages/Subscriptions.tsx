@@ -3,6 +3,7 @@ import PageLoading from "../components/PageLoading";
 import { useAccess } from "../context/AccessContext";
 import { SUBSCRIPTIONS_AREA_KEYS } from "../utils/adminTabs";
 import SubscriptionsTab from "./settings/SubscriptionsTab";
+import PageTitle from "../components/PageTitle";
 
 /** Assinaturas: a visão de todas as assinaturas de e-mail do sistema. Página própria, fora da Administração. */
 export default function Subscriptions() {
@@ -15,7 +16,7 @@ export default function Subscriptions() {
   return (
     <div className="settings-page">
       <div className="settings-header">
-        <h1>Assinaturas</h1>
+        <PageTitle icon="forward_to_inbox">Assinaturas</PageTitle>
         <p>Todos os envios recorrentes de relatório por e-mail do sistema.</p>
       </div>
       <SubscriptionsTab />

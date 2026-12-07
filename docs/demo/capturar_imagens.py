@@ -137,6 +137,11 @@ def shot_paged_subscriptions(page):
     page.wait_for_timeout(1000)
 
 
+def shot_title_icons(page):
+    page.goto(WEB + "/subscriptions")
+    page.wait_for_timeout(2000)
+
+
 def shot_paged_audit(page):
     page.goto(WEB + "/audit")
     page.wait_for_timeout(2500)
@@ -380,6 +385,7 @@ SHOTS = [
     ("tv-programacao-em-imagem", "1.57.1", (1280, 900), shot_tv_images_editor),
     ("tv-mostrando-a-imagem", "1.57.1", (1280, 720), shot_tv_images_player),
     ("cache-imagens-da-tv", "1.57.1", (1280, 800), shot_cache_tv_images),
+    ("titulos-com-icones", "1.57.6", (1280, 520), shot_title_icons),
 ]
 
 

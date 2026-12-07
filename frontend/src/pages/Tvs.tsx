@@ -10,6 +10,7 @@ import { useAccess } from "../context/AccessContext";
 import { useToast } from "../context/ToastContext";
 import { copyText } from "../utils/clipboard";
 import { formatDuration, tvStatusText } from "../utils/tvTime";
+import PageTitle from "../components/PageTitle";
 
 /** Modo TV: as TVs cadastradas. Cada TV tem a propria programacao (paginas de relatorios, imagens e videos do YouTube),
  * os aparelhos conectados e quem pode acessar. Pagina propria, fora das colecoes. */
@@ -84,7 +85,7 @@ export default function Tvs() {
   return (
     <div className="settings-page">
       <div className="settings-header">
-        <h1>Modo TV</h1>
+        <PageTitle icon="tv">Modo TV</PageTitle>
         <p>Cadastre as TVs e monte o que passa em cada uma: páginas de relatórios, imagens e vídeos do YouTube, cada um com o seu tempo.</p>
       </div>
 

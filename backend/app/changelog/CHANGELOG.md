@@ -12,6 +12,13 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.57.6 - 2026-12-07 - Ícone ao lado do título das páginas
+
+- O título grande de cada página agora tem o ícone do módulo ao lado, o mesmo do menu de módulos: Minha conta, Gerenciar usuários, Coleções, Assinaturas, Alertas, Relatórios, Modo TV, Administração, Auditoria e Analíticos.
+- Só muda a aparência; nada muda no que cada página faz.
+
+![Página Assinaturas com o ícone ao lado do título (dados fictícios)](img/titulos-com-icones.jpg)
+
 ## 1.57.5 - 2026-12-07 - TV não apaga a tela nem entra em economia de energia
 
 - Enquanto o painel (`/painel`) está aberto, a TV deixa de apagar a tela ou ligar o protetor de tela por falta de uso. O painel pede ao navegador da TV para manter a tela acesa (Wake Lock) e, de reserva, toca um vídeo mudo, minúsculo e quase invisível em loop, que o webOS entende como "tem algo sendo assistido".

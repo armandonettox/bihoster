@@ -3,6 +3,7 @@ import PageLoading from "../components/PageLoading";
 import { useAccess } from "../context/AccessContext";
 import { ALERTS_AREA_KEYS } from "../utils/adminTabs";
 import AlertsTab from "./settings/AlertsTab";
+import PageTitle from "../components/PageTitle";
 
 /** Alertas: todos os alertas por e-mail do sistema, para ver, criar e editar. Página própria, fora da Administração. */
 export default function Alerts() {
@@ -15,7 +16,7 @@ export default function Alerts() {
   return (
     <div className="settings-page">
       <div className="settings-header">
-        <h1>Alertas</h1>
+        <PageTitle icon="notifications_active">Alertas</PageTitle>
         <p>Todos os alertas de medidas dos relatórios, com aviso por e-mail.</p>
       </div>
       <AlertsTab />

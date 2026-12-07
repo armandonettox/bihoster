@@ -86,7 +86,7 @@ describe("Audit", () => {
   it("quem so pode ver o log geral ve so a aba Registros", () => {
     mocks.canViewAnalytics = false;
     renderAt();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Auditoria");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Auditoria$/);
     expect(screen.queryByTestId("records")).not.toBeNull();
     expect(screen.queryByTestId("analytics")).toBeNull();
     expect(screen.getAllByRole("tab")).toHaveLength(1);
@@ -109,7 +109,7 @@ describe("Audit", () => {
   it("quem so pode ver analiticos entra direto no painel, sem a aba de registros", () => {
     mocks.canRecords = false;
     renderAt();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Analíticos");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Analíticos$/);
     expect(screen.queryByTestId("records")).toBeNull();
     expect(screen.queryByTestId("analytics")).not.toBeNull();
     expect(screen.getAllByRole("tab")).toHaveLength(1);
@@ -117,7 +117,7 @@ describe("Audit", () => {
 
   it("abre na aba Registros, com duas abas e o fuso no texto", () => {
     renderAt();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Auditoria");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Auditoria$/);
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["table_rowsRegistros", "monitoringAnalíticos"]);
     expect(screen.queryByTestId("records")).not.toBeNull();
     expect(screen.queryByTestId("analytics")).toBeNull();

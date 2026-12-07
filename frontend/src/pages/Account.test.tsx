@@ -9,7 +9,7 @@ describe("Account", () => {
   it("mostra o titulo Minha conta e o formulario da conta, sem barra de abas", () => {
     render(<Account />);
 
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Minha conta");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Minha conta$/);
     expect(screen.getByTestId("tab-content").textContent).toBe("tab:account");
     expect(screen.queryByRole("tablist")).toBeNull();
   });

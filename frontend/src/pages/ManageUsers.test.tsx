@@ -26,7 +26,7 @@ describe("ManageUsers", () => {
   it("quem pode ver os membros abre a pagina, com o titulo e o painel", () => {
     renderPage(["membros.ver"]);
 
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Gerenciar usuários");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Gerenciar usuários$/);
     expect(screen.getByTestId("painel")).toBeTruthy();
   });
 

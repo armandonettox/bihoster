@@ -32,14 +32,14 @@ describe("pagina de Coleções", () => {
   it("quem pode ver todas as colecoes ve o titulo e a lista", () => {
     abrir("/collections", ["colecao.todas"]);
 
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Coleções");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Coleções$/);
     expect(screen.getByTestId("tab-content").textContent).toBe("lista:colecoes");
   });
 
   it("quem so pode criar colecao tambem entra, para ter o botao de nova colecao", () => {
     abrir("/collections", ["colecao.criar"]);
 
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Coleções");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Coleções$/);
     expect(screen.getByTestId("tab-content").textContent).toBe("lista:colecoes");
   });
 
@@ -62,7 +62,7 @@ describe("pagina de Assinaturas", () => {
   it("quem pode ver todas as assinaturas ve o titulo e a lista", () => {
     abrir("/subscriptions", ["assinatura.todas"]);
 
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Assinaturas");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Assinaturas$/);
     expect(screen.getByTestId("tab-content").textContent).toBe("lista:assinaturas");
   });
 
@@ -78,7 +78,7 @@ describe("pagina de Alertas", () => {
   it("quem pode ver todos os alertas ve o titulo e a lista", () => {
     abrir("/alerts", ["alerta.todas"]);
 
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Alertas");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Alertas$/);
     expect(screen.getByTestId("tab-content").textContent).toBe("lista:alertas");
   });
 

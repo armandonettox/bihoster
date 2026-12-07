@@ -7,6 +7,7 @@ import PageLoading from "../components/PageLoading";
 import WorkspaceView from "../components/reports/WorkspaceView";
 import { useAccess } from "../context/AccessContext";
 import { REPORTS_AREA_KEYS } from "../utils/adminTabs";
+import PageTitle from "../components/PageTitle";
 
 
 function useDebounced<T>(value: T, delayMs: number): T {
@@ -70,7 +71,7 @@ export default function Reports() {
     <div className="rpt-page">
       <div className="rpt-head">
         <div>
-          <h1>Relatórios</h1>
+          <PageTitle icon="bar_chart">Relatórios</PageTitle>
           <div className="rpt-sub">Os workspaces do tenant do Power BI. Abra um para ver os relatórios e os modelos dele.</div>
         </div>
         {totalPending > 0 && (

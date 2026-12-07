@@ -116,7 +116,7 @@ describe("Settings - uma aba para cada item", () => {
 
       expect(content()).toBe("tab:ai");
       expect(screen.queryByRole("tablist")).toBeNull();
-      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Administração");
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Administração$/);
       expect(screen.getByText("Gerencie a IA do sistema.")).toBeTruthy();
     },
   );
@@ -173,7 +173,7 @@ describe("Settings - administrador da plataforma", () => {
     renderAt("/settings", admin());
 
     expect(content()).toBe("tab:general");
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Administração");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Administração$/);
     const labels = rotulos();
     expect(labels).not.toContain("Minha conta");
     expect(labels).not.toContain("Membros"); // ficam em Gerenciar usuarios

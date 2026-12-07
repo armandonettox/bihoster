@@ -11,6 +11,7 @@ import EmailTab from "./settings/EmailTab";
 import UpdatesTab from "./settings/UpdatesTab";
 import CacheTab from "./settings/CacheTab";
 import AiTab from "./settings/AiTab";
+import PageTitle from "../components/PageTitle";
 
 type Tab = AdminTab;
 
@@ -67,7 +68,7 @@ export default function Settings() {
   return (
     <div className="settings-page">
       <div className="settings-header">
-        <h1>Administração</h1>
+        <PageTitle icon="admin_panel_settings">Administração</PageTitle>
         <p>{onlyAi ? "Gerencie a IA do sistema." : "Gerencie a marca, o e-mail, o login e as demais configurações do sistema."}</p>
       </div>
 
