@@ -12,6 +12,14 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.57.8 - 2026-12-07 - Todas as páginas com o mesmo padrão de título
+
+- A página Relatórios deixa de ser a diferente: ocupa a largura toda e tem o título no mesmo tamanho e com o mesmo ícone das outras páginas, em vez da coluna estreita centralizada com o título menor.
+- O Chat de IA também passa a usar o título grande com ícone, igual ao das demais páginas.
+- Só muda a aparência; nada muda no que cada página faz.
+
+![Página Relatórios no mesmo padrão das outras (dados fictícios)](img/relatorios-no-padrao-das-paginas.jpg)
+
 ## 1.57.7 - 2026-12-07 - Correção do painel da TV que mantém a tela acesa
 
 - Corrige um erro da v1.57.5: em navegadores que não devolvem uma promessa ao tocar o vídeo que mantém a TV acordada, o painel (`/painel`) podia ficar em branco. Agora a falha é ignorada e o painel segue normal.

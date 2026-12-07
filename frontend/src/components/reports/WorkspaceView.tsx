@@ -166,16 +166,16 @@ export default function WorkspaceView({ workspace, onBack, onChanged }: { worksp
   }, [items, view]);
 
   return (
-    <div className="rpt-page">
-      <div className="rpt-head">
+    <div className="settings-page rpt-page">
+      <div className="settings-header rpt-head">
         <div>
           <button type="button" className="rpt-back" onClick={onBack}>← Workspaces</button>
           <h1>{workspace.name}</h1>
-          <div className="rpt-sub">
+          <p>
             {workspace.connection_name ? `${workspace.connection_name} · ` : ""}
             {workspace.reports} {workspace.reports === 1 ? "relatório" : "relatórios"} · {workspace.datasets} {workspace.datasets === 1 ? "modelo" : "modelos"}
             {workspace.last_synced_at ? ` · sincronizado em ${formatShort(workspace.last_synced_at)}` : " · ainda não sincronizado"}
-          </div>
+          </p>
         </div>
         {canSync && (
           <button type="button" className="btn btn-primary" onClick={() => setSyncing(true)}>Sincronizar</button>

@@ -3972,7 +3972,6 @@ table.table tr:last-child td {
 
 .chat-header h1 {
   margin: 0;
-  font-size: 18px;
 }
 
 .chat-list-toggle {
@@ -6250,9 +6249,9 @@ table.table tr:last-child td {
 }
 
 /* ===== Modulo Relatorios (workspaces, itens e painel de permissoes) ===== */
-.rpt-page { max-width: 1200px; margin: 0 auto; padding: 8px 4px 96px; }
-.rpt-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
-.rpt-head h1 { margin: 0; font-size: 22px; }
+/* Largura, titulo e espacamento vem de .settings-page e .settings-header (padrao de todas as paginas); aqui so o que e do modulo */
+.rpt-page { padding-bottom: 96px; }
+.rpt-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .rpt-sub { color: var(--color-text-muted); font-size: 13px; margin-top: 2px; }
 .rpt-back { background: none; border: none; color: var(--color-text-muted); cursor: pointer; padding: 0; font-size: 13px; margin-bottom: 4px; }
 .rpt-back:hover { color: var(--color-primary-text); text-decoration: underline; }

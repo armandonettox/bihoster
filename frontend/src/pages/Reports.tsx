@@ -68,11 +68,11 @@ export default function Reports() {
   const totalPending = (workspaces ?? []).reduce((sum, w) => sum + w.pending, 0);
 
   return (
-    <div className="rpt-page">
-      <div className="rpt-head">
+    <div className="settings-page rpt-page">
+      <div className="settings-header rpt-head">
         <div>
           <PageTitle icon="bar_chart">Relatórios</PageTitle>
-          <div className="rpt-sub">Os workspaces do tenant do Power BI. Abra um para ver os relatórios e os modelos dele.</div>
+          <p>Os workspaces do tenant do Power BI. Abra um para ver os relatórios e os modelos dele.</p>
         </div>
         {totalPending > 0 && (
           <span className="rpt-chip" aria-label={`${totalPending} relatórios novos sem acesso`}>

@@ -4,6 +4,7 @@ import { useChat } from "../context/ChatContext";
 import ChatThread from "../components/ChatThread";
 import ConfirmDialog from "../components/ConfirmDialog";
 import PageLoading from "../components/PageLoading";
+import PageTitle from "../components/PageTitle";
 
 /** Chat global de IA: pergunta sobre os dados dos relatorios que a pessoa pode ver. As conversas ficam
  * no historico dela (so ela ve) e podem ser apagadas a qualquer hora. O estado da conversa fica no
@@ -56,7 +57,7 @@ export default function ChatPage() {
   if (!canUse) {
     return (
       <div className="chat-page-denied">
-        <h1>Chat de IA</h1>
+        <PageTitle icon="chat">Chat de IA</PageTitle>
         <p>Voce nao tem permissao para usar o chat de IA. Peca a um administrador.</p>
       </div>
     );
@@ -101,7 +102,7 @@ export default function ChatPage() {
 
       <section className="chat-main" aria-label="Conversa">
         <div className="chat-header">
-          <h1>Chat de IA</h1>
+          <PageTitle icon="chat">Chat de IA</PageTitle>
           <button type="button" className="btn btn-ghost chat-list-toggle" onClick={() => setListOpen((open) => !open)}>
             Conversas
           </button>
