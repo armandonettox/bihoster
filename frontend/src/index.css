@@ -1336,6 +1336,19 @@ table.table tr:last-child td {
   border: 0;
 }
 
+/* Video que mantem a TV acordada: precisa estar na tela e tocando (display none nao conta), entao fica minusculo e quase
+   transparente no canto, sem pegar clique */
+.tv-player-keep-awake {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: 4px;
+  height: 4px;
+  opacity: 0.02;
+  pointer-events: none;
+  z-index: 0;
+}
+
 .tv-player .slideshow-progress {
   background-color: rgba(255, 255, 255, 0.15);
 }
@@ -2457,6 +2470,18 @@ table.table tr:last-child td {
 
 .settings-header h1 {
   margin: 0 0 4px;
+}
+
+.page-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.page-title-icon {
+  font-size: 1em;
+  line-height: 1;
+  color: var(--color-primary-text);
 }
 
 .settings-header p {

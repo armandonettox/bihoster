@@ -135,8 +135,72 @@ export default function TvPlayer() {
 
   return (
     <NoWorkspaceProvider>
+      <KeepAwake />
       <Rotation token={token} items={playlist.items} refreshMinutes={playlist.refresh_minutes ?? null} onExpired={() => askForCode("ended")} />
     </NoWorkspaceProvider>
+  );
+}
+
+/** Impede a TV de apagar a tela ou ligar o protetor de tela enquanto o painel esta aberto. A TV nao deixa o navegador mexer
+ * nas configuracoes de energia, entao usa o que o proprio navegador oferece: o Wake Lock (quando existe) e, de reserva, um
+ * video mudo, minusculo e em loop, que o webOS entende como "tem algo sendo assistido". Fica fora da rotacao para nao
+ * reiniciar a cada troca de item. */
+function KeepAwake() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    let lock: { release: () => Promise<void> } | null = null;
+    let cancelled = false;
+    const nav = navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> } };
+
+    async function acquire() {
+      if (!nav.wakeLock || cancelled || document.visibilityState !== "visible") return;
+      try {
+        lock = await nav.wakeLock.request("screen");
+      } catch {
+        // Sem permissao ou sem suporte nesta TV: o video em loop cobre
+      }
+    }
+
+    function playVideo() {
+      const video = videoRef.current;
+      if (video && video.paused) video.play().catch(() => {});
+    }
+
+    function onVisible() {
+      acquire();
+      playVideo();
+    }
+
+    acquire();
+    playVideo();
+    document.addEventListener("visibilitychange", onVisible);
+    // O sistema pode soltar o bloqueio ou pausar o video sozinho (rede caiu, outro app na frente): reafirma de tempos em tempos
+    const timer = setInterval(() => {
+      acquire();
+      playVideo();
+    }, 30 * 1000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      lock?.release().catch(() => {});
+    };
+  }, []);
+
+  return (
+    <video
+      ref={videoRef}
+      className="tv-player-keep-awake"
+      src={`${import.meta.env.BASE_URL}keep-awake.mp4`}
+      muted
+      loop
+      autoPlay
+      playsInline
+      aria-hidden="true"
+      tabIndex={-1}
+    />
   );
 }
 
