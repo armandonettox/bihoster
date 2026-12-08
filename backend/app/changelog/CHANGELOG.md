@@ -12,6 +12,17 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.59.1 - 2026-12-08 - Assinaturas: frequência mensal, após atualização, resumo por IA e permissão para ver
+
+- **Frequência mensal:** escolha o dia do mês (de 1 a 31) e o horário. Em meses sem esse dia, o envio acontece no último dia do mês.
+- **Após a atualização dos dados:** o e-mail sai sempre que o Power BI conclui uma atualização do modelo do relatório, sem horário fixo. O portal confere a cada 5 minutos; a primeira conferência só marca o ponto de partida e não envia o que já existia. Falha ao consultar o Power BI não envia nada e tenta de novo na conferência seguinte.
+- **Resumo escrito pela IA:** a IA do portal resume os principais números no corpo do e-mail. A opção só aparece para quem tem a permissão **Usar o chat de IA**, que é conferida de novo a cada envio; usa a cota de IA de quem criou a assinatura. Se a IA falhar, o e-mail sai sem o resumo e o histórico da assinatura avisa o motivo. Não vale para relatórios com segurança por linha (RLS).
+- **Dar permissão para ver o relatório:** quem recebe e já tem conta no portal passa a poder abrir o relatório. Dá só a permissão de **ver**, só naquele relatório, e só para quem criou a assinatura e pode compartilhá-lo. O acesso dado não é retirado ao desligar a opção; para tirar, use o painel de acesso do relatório.
+
+![Frequência mensal com o dia do mês e a frase que resume a regra (dados fictícios)](img/assinatura-mensal.jpg)
+
+![Mais opções com o resumo pela IA e a permissão para ver o relatório (dados fictícios)](img/assinatura-ia-e-acesso.jpg)
+
 ## 1.59.0 - 2026-12-08 - Assinaturas no estilo do Power BI Service
 
 - O botão **Assinar** do relatório agora abre uma **gaveta à direita**, como no Power BI Service: estado vazio com "Criar uma assinatura", escolha do tipo, cada assinatura numa sanfona com lápis, lixeira e interruptor para pausar, avisos "Alterações não salvas" e "Contém erros" e rodapé fixo com **Salvar** e **Nova assinatura**. Sair com alteração pendente pede confirmação.

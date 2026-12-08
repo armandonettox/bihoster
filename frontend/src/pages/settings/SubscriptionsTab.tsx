@@ -201,6 +201,8 @@ export default function SubscriptionsTab() {
           allowedDomains={allowedDomains}
           availablePages={availablePages}
           reportName={shownReportName}
+          reportId={targetReportId}
+          workspaceId={targetCollectionId}
           saving={saving}
           error={formError}
           onSubmit={handleSave}

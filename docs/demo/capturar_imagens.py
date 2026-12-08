@@ -462,6 +462,28 @@ def shot_subscription_more_options(page):
     page.wait_for_timeout(600)
 
 
+def shot_subscription_monthly(page):
+    _open_subscriptions_drawer(page)
+    page.get_by_role("button", name="Nova assinatura").click()
+    page.get_by_role("button", name="Padrão").click()
+    page.get_by_placeholder("Insira os endereços de e-mail").fill("pessoa@example.com,")
+    page.get_by_label("Frequência").select_option("monthly")
+    page.get_by_label("Dia do mês").select_option("10")
+    page.locator(".sub-drawer .rpt-drawer-body").evaluate("el => el.scrollTop = el.scrollHeight * 0.45")
+    page.wait_for_timeout(600)
+
+
+def shot_subscription_ia_e_acesso(page):
+    _open_subscriptions_drawer(page)
+    page.get_by_role("button", name="Nova assinatura").click()
+    page.get_by_role("button", name="Padrão").click()
+    page.get_by_placeholder("Insira os endereços de e-mail").fill("pessoa@example.com,")
+    page.get_by_label("Frequência").select_option("after_refresh")
+    page.get_by_role("button", name="Mais opções").click()
+    page.locator(".sub-drawer .rpt-drawer-body").evaluate("el => el.scrollTop = el.scrollHeight")
+    page.wait_for_timeout(600)
+
+
 # (nome do arquivo, versao, largura e altura da tela, funcao que chega na tela)
 SHOTS = [
     ("relatorios-workspaces", "1.47.0", (1280, 720), shot_workspaces),
@@ -506,6 +528,8 @@ SHOTS = [
     ("assinatura-tipo", "1.59.0", (1280, 640), shot_subscription_type),
     ("assinatura-nova", "1.59.0", (1280, 800), shot_subscription_new),
     ("assinatura-mais-opcoes", "1.59.0", (1280, 800), shot_subscription_more_options),
+    ("assinatura-mensal", "1.59.1", (1280, 800), shot_subscription_monthly),
+    ("assinatura-ia-e-acesso", "1.59.1", (1280, 900), shot_subscription_ia_e_acesso),
 ]
 
 

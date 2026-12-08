@@ -4,14 +4,18 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
-from app.core import report_delivery, rls_output, subscription_runner
+from sqlalchemy import func
+
+from app.core import report_access, report_delivery, rls_output, subscription_runner
 from app.core import subscription_schedule as sched
+from app.core.access_catalog import REPORT_VIEW
+from app.core.ai_access import AI_USE
 from app.core.audit import log_action
 from app.core.database import get_db
 from app.core.email_sender import allowed_domains, disallowed_recipients, load_smtp_config
 from app.core.rate_limit import limiter
 from app.core.access_deps import DENIED_WORKSPACE, require_global_permission, require_report_permission, require_workspace_permission
-from app.core.access_engine import can_in_workspace
+from app.core.access_engine import can_in_workspace, effective_access, folders_of_report
 from app.core.access_ownership import can_act, can_in_report, require_can_act
 from app.models.report import Report
 from app.models.settings import AppSettings
@@ -68,9 +72,11 @@ def _out(db: Session, sub: ReportSubscription, viewer: Optional[User] = None) ->
         name=sub.name,
         recipients=sub.recipients,
         format=sub.fmt,
+        frequency=sub.frequency or sched.WEEKLY,
         days=sub.days,
         times=sub.times,
-        schedule_text=sched.describe(sub.days, sub.times),
+        month_day=sub.month_day,
+        schedule_text=sched.describe_frequency(sub.frequency, sub.days, sub.times, sub.month_day),
         timezone=sub.timezone,
         start_date=sub.start_date,
         end_date=sub.end_date,
@@ -79,6 +85,8 @@ def _out(db: Session, sub: ReportSubscription, viewer: Optional[User] = None) ->
         page_names=sub.page_names,
         include_link=bool(sub.include_link),
         include_preview=bool(sub.include_preview),
+        include_ai_summary=bool(sub.include_ai_summary),
+        grant_view_access=bool(sub.grant_view_access),
         enabled=bool(sub.enabled),
         next_run_at=sub.next_run_at,
         last_run_at=sub.last_run_at,
@@ -132,6 +140,53 @@ def _check_report_ready(db: Session, workspace_id: int, report: Report, row: Opt
             status_code=400,
             detail="Relatorios com seguranca por linha (RLS) ainda nao podem ser enviados por e-mail. " + rls_output.SWITCH_OFF_MESSAGE,
         )
+
+
+def _check_frequency(report: Report, frequency: str) -> None:
+    """"Apos atualizacao" precisa saber qual e o modelo do relatorio para perguntar ao Power BI quando ele atualizou."""
+    if frequency == sched.AFTER_REFRESH and not report.pbi_dataset_id:
+        raise HTTPException(status_code=400, detail="Este relatorio nao tem um modelo conhecido: nao da para enviar apos a atualizacao dos dados.")
+
+
+def _check_ai_summary(db: Session, user: User) -> None:
+    """O resumo e escrito pela IA do portal: so quem pode usar a IA liga (e o envio confere de novo a cada vez)."""
+    if not effective_access(db, user.id).has_global(AI_USE):
+        raise HTTPException(status_code=403, detail="Voce nao tem a permissao de usar a IA, entao nao pode incluir o resumo por IA.")
+
+
+def _grant_view_access(db: Session, actor: User, report: Report, recipients: list[str]) -> int:
+    """Da "ver o relatorio" (so isso, so NESTE relatorio) aos destinatarios que ja tem conta no portal. Mesmas defesas do painel
+    de acesso: quem faz precisa poder compartilhar o relatorio e ter o item. Quem ja ve o relatorio (pela colecao, por grupo
+    ou por concessao) nao ganha linha nova. Sem conta, nada e dado: a pessoa continua recebendo o anexo, nao o acesso.
+    O acesso dado NAO e retirado ao desligar a opcao nem ao tirar o destinatario (so no painel de acesso do relatorio).
+    Devolve quantas pessoas ganharam acesso; quem chama faz o commit."""
+    access = report_access.require_can_manage(db, actor, report)
+    folders = folders_of_report(db, report.id)
+    report_access.check_can_change(access, report, {REPORT_VIEW}, folders)
+    users = db.query(User).filter(func.lower(User.email).in_([r.lower() for r in recipients])).all()
+    granted = 0
+    for user in users:
+        if effective_access(db, user.id).has_in_report(REPORT_VIEW, report.id, report.collection_id, folders):
+            continue
+        before = report_access.subject_keys(db, report.id, report_access.USER, user.id)
+        report_access.set_subject_keys(db, report.id, report_access.USER, user.id, before | {REPORT_VIEW})
+        granted += 1
+    return granted
+
+
+def _normalize_frequency(sub: ReportSubscription) -> None:
+    """Depois de uma edicao, deixa dias, horarios e dia do mes coerentes com a frequencia. Levanta ScheduleError se faltar
+    o que a frequencia pede. Em "apos atualizacao" a conferencia recomeca (o ponto de partida e o modelo de agora)."""
+    frequency = sub.frequency or sched.WEEKLY
+    if frequency == sched.WEEKLY:
+        sub.days, sub.times, sub.month_day = sched.normalize_days(sub.days), sched.normalize_times(sub.times), None
+    elif frequency == sched.MONTHLY:
+        if sub.month_day is None:
+            raise sched.ScheduleError("Informe o dia do mes.")
+        sub.days, sub.times = [], sched.normalize_times(sub.times)
+    else:
+        sub.days, sub.times, sub.month_day = [], [], None
+        sub.last_refresh_seen = None
 
 
 def _apply_schedule(sub: ReportSubscription) -> None:
@@ -191,6 +246,9 @@ def create_subscription(
     row = _settings(db)
     _check_recipients(db, current_user, workspace_id, data.recipients, row, report)
     _check_report_ready(db, workspace_id, report, row)
+    _check_frequency(report, data.frequency)
+    if data.include_ai_summary:
+        _check_ai_summary(db, current_user)
     if db.query(ReportSubscription).filter(ReportSubscription.report_id == report.id).count() >= MAX_PER_REPORT:
         raise HTTPException(status_code=400, detail=f"Cada relatorio pode ter no maximo {MAX_PER_REPORT} assinaturas.")
 
@@ -207,21 +265,35 @@ def create_subscription(
         message=data.message,
         include_link=data.include_link,
         include_preview=data.include_preview,
+        include_ai_summary=data.include_ai_summary,
+        grant_view_access=data.grant_view_access,
+        frequency=data.frequency,
+        month_day=data.month_day if data.frequency == sched.MONTHLY else None,
         enabled=data.enabled,
         consecutive_failures=0,
     )
-    sub.recipients, sub.days, sub.times = data.recipients, data.days, data.times
+    # Dias e horarios so valem na frequencia que os usa; nas outras ficam vazios (as colunas nao aceitam nulo)
+    sub.recipients = data.recipients
+    sub.days = data.days or [] if data.frequency == sched.WEEKLY else []
+    sub.times = data.times or [] if data.frequency != sched.AFTER_REFRESH else []
     if data.page_names is not None:
         sub.page_names = data.page_names
     _apply_schedule(sub)
     db.add(sub)
+    granted = _grant_view_access(db, current_user, report, sub.recipients) if sub.grant_view_access else 0
     db.commit()
     db.refresh(sub)
 
     log_action(
         db, action="subscription_created", entity="subscription", user_id=current_user.id, workspace_id=workspace_id,
-        entity_id=str(sub.id), details=f"{sub.fmt}, {len(sub.recipients)} destinatario(s), {sched.describe(sub.days, sub.times)}",
+        entity_id=str(sub.id),
+        details=f"{sub.fmt}, {len(sub.recipients)} destinatario(s), {sched.describe_frequency(sub.frequency, sub.days, sub.times, sub.month_day)}",
     )
+    if granted:
+        log_action(
+            db, action="subscription_access_granted", entity="report", user_id=current_user.id, workspace_id=workspace_id,
+            entity_id=str(report.id), details=f"assinatura {sub.id}: ver o relatorio para {granted} pessoa(s)",  # so a contagem
+        )
     return _out(db, sub, current_user)
 
 
@@ -250,6 +322,10 @@ def update_subscription(
     _check_recipients(db, current_user, workspace_id, changes.get("recipients", sub.recipients), row, report)
 
     was_enabled = bool(sub.enabled)
+    if changes.get("include_ai_summary") and not sub.include_ai_summary:
+        _check_ai_summary(db, current_user)
+    if "frequency" in changes:
+        _check_frequency(report, changes["frequency"])
     if "recipients" in changes:
         sub.recipients = changes["recipients"]
     if "days" in changes:
@@ -260,11 +336,15 @@ def update_subscription(
         sub.fmt = changes["format"]
     if "page_names" in changes:
         sub.page_names = changes["page_names"] or []
-    for field in ("name", "timezone", "start_date", "end_date", "subject", "message", "enabled", "include_link", "include_preview"):
+    for field in (
+        "name", "timezone", "start_date", "end_date", "subject", "message", "enabled", "include_link", "include_preview",
+        "include_ai_summary", "grant_view_access", "frequency", "month_day",
+    ):
         if field in changes:
             setattr(sub, field, changes[field])
     try:
         sched.validate_period(sub.start_date, sub.end_date)
+        _normalize_frequency(sub)
     except sched.ScheduleError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
 
@@ -272,9 +352,15 @@ def update_subscription(
         _check_report_ready(db, workspace_id, db.get(Report, sub.report_id), row)  # reativar exige tudo em ordem
         sub.consecutive_failures = 0
     _apply_schedule(sub)
+    granted = _grant_view_access(db, current_user, report, sub.recipients) if sub.grant_view_access else 0
     db.commit()
     db.refresh(sub)
 
+    if granted:
+        log_action(
+            db, action="subscription_access_granted", entity="report", user_id=current_user.id, workspace_id=workspace_id,
+            entity_id=str(report.id), details=f"assinatura {sub.id}: ver o relatorio para {granted} pessoa(s)",  # so a contagem
+        )
     log_action(
         db, action="subscription_updated", entity="subscription", user_id=current_user.id, workspace_id=workspace_id,
         entity_id=str(sub.id), details=", ".join(sorted(changes.keys())),  # so os nomes dos campos

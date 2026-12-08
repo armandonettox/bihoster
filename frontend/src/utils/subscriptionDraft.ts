@@ -3,7 +3,7 @@ import { getUtcOffsetLabel, getUtcOffsetMinutes } from "./datetime";
 
 /** O rascunho de uma assinatura na tela (o que a pessoa está editando) e as regras de validar, comparar e descrever. */
 
-export type Frequency = "daily" | "weekdays" | "weekly";
+export type Frequency = "daily" | "weekdays" | "weekly" | "monthly" | "after_refresh";
 
 export interface Draft {
   name: string;
@@ -20,6 +20,10 @@ export interface Draft {
   pageNames: string[];
   includeLink: boolean;
   includePreview: boolean;
+  /** Só na frequência mensal */
+  monthDay: number;
+  includeAiSummary: boolean;
+  grantViewAccess: boolean;
 }
 
 export const MAX_TIMES = 6;
@@ -98,6 +102,7 @@ export function frequencyOf(days: number[]): Frequency {
 export function daysFor(frequency: Frequency, current: number[]): number[] {
   if (frequency === "daily") return ALL_DAYS;
   if (frequency === "weekdays") return WEEKDAYS;
+  if (frequency === "monthly" || frequency === "after_refresh") return current;
   return frequencyOf(current) === "weekly" && current.length > 0 ? current : [0];
 }
 
@@ -117,6 +122,9 @@ export function emptyDraft(reportName: string): Draft {
     pageNames: [],
     includeLink: true,
     includePreview: false,
+    monthDay: 1,
+    includeAiSummary: false,
+    grantViewAccess: false,
   };
 }
 
@@ -125,7 +133,7 @@ export function draftFromSubscription(sub: Subscription): Draft {
     name: sub.name ?? "",
     recipients: [...sub.recipients],
     format: sub.format,
-    frequency: frequencyOf(sub.days),
+    frequency: sub.frequency === "monthly" || sub.frequency === "after_refresh" ? sub.frequency : frequencyOf(sub.days),
     days: [...sub.days],
     times: [...sub.times],
     timezone: sub.timezone ?? "",
@@ -136,16 +144,25 @@ export function draftFromSubscription(sub: Subscription): Draft {
     pageNames: [...sub.page_names],
     includeLink: !!sub.include_link,
     includePreview: !!sub.include_preview,
+    monthDay: sub.month_day ?? 1,
+    includeAiSummary: !!sub.include_ai_summary,
+    grantViewAccess: !!sub.grant_view_access,
   };
 }
 
+/** Dias e horários só valem na frequência que os usa; o servidor guarda vazio nas outras. */
+const usesDays = (f: Frequency) => f === "daily" || f === "weekdays" || f === "weekly";
+
 export function inputFromDraft(d: Draft): SubscriptionInput {
+  const times = Array.from(new Set(d.times.filter(Boolean))).sort();
   return {
     name: d.name.trim() || null,
     recipients: d.recipients,
     format: d.format,
-    days: [...d.days].sort(),
-    times: Array.from(new Set(d.times.filter(Boolean))).sort(),
+    frequency: usesDays(d.frequency) ? "weekly" : d.frequency,
+    days: usesDays(d.frequency) ? [...d.days].sort() : [],
+    times: d.frequency === "after_refresh" ? [] : times,
+    month_day: d.frequency === "monthly" ? d.monthDay : null,
     timezone: d.timezone || null,
     start_date: d.startDate || null,
     end_date: d.endDate || null,
@@ -154,6 +171,8 @@ export function inputFromDraft(d: Draft): SubscriptionInput {
     page_names: d.pageNames,
     include_link: d.includeLink,
     include_preview: d.includePreview,
+    include_ai_summary: d.includeAiSummary,
+    grant_view_access: d.grantViewAccess,
   };
 }
 
@@ -197,8 +216,9 @@ export function validateDraft(d: Draft, allowedDomains: string[]): DraftErrors {
     const outside = outsideDomains(d.recipients, allowedDomains);
     if (outside.length > 0) errors.recipients = `Destinatário fora dos domínios permitidos: ${outside.join(", ")}.`;
   }
-  if (d.days.length === 0) errors.days = "Escolha pelo menos um dia da semana.";
-  if (d.times.filter(Boolean).length === 0) errors.times = "Informe pelo menos um horário.";
+  if (usesDays(d.frequency) && d.days.length === 0) errors.days = "Escolha pelo menos um dia da semana.";
+  if (d.frequency === "monthly" && !(d.monthDay >= 1 && d.monthDay <= 31)) errors.days = "Escolha o dia do mês (de 1 a 31).";
+  if (d.frequency !== "after_refresh" && d.times.filter(Boolean).length === 0) errors.times = "Informe pelo menos um horário.";
   if (d.startDate && d.endDate && d.endDate < d.startDate) errors.period = "A data de término vem antes da data de início.";
   return errors;
 }
@@ -232,7 +252,8 @@ function longDate(iso: string): string {
   return date.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 
-export function describeFrequency(d: Pick<Draft, "frequency" | "days">): string {
+export function describeFrequency(d: Pick<Draft, "frequency" | "days"> & { monthDay?: number }): string {
+  if (d.frequency === "monthly") return `todo mês, no dia ${d.monthDay ?? 1}`;
   if (d.frequency === "daily") return "diariamente";
   if (d.frequency === "weekdays") return "de segunda a sexta";
   const names = [...d.days].sort().map((day) => WEEK_DAYS[day].long);
@@ -249,7 +270,13 @@ export function timezoneText(timezone: string): string {
 /** "Os e-mails serão enviados diariamente às 08:00 (UTC-03:00) Brasília, começando em segunda-feira, 7 de dezembro de 2026." */
 export function describeSchedule(d: Draft, today: Date = new Date()): string {
   const times = Array.from(new Set(d.times.filter(Boolean))).sort();
-  if (d.days.length === 0 || times.length === 0) return "Escolha os dias e o horário para ver quando os e-mails serão enviados.";
+  if (d.frequency === "after_refresh") {
+    let text = "Os e-mails serão enviados sempre que o Power BI concluir uma atualização dos dados do relatório";
+    if (d.startDate) text += `, a partir de ${longDate(d.startDate)}`;
+    if (d.endDate) text += ` e até ${longDate(d.endDate)}`;
+    return `${text}. A conferência é feita a cada 5 minutos.`;
+  }
+  if ((usesDays(d.frequency) && d.days.length === 0) || times.length === 0) return "Escolha os dias e o horário para ver quando os e-mails serão enviados.";
   let text = `Os e-mails serão enviados ${describeFrequency(d)} às ${joinList(times)} ${timezoneText(d.timezone)}`;
   if (d.startDate) text += `, começando em ${longDate(d.startDate)}`;
   else text += `, começando hoje, ${longDate(today.toISOString().slice(0, 10))}`;

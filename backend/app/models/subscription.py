@@ -35,6 +35,16 @@ class ReportSubscription(Base):
     # Conteudo do e-mail (v1.59.0). Nulo = como antes: sem link e sem previa. fmt tambem aceita "PPTX" e "NONE" (sem anexo)
     include_link = Column(Boolean, nullable=True)
     include_preview = Column(Boolean, nullable=True)
+    # v1.59.1, todas nulas (regra 1 do projeto). Resumo escrito pela IA do portal no corpo do e-mail (so se quem criou ainda
+    # tem "Usar o chat de IA"); dar "ver o relatorio" aos destinatarios que tem conta no portal
+    include_ai_summary = Column(Boolean, nullable=True)
+    grant_view_access = Column(Boolean, nullable=True)
+    # Frequencia: nulo = "weekly" (dias da semana e horarios, como sempre foi); "monthly" usa month_day (1 a 31) e os
+    # horarios; "after_refresh" envia depois de cada atualizacao concluida do modelo (days_json e times_json ficam vazios)
+    frequency = Column(String, nullable=True)
+    month_day = Column(Integer, nullable=True)
+    # Fim da ultima atualizacao do modelo ja vista (so "after_refresh"): enviar so quando o Power BI trouxer uma mais nova
+    last_refresh_seen = Column(String, nullable=True)
 
     enabled = Column(Boolean, nullable=False, default=True)
     # Proximo envio (UTC). E gravado ANTES de enviar: assim um horario nunca dispara duas vezes.

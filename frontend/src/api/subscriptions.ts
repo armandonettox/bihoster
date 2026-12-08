@@ -3,6 +3,9 @@ import { api } from "./client";
 /** NONE = sem anexo (o e-mail leva só o texto, o link e a prévia, se pedidos) */
 export type SubscriptionFormat = "PDF" | "PNG" | "PPTX" | "NONE";
 
+/** weekly = dias da semana e horarios; monthly = um dia do mes; after_refresh = depois de cada atualizacao de dados do modelo */
+export type ServerFrequency = "weekly" | "monthly" | "after_refresh";
+
 export interface Subscription {
   id: number;
   report_id: number;
@@ -12,9 +15,12 @@ export interface Subscription {
   name: string | null;
   recipients: string[];
   format: SubscriptionFormat;
-  /** 0 = segunda ... 6 = domingo */
+  frequency: ServerFrequency;
+  /** 0 = segunda ... 6 = domingo (vazio fora do "weekly") */
   days: number[];
   times: string[];
+  /** Dia do mes de 1 a 31 (so "monthly"); mes mais curto envia no ultimo dia */
+  month_day: number | null;
   schedule_text: string;
   timezone: string;
   start_date: string | null;
@@ -25,6 +31,10 @@ export interface Subscription {
   /** Botão com o link do relatório no portal e imagem da primeira página no corpo do e-mail */
   include_link: boolean;
   include_preview: boolean;
+  /** Resumo escrito pela IA do portal no corpo do e-mail (exige "Usar o chat de IA") */
+  include_ai_summary: boolean;
+  /** Da "ver o relatorio" aos destinatarios que tem conta no portal */
+  grant_view_access: boolean;
   enabled: boolean;
   next_run_at: string | null;
   last_run_at: string | null;
@@ -44,8 +54,10 @@ export interface SubscriptionInput {
   name?: string | null;
   recipients: string[];
   format: SubscriptionFormat;
-  days: number[];
-  times: string[];
+  frequency?: ServerFrequency;
+  days?: number[];
+  times?: string[];
+  month_day?: number | null;
   /** Fuso IANA. Null ou omitido usa o fuso global das Configuracoes. */
   timezone?: string | null;
   start_date?: string | null;
@@ -56,6 +68,8 @@ export interface SubscriptionInput {
   page_names?: string[];
   include_link?: boolean;
   include_preview?: boolean;
+  include_ai_summary?: boolean;
+  grant_view_access?: boolean;
   enabled?: boolean;
 }
 

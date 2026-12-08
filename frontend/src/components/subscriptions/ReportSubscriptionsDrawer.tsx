@@ -245,6 +245,8 @@ export default function ReportSubscriptionsDrawer({
           availablePages={availablePages}
           reportName={reportLabel}
           dynamicNote={dynamic}
+          reportId={report.id}
+          workspaceId={workspaceId}
         />
       </>
     );

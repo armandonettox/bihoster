@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import type { SubscriptionFormat } from "../../api/subscriptions";
+import { useOptionalAccess } from "../../context/AccessContext";
 import { getUtcOffsetLabel } from "../../utils/datetime";
 import {
   FORMAT_LABELS,
@@ -88,6 +89,8 @@ export default function SubscriptionEditor({
   availablePages,
   reportName,
   dynamicNote = false,
+  reportId = null,
+  workspaceId = null,
 }: {
   draft: Draft;
   onChange: (next: Draft) => void;
@@ -98,8 +101,15 @@ export default function SubscriptionEditor({
   availablePages: { name: string; display_name: string }[];
   reportName: string;
   dynamicNote?: boolean;
+  /** O relatório da assinatura: decide se a pessoa pode dar acesso a ele (sem isso a opção não aparece) */
+  reportId?: number | null;
+  workspaceId?: number | null;
 }) {
   const id = useId();
+  const access = useOptionalAccess();
+  // So mostra o que o servidor vai aceitar: usar a IA e poder compartilhar o relatorio (ele confere de novo)
+  const canUseAi = access?.can("ia.usar") ?? false;
+  const canGrantAccess = access ? access.canInReport("relatorio.compartilhar", reportId, workspaceId) || access.can("permissoes.editar") : false;
   const [moreOpen, setMoreOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const set = (patch: Partial<Draft>) => onChange({ ...draft, ...patch });
@@ -169,8 +179,30 @@ export default function SubscriptionEditor({
             <option value="daily">Diariamente</option>
             <option value="weekdays">Dias úteis (segunda a sexta)</option>
             <option value="weekly">Semanalmente</option>
+            <option value="monthly">Mensalmente</option>
+            <option value="after_refresh">Após a atualização dos dados</option>
           </select>
         </div>
+
+        {draft.frequency === "monthly" && (
+          <div className="sub-field">
+            <label htmlFor={`${id}-monthday`} className="sub-label">Dia do mês</label>
+            <select id={`${id}-monthday`} className="input sub-narrow" value={draft.monthDay} onChange={(e) => set({ monthDay: Number(e.target.value) })}>
+              {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
+                <option key={day} value={day}>{day}</option>
+              ))}
+            </select>
+            <span className="field-hint">Em meses sem esse dia, o envio acontece no último dia do mês.</span>
+            {shown("days") && <p className="sub-field-error" role="alert">{shown("days")}</p>}
+          </div>
+        )}
+
+        {draft.frequency === "after_refresh" && (
+          <p className="sub-note" role="note">
+            O e-mail sai depois de cada atualização concluída dos dados do relatório, sem horário fixo. O portal pergunta ao Power BI a
+            cada 5 minutos; a primeira conferência só marca o ponto de partida e não envia nada.
+          </p>
+        )}
 
         {draft.frequency === "weekly" && (
           <div className="sub-field">
@@ -187,6 +219,7 @@ export default function SubscriptionEditor({
           </div>
         )}
 
+        {draft.frequency !== "after_refresh" && (
         <div className="sub-field">
           <span className="sub-label">Hora agendada <span aria-hidden="true">*</span></span>
           {draft.times.map((time, index) => (
@@ -207,6 +240,7 @@ export default function SubscriptionEditor({
           )}
           {shown("times") && <p className="sub-field-error" role="alert">{shown("times")}</p>}
         </div>
+        )}
 
         <div className="sub-field">
           <label htmlFor={`${id}-tz`} className="sub-label">Fuso horário <span aria-hidden="true">*</span></label>
@@ -284,6 +318,24 @@ export default function SubscriptionEditor({
               checked={draft.includePreview}
               onChange={(includePreview) => set({ includePreview })}
             />
+            {canUseAi && (
+              <Switch
+                id={`${id}-ai`}
+                label="Resumo escrito pela IA"
+                hint="A IA do portal resume os principais números no corpo do e-mail. Usa a sua cota de IA e sai o mesmo texto para todos; relatórios com RLS ficam sem resumo."
+                checked={draft.includeAiSummary}
+                onChange={(includeAiSummary) => set({ includeAiSummary })}
+              />
+            )}
+            {canGrantAccess && (
+              <Switch
+                id={`${id}-grant`}
+                label="Dar permissão para ver o relatório"
+                hint="Quem recebe e tem conta no portal passa a poder abrir este relatório (só ver, só este). O acesso dado só é retirado no painel de acesso do relatório."
+                checked={draft.grantViewAccess}
+                onChange={(grantViewAccess) => set({ grantViewAccess })}
+              />
+            )}
             <button type="button" className="btn btn-ghost btn-sm" aria-expanded={previewOpen} onClick={() => setPreviewOpen((v) => !v)}>
               {previewOpen ? "Ocultar prévia do e-mail" : "Ver como o e-mail vai chegar"}
             </button>
@@ -294,6 +346,7 @@ export default function SubscriptionEditor({
                 <div className="sub-mail-body">
                   {hasAttachment ? `Segue em anexo o relatório ${reportName}.` : `Atualização do relatório ${reportName}.`}
                   {draft.message.trim() ? `\n\n${draft.message.trim()}` : ""}
+                  {draft.includeAiSummary ? "\n\nResumo gerado por IA:\n[resumo dos principais números]" : ""}
                   {draft.includePreview ? "\n\n[imagem da página do relatório]" : ""}
                   {draft.includeLink ? "\n\n[Abrir o relatório]" : ""}
                   {"\n\nEnvio automático programado por você. Para alterar ou parar de receber, fale com essa pessoa."}

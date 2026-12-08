@@ -539,12 +539,16 @@ def answer_question(
     report_hint: Optional[int] = None,
     open_page: Optional[OpenPage] = None,
     trace: Optional[list] = None,
+    only_report_id: Optional[int] = None,
 ) -> ChatAnswer:
     """Responde a ultima mensagem da conversa (`messages`: dicts com role e content, a ultima do usuario).
 
     Levanta ChatUnavailable (sem provedor), ai_providers.AIError (falha do provedor de IA),
     ChatEngineError (resposta fora do formato) e powerbi.PowerBIError (falha de rede ou autenticacao).
     Bloqueios e perguntas sem resposta voltam como `reply`, nao como erro.
+
+    `only_report_id` fixa o relatorio (so vale se a pessoa ainda pode ve-lo): pula a escolha do relatorio e a chamada a IA
+    que ela custaria. Usado no resumo das assinaturas.
 
     `trace`, se passada, recebe a anotacao de cada passo (chamadas a IA, leitura do esquema e consultas ao
     Power BI, com tempo e tokens, sem texto nem dados). Fica preenchida ate quando a funcao levanta erro."""
@@ -567,6 +571,8 @@ def answer_question(
         )
 
     candidates = list_candidate_reports(db, user_id)
+    if only_report_id is not None:
+        candidates = [c for c in candidates if c.report.id == only_report_id]
     if not candidates:
         return done(REPLY_NO_REPORTS, outcome="no_reports")
 

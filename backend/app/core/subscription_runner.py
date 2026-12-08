@@ -20,7 +20,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Optional
 
-from app.core import email_templates, powerbi, report_delivery, rls_output
+from app.core import email_templates, powerbi, report_delivery, rls_output, subscription_summary, tv_images
 from app.core import subscription_schedule as sched
 from app.core.account_emails import site_base_url
 from app.core.audit import log_action
@@ -41,6 +41,8 @@ MISSED_GRACE = timedelta(minutes=30)
 MAX_ATTEMPTS = 3
 RETRY_DELAYS_SECONDS = (60, 180)
 PAUSE_AFTER_FAILURES = 3
+# Gatilho interno da assinatura "apos atualizacao": confere o modelo e so envia se houver atualizacao nova
+REFRESH_CHECK = "refresh_check"
 
 _in_flight: set[int] = set()
 _lock = threading.Lock()
@@ -57,8 +59,14 @@ def _utc(value: datetime) -> datetime:
 
 
 def schedule_next(sub: ReportSubscription, after: datetime) -> None:
-    """Recalcula o proximo envio da assinatura a partir de `after` (None se nao houver mais)."""
-    sub.next_run_at = sched.next_run_after(sub.days, sub.times, sub.timezone, after, sub.start_date, sub.end_date)
+    """Recalcula o proximo envio da assinatura a partir de `after` (None se nao houver mais). Em "apos atualizacao" o
+    proximo horario e a proxima conferencia com o Power BI, nao um envio."""
+    if sub.frequency == sched.AFTER_REFRESH:
+        sub.next_run_at = sched.next_refresh_check(after, sub.start_date, sub.end_date)
+    elif sub.frequency == sched.MONTHLY:
+        sub.next_run_at = sched.next_monthly_after(sub.month_day or 1, sub.times, sub.timezone, after, sub.start_date, sub.end_date)
+    else:
+        sub.next_run_at = sched.next_run_after(sub.days, sub.times, sub.timezone, after, sub.start_date, sub.end_date)
 
 
 def _record(db, sub: ReportSubscription, *, started, finished, status, trigger, attempts, message) -> None:
@@ -86,7 +94,7 @@ def process_due(
     now = _utc(now) if now else _now()
     start = start or start_run_thread
     counts = {"iniciadas": 0, "perdidas": 0, "em_andamento": 0}
-    to_start: list[int] = []
+    to_start: list[tuple[int, str]] = []
 
     db = session_factory()
     try:
@@ -103,7 +111,13 @@ def process_due(
             due_at = _utc(sub.next_run_at)
             # Proximo horario DEPOIS de agora: horarios perdidos no meio do caminho nao viram uma fila de envios
             schedule_next(sub, now)
-            if now - due_at > MISSED_GRACE:
+            if sub.frequency == sched.AFTER_REFRESH:
+                # Nao e um horario de envio: e hora de perguntar ao Power BI se o modelo atualizou (atraso nao importa)
+                if sub.id in _in_flight:
+                    counts["em_andamento"] += 1
+                else:
+                    to_start.append((sub.id, REFRESH_CHECK))
+            elif now - due_at > MISSED_GRACE:
                 sub.last_status = "skipped"
                 sub.last_message = "Horario perdido: o servidor estava desligado ou ocupado."
                 _record(db, sub, started=now, finished=now, status="skipped", trigger="schedule", attempts=0, message=sub.last_message)
@@ -112,15 +126,41 @@ def process_due(
                 _record(db, sub, started=now, finished=now, status="skipped", trigger="schedule", attempts=0, message="Envio anterior ainda em andamento.")
                 counts["em_andamento"] += 1
             else:
-                to_start.append(sub.id)
+                to_start.append((sub.id, "schedule"))
         db.commit()  # o proximo horario fica gravado ANTES de qualquer envio
     finally:
         db.close()
 
-    for sub_id in to_start:
-        start(sub_id, "schedule")
+    for sub_id, trigger in to_start:
+        start(sub_id, trigger)
         counts["iniciadas"] += 1
     return counts
+
+
+def _refresh_is_new(session_factory: Callable, sub_id: int) -> bool:
+    """Assinatura "apos atualizacao": pergunta ao Power BI qual foi o fim da ultima atualizacao concluida do modelo e diz
+    se ha uma NOVA desde a ultima vista. A primeira conferencia so grava o ponto de partida (nao envia o que ja existia).
+    Falha de rede nao envia nada e tenta de novo na proxima conferencia."""
+    db = session_factory()
+    try:
+        sub = db.get(ReportSubscription, sub_id)
+        report = db.get(Report, sub.report_id) if sub else None
+        connection = db.get(PowerBIConnection, report.powerbi_connection_id) if report and report.powerbi_connection_id else None
+        if sub is None or not sub.enabled or report is None or connection is None:
+            return False
+        try:
+            latest = tv_images.latest_model_refresh(connection, report)
+        except powerbi.PowerBIError as exc:
+            logger.warning("nao foi possivel conferir a atualizacao do modelo (assinatura %s): %s", sub_id, exc)
+            return False
+        if latest is None or latest == sub.last_refresh_seen:
+            return False
+        first_time = sub.last_refresh_seen is None
+        sub.last_refresh_seen = latest
+        db.commit()
+        return not first_time
+    finally:
+        db.close()
 
 
 class _Plan:
@@ -129,6 +169,8 @@ class _Plan:
     def __init__(self, **kwargs):
         self.error: Optional[str] = None
         self.permanent = False
+        # Aviso para o historico quando algo opcional ficou de fora (ex: o resumo da IA)
+        self.note: str = ""
         # RLS (v1.55.0): [(e-mail, identidade)] quando o relatorio tem RLS e a chave geral esta ligada; vazio = caminho de sempre
         self.recipient_identities: list = []
         self.rls_audit: str = ""
@@ -159,9 +201,25 @@ def _prepare(session_factory: Callable, sub_id: int) -> Optional[_Plan]:
         # Link para abrir o relatorio no portal (precisa do endereco do site nas Configuracoes; sem ele, nao ha link)
         link_url = f"{base_url}/collection/{report.collection_id}/report/{report.id}" if sub.include_link and base_url else None
         link_label = "Abrir o relatorio"
-        full_body = f"{body}\n\n{footer}"
-        if link_url:
-            full_body = f"{body}\n\n{link_label}: {link_url}\n\n{footer}"
+
+        def compose(text: str) -> tuple[str, str]:
+            """Texto puro e HTML do e-mail para o corpo `text` (a mensagem, com o resumo da IA quando houver)."""
+            plain = f"{text}\n\n{footer}"
+            if link_url:
+                plain = f"{text}\n\n{link_label}: {link_url}\n\n{footer}"
+            # O mesmo texto no layout da marca; o assunto e a mensagem continuam os de cada assinatura
+            layout = email_templates.html_for_message(
+                row,
+                base_url,
+                subject,
+                f"{text}\n\n{footer}",
+                link_label if link_url else None,
+                link_url,
+                report_delivery.PREVIEW_CID if sub.include_preview else None,
+            )
+            return plain, layout
+
+        full_body, full_html = compose(body)
         plan = _Plan(
             sub_id=sub.id,
             workspace_id=report.collection_id,
@@ -174,16 +232,7 @@ def _prepare(session_factory: Callable, sub_id: int) -> Optional[_Plan]:
             recipients=sub.recipients,
             subject=subject,
             body=full_body,
-            # O mesmo texto no layout da marca; o assunto e a mensagem continuam os de cada assinatura
-            html=email_templates.html_for_message(
-                row,
-                base_url,
-                subject,
-                f"{body}\n\n{footer}",
-                link_label if link_url else None,
-                link_url,
-                report_delivery.PREVIEW_CID if sub.include_preview else None,
-            ),
+            html=full_html,
             preview=bool(sub.include_preview),
             # Para o aviso de assinatura pausada, que so e escrito se a pausa acontecer (a thread nao usa o banco)
             paused_texts=email_templates.effective(db, "subscription_paused"),
@@ -233,6 +282,13 @@ def _prepare(session_factory: Callable, sub_id: int) -> Optional[_Plan]:
                 return plan
             plan.recipient_identities = deliverable
             plan.rls_audit = rls_output.audit_details([item for _, item in deliverable], len(skipped))
+        elif sub.include_ai_summary:
+            # Resumo da IA (v1.59.1): so sem RLS, porque o texto e o mesmo para todos os destinatarios. Sem resumo o e-mail sai igual
+            summary, reason = subscription_summary.build_summary(db, sub.created_by_id, report.id, report.collection_id)
+            if summary:
+                plan.body, plan.html = compose(f"{body}\n\nResumo gerado por IA:\n{summary}")
+            else:
+                plan.note = f"Enviado sem o resumo da IA: {reason}."
         return plan
     finally:
         db.close()
@@ -305,6 +361,10 @@ def run_subscription(
             return False
         _in_flight.add(sub_id)
     try:
+        if trigger == REFRESH_CHECK:
+            if not _refresh_is_new(session_factory, sub_id):
+                return True
+            trigger = "schedule"  # daqui em diante e um envio agendado comum (tentativas, historico, pausa por falhas)
         plan = _prepare(session_factory, sub_id)
         if plan is None:
             return True
@@ -380,6 +440,8 @@ def run_subscription(
                     sleep(RETRY_DELAYS_SECONDS[min(attempts - 1, len(RETRY_DELAYS_SECONDS) - 1)])
         elif job is not None:
             job.status, job.message = "error", plan.error
+        if ok and plan.note:
+            message = f"{message} {plan.note}".strip()
         paused = _finish(
             session_factory, plan, ok=ok, message=message, attempts=attempts, started=started, finished=now_fn(), trigger=trigger
         )

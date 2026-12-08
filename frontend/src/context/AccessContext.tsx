@@ -108,6 +108,11 @@ export function AccessProvider({ children }: { children: ReactNode }) {
   return <AccessContext.Provider value={value}>{children}</AccessContext.Provider>;
 }
 
+/** Como `useAccess`, mas devolve null fora de um AccessProvider (componentes que so escondem uma opcao e rodam tambem sem ele). */
+export function useOptionalAccess(): AccessValue | null {
+  return useContext(AccessContext) ?? null;
+}
+
 export function useAccess(): AccessValue {
   const context = useContext(AccessContext);
   if (!context) {
