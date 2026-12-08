@@ -32,6 +32,10 @@ class ReportSubscription(Base):
     # Paginas especificas a enviar. Vazio/null = todas as paginas do relatorio
     page_names_json = Column(Text, nullable=True)
 
+    # Conteudo do e-mail (v1.59.0). Nulo = como antes: sem link e sem previa. fmt tambem aceita "PPTX" e "NONE" (sem anexo)
+    include_link = Column(Boolean, nullable=True)
+    include_preview = Column(Boolean, nullable=True)
+
     enabled = Column(Boolean, nullable=False, default=True)
     # Proximo envio (UTC). E gravado ANTES de enviar: assim um horario nunca dispara duas vezes.
     next_run_at = Column(DateTime(timezone=True), nullable=True, index=True)

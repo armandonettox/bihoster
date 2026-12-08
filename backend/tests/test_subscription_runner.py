@@ -614,6 +614,50 @@ class TestEmailEmHtml:
         assert "Mensagem automática do Empresa." in envio["html"]
         assert "Segue em anexo o relatorio Vendas." in envio["html"] and "Confira o painel." in envio["html"]
 
+    def test_com_link_o_email_leva_o_botao_para_o_relatorio_no_portal(self, db_session, make_user):
+        m = montar(db_session, make_user)
+        db_session.query(AppSettings).filter(AppSettings.id == 1).first().site_url = "bihoster.empresa.com"
+        m.sub.include_link = True
+        db_session.commit()
+        deliver, chamadas = entrega(["ok"])
+
+        rodar(db_session, m.sub, deliver)
+
+        link = f"https://bihoster.empresa.com/collection/{m.report.collection_id}/report/{m.report.id}"
+        assert link in chamadas[0]["html"] and "Abrir o relatorio" in chamadas[0]["html"]
+        assert f"Abrir o relatorio: {link}" in chamadas[0]["body"]
+
+    def test_link_sem_endereco_do_site_nas_configuracoes_nao_quebra_o_envio(self, db_session, make_user):
+        m = montar(db_session, make_user)
+        m.sub.include_link = True
+        db_session.commit()
+        deliver, chamadas = entrega(["ok"])
+
+        rodar(db_session, m.sub, deliver)
+
+        assert "Abrir o relatorio" not in chamadas[0]["html"]
+        assert chamadas[0]["preview"] is False
+
+    def test_com_previa_o_html_leva_a_imagem_e_a_entrega_recebe_o_pedido(self, db_session, make_user):
+        m = montar(db_session, make_user)
+        m.sub.include_preview = True
+        db_session.commit()
+        deliver, chamadas = entrega(["ok"])
+
+        rodar(db_session, m.sub, deliver)
+
+        assert chamadas[0]["preview"] is True
+        assert f"cid:{report_delivery.PREVIEW_CID}" in chamadas[0]["html"]
+
+    def test_sem_anexo_o_texto_nao_diz_em_anexo(self, db_session, make_user):
+        m = montar(db_session, make_user, fmt="NONE")
+        deliver, chamadas = entrega(["ok"])
+
+        rodar(db_session, m.sub, deliver)
+
+        assert chamadas[0]["fmt"] == "NONE"
+        assert "em anexo" not in chamadas[0]["body"]
+
     def test_a_mensagem_da_assinatura_nunca_vira_html(self, db_session, make_user):
         m = montar(db_session, make_user, message="<script>alert(1)</script>")
         deliver, chamadas = entrega(["ok"])

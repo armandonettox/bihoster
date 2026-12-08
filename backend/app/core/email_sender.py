@@ -40,6 +40,8 @@ class Attachment:
     filename: str
     data: bytes
     mimetype: str  # ex: "application/pdf"
+    # Com um identificador, a imagem fica embutida no corpo HTML (src="cid:...") em vez de vir como anexo
+    inline_cid: Optional[str] = None
 
 
 def load_smtp_config(settings_row) -> Optional[SmtpConfig]:
@@ -141,6 +143,11 @@ def build_message(
         message.add_alternative(html, subtype="html")
     for attachment in attachments:
         maintype, _, subtype = attachment.mimetype.partition("/")
+        if attachment.inline_cid and html:
+            html_part = message.get_body(preferencelist=("html",))
+            if html_part is not None:
+                html_part.add_related(attachment.data, maintype=maintype, subtype=subtype or "octet-stream", cid=f"<{attachment.inline_cid}>")
+                continue
         message.add_attachment(
             attachment.data, maintype=maintype, subtype=subtype or "octet-stream", filename=_clean_header(attachment.filename)
         )

@@ -1,6 +1,7 @@
 import { api } from "./client";
 
-export type SubscriptionFormat = "PDF" | "PNG";
+/** NONE = sem anexo (o e-mail leva só o texto, o link e a prévia, se pedidos) */
+export type SubscriptionFormat = "PDF" | "PNG" | "PPTX" | "NONE";
 
 export interface Subscription {
   id: number;
@@ -21,6 +22,9 @@ export interface Subscription {
   subject: string | null;
   message: string | null;
   page_names: string[];
+  /** Botão com o link do relatório no portal e imagem da primeira página no corpo do e-mail */
+  include_link: boolean;
+  include_preview: boolean;
   enabled: boolean;
   next_run_at: string | null;
   last_run_at: string | null;
@@ -50,6 +54,8 @@ export interface SubscriptionInput {
   message?: string | null;
   /** Paginas a incluir. Vazio = todas as do relatorio. */
   page_names?: string[];
+  include_link?: boolean;
+  include_preview?: boolean;
   enabled?: boolean;
 }
 

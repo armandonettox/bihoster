@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional, Sequence
 
-from app.core import powerbi
+from app.core import email_templates, powerbi
 from app.core.email_sender import Attachment, EmailError, SmtpConfig, send_email
 
 logger = logging.getLogger(__name__)
@@ -106,6 +106,27 @@ def _rename_zip_pages(data: bytes, display_names: dict[str, str]) -> bytes:
                 new_name = entry.filename
             zout.writestr(new_name, content)
     return dst.getvalue()
+
+
+PREVIEW_CID = "previa-pagina"
+
+
+def _first_png(data: bytes) -> Optional[bytes]:
+    """A imagem exportada: o Power BI entrega um zip quando a exportacao tem varias paginas; fica a primeira."""
+    if data[:2] == b"PK":
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            names = [n for n in zf.namelist() if n.lower().endswith(".png")]
+            return zf.read(names[0]) if names else None
+    return data
+
+
+def _without_preview(html_text: str) -> str:
+    """Tira do HTML o bloco da previa (os marcadores de email_templates), quando a imagem nao saiu."""
+    start = html_text.find(email_templates.PREVIEW_START)
+    end = html_text.find(email_templates.PREVIEW_END)
+    if start == -1 or end == -1:
+        return html_text
+    return html_text[:start] + html_text[end + len(email_templates.PREVIEW_END):]
 
 
 def prepare_export_file(
@@ -200,35 +221,51 @@ def run_delivery(
     page_display_names: Optional[dict[str, str]] = None,
     on_finish: Optional[Callable[[bool, str], None]] = None,
     identities: Optional[list[dict]] = None,
+    preview: bool = False,
 ) -> None:
     """Exporta e envia. Nunca levanta: o resultado vai para o trabalho (e para `on_finish`). `identities` (RLS) so vem de
     core/rls_output.py e e a do destinatario.
 
-    `page_display_names` mapeia nome interno -> nome de exibicao para nomear os arquivos gerados."""
+    `page_display_names` mapeia nome interno -> nome de exibicao para nomear os arquivos gerados. Com fmt "NONE" o e-mail
+    vai sem anexo; com `preview`, a primeira pagina vai como imagem no corpo do e-mail (se a imagem falhar, o e-mail sai sem
+    ela: a previa e um extra)."""
     ok = False
     display = page_display_names or {}
     try:
         job.status, job.message = "queued", "Esperando vaga para exportar."
+        data = None
+        preview_png: Optional[bytes] = None
         with _export_slots:
             job.status, job.message = "exporting", "Exportando o relatorio no Power BI..."
 
             def progress(percent: int) -> None:
                 job.progress = percent
 
-            data = powerbi.export_report(
-                connection, pbi_workspace_id, pbi_report_id, fmt, list(page_names) or None, on_progress=progress,
-                identities=identities,
-            )
+            if fmt != "NONE":
+                data = powerbi.export_report(
+                    connection, pbi_workspace_id, pbi_report_id, fmt, list(page_names) or None, on_progress=progress,
+                    identities=identities,
+                )
+            if preview:
+                try:
+                    preview_png = _first_png(
+                        powerbi.export_report(
+                            connection, pbi_workspace_id, pbi_report_id, "PNG", list(page_names)[:1] or None,
+                            identities=identities,
+                        )
+                    )
+                except powerbi.PowerBIError:
+                    logger.warning("nao foi possivel gerar a previa da pagina para o e-mail")
         job.status, job.message = "sending", "Enviando o e-mail..."
-        data, mimetype, attachment_name = prepare_export_file(fmt, data, page_names, display, report_name)
-        send_email(
-            smtp,
-            list(recipients),
-            subject,
-            body,
-            [Attachment(attachment_name, data, mimetype)],
-            html=html,
-        )
+        attachments: list[Attachment] = []
+        if data is not None:
+            data, mimetype, attachment_name = prepare_export_file(fmt, data, page_names, display, report_name)
+            attachments.append(Attachment(attachment_name, data, mimetype))
+        if preview_png is not None:
+            attachments.append(Attachment("previa.png", preview_png, "image/png", inline_cid=PREVIEW_CID))
+        elif html and preview:
+            html = _without_preview(html)
+        send_email(smtp, list(recipients), subject, body, attachments, html=html)
         job.status, job.message, job.progress = "done", "E-mail enviado.", 100
         ok = True
     except (powerbi.PowerBIError, EmailError) as exc:

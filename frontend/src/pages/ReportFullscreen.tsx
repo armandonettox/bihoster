@@ -9,7 +9,7 @@ import FullscreenHeader from "../components/FullscreenHeader";
 import ExportMenu from "../components/ExportMenu";
 import ReportEmbed, { type ReportEmbedHandle } from "../components/ReportEmbed";
 import ReportAlertsModal from "../components/ReportAlertsModal";
-import ReportSubscriptionsModal from "../components/ReportSubscriptionsModal";
+import ReportSubscriptionsDrawer from "../components/subscriptions/ReportSubscriptionsDrawer";
 import { useAccess } from "../context/AccessContext";
 import { useChat } from "../context/ChatContext";
 import { useWorkspace } from "../context/WorkspaceContext";
@@ -223,7 +223,7 @@ export default function ReportFullscreen() {
       </div>
       <ChatPanel />
       {subscriptionsOpen && report && (
-        <ReportSubscriptionsModal
+        <ReportSubscriptionsDrawer
           report={report}
           workspaceId={wsId}
           allowedDomains={allowedDomains}

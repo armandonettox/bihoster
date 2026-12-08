@@ -7,7 +7,7 @@ from app.core import subscription_schedule as sched
 from app.core.email_sender import MAX_RECIPIENTS
 from app.schemas.types import UtcDatetime
 
-SubscriptionFormat = Literal["PDF", "PNG"]
+SubscriptionFormat = Literal["PDF", "PNG", "PPTX", "NONE"]  # NONE = sem anexo
 
 
 def _one_line(value: Optional[str]) -> Optional[str]:
@@ -85,6 +85,8 @@ class SubscriptionCreate(_SubscriptionFields):
     enabled: bool = True
     # Paginas a incluir. Vazio/null = todas as do relatorio
     page_names: Optional[list[str]] = None
+    include_link: bool = False  # botao com o link do relatorio no portal
+    include_preview: bool = False  # imagem da primeira pagina no corpo do e-mail
 
 
 class SubscriptionUpdate(_SubscriptionFields):
@@ -100,11 +102,13 @@ class SubscriptionUpdate(_SubscriptionFields):
     message: Optional[str] = Field(default=None, max_length=1000)
     enabled: Optional[bool] = None
     page_names: Optional[list[str]] = None
+    include_link: Optional[bool] = None
+    include_preview: Optional[bool] = None
 
     @model_validator(mode="after")
     def not_null_when_sent(self):
         # Campo obrigatorio nao pode ser apagado mandando null explicito
-        for field in ("recipients", "format", "days", "times", "timezone", "enabled"):
+        for field in ("recipients", "format", "days", "times", "timezone", "enabled", "include_link", "include_preview"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"O campo '{field}' nao pode ser nulo")
         return self
@@ -128,6 +132,8 @@ class SubscriptionOut(BaseModel):
     subject: Optional[str]
     message: Optional[str]
     page_names: list[str]
+    include_link: bool = False
+    include_preview: bool = False
     enabled: bool
     next_run_at: Optional[UtcDatetime]
     last_run_at: Optional[UtcDatetime]

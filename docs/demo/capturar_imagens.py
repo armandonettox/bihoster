@@ -418,6 +418,50 @@ def shot_home_manage_access(page):
     page.wait_for_timeout(1200)
 
 
+def _open_subscriptions_drawer(page):
+    page.goto(WEB + "/")
+    page.wait_for_selector(".report-icon-card")
+    page.locator(".report-icon-card").first.click()
+    page.wait_for_timeout(3000)
+    page.get_by_label("Mostrar barra superior").click()
+    page.wait_for_timeout(500)
+    page.get_by_role("button", name="Assinar").click()
+    page.wait_for_selector(".sub-item")
+    page.wait_for_timeout(800)
+
+
+def shot_subscription_list(page):
+    _open_subscriptions_drawer(page)
+    page.locator(".sub-item-toggle").first.click()
+    page.wait_for_timeout(600)
+
+
+def shot_subscription_type(page):
+    _open_subscriptions_drawer(page)
+    page.get_by_role("button", name="Nova assinatura").click()
+    page.wait_for_selector(".sub-type-card")
+    page.wait_for_timeout(500)
+
+
+def shot_subscription_new(page):
+    _open_subscriptions_drawer(page)
+    page.get_by_role("button", name="Nova assinatura").click()
+    page.get_by_role("button", name="Padrão").click()
+    page.get_by_placeholder("Insira os endereços de e-mail").fill("pessoa@example.com, ana@example.com, x@")
+    page.keyboard.press("Tab")
+    page.wait_for_timeout(600)
+
+
+def shot_subscription_more_options(page):
+    _open_subscriptions_drawer(page)
+    page.get_by_role("button", name="Nova assinatura").click()
+    page.get_by_role("button", name="Padrão").click()
+    page.get_by_placeholder("Insira os endereços de e-mail").fill("pessoa@example.com,")
+    page.get_by_role("button", name="Mais opções").click()
+    page.locator(".sub-drawer .rpt-drawer-body").evaluate("el => el.scrollTop = el.scrollHeight")
+    page.wait_for_timeout(600)
+
+
 # (nome do arquivo, versao, largura e altura da tela, funcao que chega na tela)
 SHOTS = [
     ("relatorios-workspaces", "1.47.0", (1280, 720), shot_workspaces),
@@ -458,6 +502,10 @@ SHOTS = [
     ("tv-previa-simulacao", "1.58.0", (1280, 960), shot_tv_preview_simulation),
     ("tv-menu-de-opcoes", "1.58.0", (1280, 560), shot_tv_menu),
     ("tv-adicionar-e-salvar", "1.58.0", (1280, 760), shot_tv_add_and_save),
+    ("assinatura-lista", "1.59.0", (1280, 800), shot_subscription_list),
+    ("assinatura-tipo", "1.59.0", (1280, 640), shot_subscription_type),
+    ("assinatura-nova", "1.59.0", (1280, 800), shot_subscription_new),
+    ("assinatura-mais-opcoes", "1.59.0", (1280, 800), shot_subscription_more_options),
 ]
 
 

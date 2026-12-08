@@ -12,6 +12,23 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.59.0 - 2026-12-08 - Assinaturas no estilo do Power BI Service
+
+- O botão **Assinar** do relatório agora abre uma **gaveta à direita**, como no Power BI Service: estado vazio com "Criar uma assinatura", escolha do tipo, cada assinatura numa sanfona com lápis, lixeira e interruptor para pausar, avisos "Alterações não salvas" e "Contém erros" e rodapé fixo com **Salvar** e **Nova assinatura**. Sair com alteração pendente pede confirmação.
+- **Destinatários em etiquetas:** cada endereço vira uma etiqueta com o "x", dá para escolher pessoas do portal pelo autocompletar ou colar vários endereços de uma vez; endereço inválido ou fora dos domínios aceitos fica em vermelho.
+- **Data e hora agendadas:** frequência (diariamente, dias úteis ou semanalmente), hora em 12 horas com AM/PM, fuso horário, datas de início e término e uma frase que resume a regra ("Os e-mails serão enviados toda segunda, quarta e sexta às 09:00...").
+- **Conteúdo do e-mail:** anexo **Nenhum**, PDF, PowerPoint ou imagem; botão para **abrir o relatório no BIHoster** (precisa do endereço do site em Administração, na aba E-mail); **imagem da página do relatório** no corpo do e-mail; assunto, mensagem e páginas em "Mais opções", com a prévia de como o e-mail vai chegar.
+- Tipo **Dinâmico por destinatário**: cada pessoa recebe a própria exibição do relatório, com a segurança por linha (RLS) dela. Só recebe quem tem conta no portal e uma função mapeada, e vale a chave "Permitir saída de relatório com RLS".
+- A janela de criar e editar na página **Assinaturas** usa o mesmo formulário da gaveta.
+
+![Assinatura aberta na gaveta do relatório (dados fictícios)](img/assinatura-lista.jpg)
+
+![Escolha do tipo de assinatura (dados fictícios)](img/assinatura-tipo.jpg)
+
+![Nova assinatura com destinatários em etiquetas e avisos de erro (dados fictícios)](img/assinatura-nova.jpg)
+
+![Mais opções: conteúdo do e-mail (dados fictícios)](img/assinatura-mais-opcoes.jpg)
+
 ## 1.58.0 - 2026-12-07 - Modo TV com prévia da transmissão e página mais limpa
 
 - **Prévia da TV** na página de cada TV, numa tela 16:9 na metade direita da página, com a lista da programação na metade esquerda (em tela estreita a prévia vai por cima e acompanha a rolagem). Nunca aparece faixa preta: o relatório preenche a tela como na TV. Tem dois modos:

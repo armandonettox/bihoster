@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from app.core import powerbi, report_delivery
+from app.core import email_templates, powerbi, report_delivery
 from app.core.email_sender import Attachment, EmailError, SmtpConfig
 from app.models.audit_log import AuditLog
 
@@ -127,6 +127,62 @@ class TestRunDelivery:
             report_delivery.run_delivery(**_entrega(job))
 
         assert exportar.call_args.args[4] is None
+
+    def test_sem_anexo_nao_exporta_nada_e_envia_so_o_corpo(self):
+        job = report_delivery.create_job(1)
+        with patch.object(powerbi, "export_report") as exportar, patch.object(report_delivery, "send_email") as enviar:
+            report_delivery.run_delivery(**_entrega(job, fmt="NONE"))
+
+        assert job.status == "done"
+        exportar.assert_not_called()
+        assert enviar.call_args.args[4] == []
+
+    def test_powerpoint_vai_anexado_com_o_tipo_certo(self):
+        job = report_delivery.create_job(1)
+        with patch.object(powerbi, "export_report", return_value=b"PKpptx"), patch.object(
+            report_delivery, "send_email"
+        ) as enviar:
+            report_delivery.run_delivery(**_entrega(job, fmt="PPTX"))
+
+        anexo = enviar.call_args.args[4][0]
+        assert anexo.filename == "Vendas.pptx"
+        assert anexo.mimetype.endswith("presentationml.presentation")
+
+    def test_previa_vai_embutida_no_corpo_e_o_anexo_continua(self):
+        job = report_delivery.create_job(1)
+        html = f"<p>oi</p>{email_templates.PREVIEW_START}<img src='cid:previa-pagina'>{email_templates.PREVIEW_END}"
+        with patch.object(powerbi, "export_report", side_effect=[b"%PDF", b"PNG-previa"]) as exportar, patch.object(
+            report_delivery, "send_email"
+        ) as enviar:
+            report_delivery.run_delivery(**_entrega(job, page_names=["P1", "P2"], html=html, preview=True))
+
+        assert exportar.call_count == 2
+        assert exportar.call_args_list[1].args[3:5] == ("PNG", ["P1"])  # a previa e so da primeira pagina
+        anexos = enviar.call_args.args[4]
+        assert [a.inline_cid for a in anexos] == [None, report_delivery.PREVIEW_CID]
+        assert enviar.call_args.kwargs["html"] == html
+
+    def test_se_a_previa_falhar_o_email_sai_sem_ela(self):
+        job = report_delivery.create_job(1)
+        html = f"<p>oi</p>{email_templates.PREVIEW_START}<img src='cid:previa-pagina'>{email_templates.PREVIEW_END}<p>fim</p>"
+        with patch.object(powerbi, "export_report", side_effect=[b"%PDF", powerbi.PowerBIError("falhou")]), patch.object(
+            report_delivery, "send_email"
+        ) as enviar:
+            report_delivery.run_delivery(**_entrega(job, html=html, preview=True))
+
+        assert job.status == "done"
+        assert enviar.call_args.kwargs["html"] == "<p>oi</p><p>fim</p>"
+        assert len(enviar.call_args.args[4]) == 1
+
+    def test_sem_anexo_com_previa_so_leva_a_imagem(self):
+        job = report_delivery.create_job(1)
+        with patch.object(powerbi, "export_report", return_value=b"PNG-previa") as exportar, patch.object(
+            report_delivery, "send_email"
+        ) as enviar:
+            report_delivery.run_delivery(**_entrega(job, fmt="NONE", html="<p>x</p>", preview=True))
+
+        assert exportar.call_count == 1
+        assert [a.inline_cid for a in enviar.call_args.args[4]] == [report_delivery.PREVIEW_CID]
 
     def test_o_progresso_da_exportacao_aparece_no_trabalho(self):
         job = report_delivery.create_job(1)

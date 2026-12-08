@@ -151,12 +151,17 @@ def _prepare(session_factory: Callable, sub_id: int) -> Optional[_Plan]:
         company = (row.company_name if row else None) or "BIHoster"
         creator_name = sub.created_by_name or "um usuario"
         footer = f"Envio automatico programado por {creator_name}. Para alterar ou parar de receber, fale com essa pessoa."
-        body = f"Segue em anexo o relatorio {report.name}."
+        body = f"Segue em anexo o relatorio {report.name}." if sub.fmt != "NONE" else f"Atualizacao do relatorio {report.name}."
         if sub.message:
             body += f"\n\n{sub.message}"
         subject = sub.subject or f"{company} - {report.name}"
-        full_body = f"{body}\n\n{footer}"
         base_url = site_base_url(row)
+        # Link para abrir o relatorio no portal (precisa do endereco do site nas Configuracoes; sem ele, nao ha link)
+        link_url = f"{base_url}/collection/{report.collection_id}/report/{report.id}" if sub.include_link and base_url else None
+        link_label = "Abrir o relatorio"
+        full_body = f"{body}\n\n{footer}"
+        if link_url:
+            full_body = f"{body}\n\n{link_label}: {link_url}\n\n{footer}"
         plan = _Plan(
             sub_id=sub.id,
             workspace_id=report.collection_id,
@@ -170,7 +175,16 @@ def _prepare(session_factory: Callable, sub_id: int) -> Optional[_Plan]:
             subject=subject,
             body=full_body,
             # O mesmo texto no layout da marca; o assunto e a mensagem continuam os de cada assinatura
-            html=email_templates.html_for_message(row, base_url, subject, full_body),
+            html=email_templates.html_for_message(
+                row,
+                base_url,
+                subject,
+                f"{body}\n\n{footer}",
+                link_label if link_url else None,
+                link_url,
+                report_delivery.PREVIEW_CID if sub.include_preview else None,
+            ),
+            preview=bool(sub.include_preview),
             # Para o aviso de assinatura pausada, que so e escrito se a pausa acontecer (a thread nao usa o banco)
             paused_texts=email_templates.effective(db, "subscription_paused"),
             brand=email_templates.brand_from_settings(row, base_url),
@@ -320,6 +334,7 @@ def run_subscription(
                         html=plan.html,
                         page_display_names=plan.page_display_names,
                         identities=[identity.as_export_identity()],
+                        preview=plan.preview,
                     )
                     if attempt_job.status == "done":
                         delivered = True
@@ -355,6 +370,7 @@ def run_subscription(
                     body=plan.body,
                     html=plan.html,
                     page_display_names=plan.page_display_names,
+                    preview=plan.preview,
                 )
                 if attempt_job.status == "done":
                     ok, message = True, attempt_job.message

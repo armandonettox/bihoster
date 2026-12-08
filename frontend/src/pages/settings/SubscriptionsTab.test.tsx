@@ -52,6 +52,8 @@ function assinatura(extra: Partial<Subscription> = {}): Subscription {
     can_edit: true,
     can_delete: true,
     can_run: true,
+    include_link: false,
+    include_preview: false,
     ...extra,
   };
 }
@@ -151,7 +153,7 @@ describe("modulo Assinaturas", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nova assinatura" }));
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "34" } });
     await waitFor(() => expect(reportsApi.getReport).toHaveBeenCalledWith(3, 34));
-    fireEvent.change(await screen.findByLabelText(/Destinatarios/), { target: { value: "gestor@empresa.com" } });
+    fireEvent.change(await screen.findByPlaceholderText("Insira os endereços de e-mail"), { target: { value: "gestor@empresa.com," } });
     fireEvent.click(screen.getByRole("button", { name: "Criar assinatura" }));
 
     await waitFor(() => expect(criar).toHaveBeenCalledTimes(1));

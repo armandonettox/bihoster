@@ -34,7 +34,7 @@ vi.mock("../context/WorkspaceContext", () => ({
   useWorkspace: () => ({ selectWorkspace: mocks.selectWorkspace, workspaces: [{ id: 3, role: "editor" }] }),
 }));
 vi.mock("../hooks/useSubscriptionAccess", () => ({ useSubscriptionAccess: () => mocks.access }));
-vi.mock("../components/ReportSubscriptionsModal", () => ({
+vi.mock("../components/subscriptions/ReportSubscriptionsDrawer", () => ({
   default: ({ onClose }: { onClose: () => void }) => (
     <div role="dialog">
       janela de assinaturas<button onClick={onClose}>fechar janela</button>

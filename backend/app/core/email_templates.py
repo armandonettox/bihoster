@@ -326,7 +326,18 @@ def _paragraph_html(text: str) -> str:
     return f'<p style="margin:0 0 16px 0;">{safe}</p>'
 
 
-def build_html(brand: Brand, subject: str, paragraphs: list[str], button_label: Optional[str], button_url: Optional[str]) -> str:
+PREVIEW_START = "<!--preview-start-->"
+PREVIEW_END = "<!--preview-end-->"
+
+
+def build_html(
+    brand: Brand,
+    subject: str,
+    paragraphs: list[str],
+    button_label: Optional[str],
+    button_url: Optional[str],
+    preview_cid: Optional[str] = None,
+) -> str:
     """O e-mail em HTML: cartao branco com a marca no topo, o texto, o botao (se houver) e um rodape. Tabelas e estilo
     em linha, porque os programas de e-mail ignoram folha de estilo e quase todo recurso moderno."""
     font = "Arial, Helvetica, sans-serif"
@@ -336,6 +347,14 @@ def build_html(brand: Brand, subject: str, paragraphs: list[str], button_label: 
         header = f'<span style="font-family:{font};font-size:20px;font-weight:bold;color:{brand.primary};">{html.escape(brand.company)}</span>'
 
     content = "".join(_paragraph_html(text) for text in paragraphs)
+    if preview_cid:
+        # Entre marcadores: se a imagem nao puder ser gerada, quem envia tira o bloco inteiro (PREVIEW_BLOCK)
+        content += (
+            f"{PREVIEW_START}"
+            f'<p style="margin:8px 0 16px 0;"><img src="cid:{html.escape(preview_cid, quote=True)}" alt="Prévia da página do relatório" '
+            f'width="544" style="display:block;width:100%;max-width:544px;height:auto;border:1px solid {_LINE};border-radius:8px;"></p>'
+            f"{PREVIEW_END}"
+        )
     if button_label and button_url:
         content += (
             '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 8px 0;"><tr>'
@@ -393,12 +412,21 @@ def render(effective_texts: Effective, values: Mapping[str, str], brand: Brand, 
     )
 
 
-def html_for_message(settings_row, base_url: Optional[str], subject: str, body: str) -> str:
+def html_for_message(
+    settings_row,
+    base_url: Optional[str],
+    subject: str,
+    body: str,
+    button_label: Optional[str] = None,
+    button_url: Optional[str] = None,
+    preview_cid: Optional[str] = None,
+) -> str:
     """O layout da marca em volta de um texto que ja vem pronto (o relatorio enviado por assinatura ou pelo botao de enviar,
-    cujo assunto e mensagem cada envio escreve). Mesmos paragrafos do texto puro; sem botao."""
+    cujo assunto e mensagem cada envio escreve). Mesmos paragrafos do texto puro; o botao (link para o relatorio) e a
+    previa da pagina so entram quando pedidos."""
     brand = brand_from_settings(settings_row, base_url)
     paragraphs = [part.strip() for part in _PARAGRAPH_BREAK.split(body.replace("\r\n", "\n").strip()) if part.strip()]
-    return build_html(brand, subject, paragraphs, None, None)
+    return build_html(brand, subject, paragraphs, button_label, button_url, preview_cid)
 
 
 def sample_values(key: str, brand: Brand) -> dict[str, str]:

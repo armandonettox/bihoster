@@ -262,6 +262,41 @@ class TestCriacao:
         assert resp.json()["enabled"] is False and resp.json()["next_run_at"] is None
 
 
+class TestConteudoDoEmail:
+    def test_sem_anexo_e_powerpoint_sao_formatos_validos(self, client, cenario):
+        for formato in ("NONE", "PPTX"):
+            resp = _criar(client, cenario, format=formato)
+            assert resp.status_code == 201
+            assert resp.json()["format"] == formato
+
+    def test_formato_desconhecido_e_recusado(self, client, cenario):
+        assert _criar(client, cenario, format="DOCX").status_code == 422
+
+    def test_link_e_previa_comecam_desligados_e_ficam_gravados(self, client, cenario):
+        padrao = _criar(client, cenario).json()
+        assert (padrao["include_link"], padrao["include_preview"]) == (False, False)
+
+        ligadas = _criar(client, cenario, include_link=True, include_preview=True).json()
+        assert (ligadas["include_link"], ligadas["include_preview"]) == (True, True)
+
+    def test_editar_liga_e_desliga_link_e_previa(self, client, cenario):
+        criada = _criar(client, cenario).json()
+        url = f"/workspaces/{cenario.ws_a['id']}/subscriptions/{criada['id']}"
+
+        resp = client.put(url, json={"include_link": True, "include_preview": True, "format": "NONE"}, headers=cenario.admin)
+        assert resp.status_code == 200
+        assert (resp.json()["include_link"], resp.json()["include_preview"], resp.json()["format"]) == (True, True, "NONE")
+
+        resp = client.put(url, json={"include_link": False}, headers=cenario.admin)
+        assert (resp.json()["include_link"], resp.json()["include_preview"]) == (False, True)
+
+    def test_link_nao_pode_ser_nulo_na_edicao(self, client, cenario):
+        criada = _criar(client, cenario).json()
+        url = f"/workspaces/{cenario.ws_a['id']}/subscriptions/{criada['id']}"
+
+        assert client.put(url, json={"include_link": None}, headers=cenario.admin).status_code == 422
+
+
 class TestEdicaoPausaEExclusao:
     def _base(self, c, sub):
         return f"/workspaces/{c.ws_a['id']}/subscriptions/{sub['id']}"

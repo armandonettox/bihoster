@@ -77,6 +77,8 @@ def _out(db: Session, sub: ReportSubscription, viewer: Optional[User] = None) ->
         subject=sub.subject,
         message=sub.message,
         page_names=sub.page_names,
+        include_link=bool(sub.include_link),
+        include_preview=bool(sub.include_preview),
         enabled=bool(sub.enabled),
         next_run_at=sub.next_run_at,
         last_run_at=sub.last_run_at,
@@ -203,6 +205,8 @@ def create_subscription(
         end_date=data.end_date,
         subject=data.subject,
         message=data.message,
+        include_link=data.include_link,
+        include_preview=data.include_preview,
         enabled=data.enabled,
         consecutive_failures=0,
     )
@@ -256,7 +260,7 @@ def update_subscription(
         sub.fmt = changes["format"]
     if "page_names" in changes:
         sub.page_names = changes["page_names"] or []
-    for field in ("name", "timezone", "start_date", "end_date", "subject", "message", "enabled"):
+    for field in ("name", "timezone", "start_date", "end_date", "subject", "message", "enabled", "include_link", "include_preview"):
         if field in changes:
             setattr(sub, field, changes[field])
     try:

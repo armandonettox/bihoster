@@ -72,6 +72,27 @@ class TestMensagem:
         assert partes[0].get_content_type() == "application/pdf"
         assert partes[0].get_payload(decode=True) == b"%PDF-1.7 corpo"
 
+    def test_imagem_com_cid_fica_dentro_do_html_e_nao_como_anexo(self):
+        previa = Attachment("previa.png", b"PNG-dados", "image/png", inline_cid="previa-pagina")
+        pdf = Attachment("Vendas.pdf", b"%PDF", "application/pdf")
+
+        msg = email_sender.build_message(
+            _config(), ["a@x.test"], "Vendas", "texto", [pdf, previa], html="<p>oi</p><img src='cid:previa-pagina'>"
+        )
+
+        anexos = [p.get_filename() for p in msg.iter_attachments()]
+        assert "Vendas.pdf" in anexos
+        imagens = [p for p in msg.walk() if p.get_content_type() == "image/png"]
+        assert [i["Content-ID"] for i in imagens] == ["<previa-pagina>"]
+        assert [p.get_content_type() for p in msg.walk() if p.get_content_type() == "multipart/related"] == ["multipart/related"]
+
+    def test_imagem_com_cid_sem_html_vira_anexo_comum(self):
+        previa = Attachment("previa.png", b"PNG-dados", "image/png", inline_cid="previa-pagina")
+
+        msg = email_sender.build_message(_config(), ["a@x.test"], "Vendas", "texto", [previa])
+
+        assert [p.get_filename() for p in msg.iter_attachments()] == ["previa.png"]
+
     def test_quebra_de_linha_no_assunto_nao_injeta_cabecalho(self):
         msg = email_sender.build_message(_config(), ["a@x.test"], "Vendas\r\nBcc: invasor@x.test", "corpo")
 
