@@ -212,7 +212,7 @@ export default function TvEditor() {
   };
 
   return (
-    <div className="settings-page tv-editor">
+    <div className={`settings-page tv-editor${itemsDirty ? " tv-editor-dirty" : ""}`}>
       <div className="settings-header">
         <Link to="/tv" className="tv-back">
           <MenuIcon name="arrow_back" /> Modo TV
@@ -267,7 +267,7 @@ export default function TvEditor() {
                     }}
                   >
                     <MenuIcon name="group" />
-                    Quem pode acessar
+                    Gerenciar acesso
                   </button>
                 )}
                 {canEdit && (
@@ -288,13 +288,15 @@ export default function TvEditor() {
         </div>
       </div>
 
-      <TvPreview tvId={id} items={tv.items} devices={tv.devices} draftItems={itemsDirty ? itemsFromDrafts(drafts, tv.items) : undefined} />
-
-      <section className="card tv-section">
-        <h2>Programação</h2>
-        <p className="tv-muted">A TV passa os itens nesta ordem, cada um pelo tempo definido, e volta ao primeiro no fim. A TV confere mudanças a cada poucos minutos.</p>
-        <TvItemsEditor tvId={id} items={drafts} onChange={setDrafts} readOnly={!canEdit} serverItems={tv.items} onRefreshImage={refreshImage} liveItemId={liveItemId} />
-      </section>
+      {/* Metade da tela para a programacao (esquerda) e metade para a previa (direita); em tela estreita a previa vai por cima */}
+      <div className="tv-split">
+        <section className="card tv-section">
+          <h2>Programação</h2>
+          <p className="tv-muted">A TV passa os itens nesta ordem, cada um pelo tempo definido, e volta ao primeiro no fim. A TV confere mudanças a cada poucos minutos.</p>
+          <TvItemsEditor tvId={id} items={drafts} onChange={setDrafts} readOnly={!canEdit} serverItems={tv.items} onRefreshImage={refreshImage} liveItemId={liveItemId} />
+        </section>
+        <TvPreview tvId={id} items={tv.items} devices={tv.devices} draftItems={itemsDirty ? itemsFromDrafts(drafts, tv.items) : undefined} />
+      </div>
 
       {canEdit && (
         <FloatingSaveBar
@@ -320,9 +322,12 @@ export default function TvEditor() {
               <input className="input" value={nameDraft} maxLength={120} onChange={(e) => setNameDraft(e.target.value)} autoFocus />
             </label>
             {nameDraft.trim() !== "" && nameDraft.trim() !== tv.name && (
-              <div className="tv-actions">
+              <div className="modal-actions-sticky">
                 <button type="submit" className="btn btn-primary btn-sm">
                   Salvar
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setNameDraft(tv.name)}>
+                  Cancelar
                 </button>
               </div>
             )}
@@ -338,7 +343,7 @@ export default function TvEditor() {
               Depois de digitado, a TV fica conectada pelo tempo escolhido.
             </p>
             <div className="tv-access-grid">
-              <div>
+              <div className="tv-access-code">
                 <span className="tv-label">Código de acesso</span>
                 <TvCodePanel tvId={id} />
               </div>
@@ -383,8 +388,9 @@ export default function TvEditor() {
                 </small>
               </label>
             </div>
-            <div className="tv-actions">
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirm("disconnect")}>
+            <div className="tv-danger-zone">
+              <span className="tv-muted">Desconecta todos os aparelhos agora; para voltar, é preciso digitar o código de novo.</span>
+              <button type="button" className="btn btn-danger btn-sm" onClick={() => setConfirm("disconnect")}>
                 <MenuIcon name="link_off" /> Desconectar a TV
               </button>
             </div>
@@ -406,7 +412,7 @@ export default function TvEditor() {
                   <li key={device.id} className="tv-device">
                     <span className="tv-device-text">
                       <strong>{device.label}</strong>
-                      <small className={device.online ? "tv-status tv-status-live" : "tv-status tv-status-silent"}>
+                      <small className={device.online ? "tv-status tv-status-live tv-pill" : "tv-status tv-status-silent tv-pill"}>
                         {device.online ? "Em exibição agora" : `Sem sinal ${formatAgo(device.last_seen_at)}`}
                       </small>
                       {device.connected_at && <small>Conectado {formatAgo(device.connected_at)}</small>}
@@ -422,11 +428,7 @@ export default function TvEditor() {
         </Modal>
       )}
 
-      {panel === "grants" && canEdit && (
-        <Modal title="Quem pode acessar" onClose={() => setPanel(null)} wide>
-          <TvGrantsEditor tvId={id} />
-        </Modal>
-      )}
+      {panel === "grants" && canEdit && <TvGrantsEditor tvId={id} tvName={tv.name} onClose={() => setPanel(null)} />}
 
       {confirm && (
         <ConfirmDialog

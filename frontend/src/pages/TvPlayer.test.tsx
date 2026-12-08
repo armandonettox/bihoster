@@ -375,6 +375,7 @@ describe("TvPlayer - sinal de vida", () => {
     fetchPlaylist.mockResolvedValue({ name: "Recepcao", items: [IMAGEM] });
     abrir();
     await waitFor(() => expect(imagem()).not.toBeNull());
+    await waitFor(() => expect(sendHeartbeat).toHaveBeenCalled());
     expect(sendHeartbeat.mock.calls[0][0]).toBe("token-guardado");
     const antes = sendHeartbeat.mock.calls.length;
 

@@ -15,7 +15,7 @@ vi.mock("../api/tvs", async () => ({
   refreshTvItemImage: vi.fn(),
 }));
 vi.mock("../components/tv/TvCodePanel", () => ({ default: () => <div data-testid="codigo">123 456</div> }));
-vi.mock("../components/tv/TvGrantsEditor", () => ({ default: () => <div data-testid="permissoes" /> }));
+vi.mock("../components/tv/TvGrantsEditor", () => ({ default: ({ tvName }: { tvName: string }) => <aside role="dialog" aria-label="Gerenciar permissões" data-testid="permissoes">{tvName}</aside> }));
 vi.mock("../components/tv/TvItemsEditor", async () => {
   const real = await vi.importActual<typeof import("../components/tv/TvItemsEditor")>("../components/tv/TvItemsEditor");
   return {
@@ -105,7 +105,7 @@ describe("TvEditor - quem pode modificar", () => {
     expect(screen.queryByRole("button", { name: /Excluir a TV/ })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Mais opções" }));
-    for (const opcao of [/^Editar/, /Aparelhos conectados/, /Acesso da TV/, /Quem pode acessar/, /Excluir a TV/]) {
+    for (const opcao of [/^Editar/, /Aparelhos conectados/, /Acesso da TV/, /Gerenciar acesso/, /Excluir a TV/]) {
       expect(screen.getByRole("button", { name: opcao })).toBeTruthy();
     }
   });
@@ -122,13 +122,14 @@ describe("TvEditor - quem pode modificar", () => {
     expect(janela.getByLabelText(/Tempo de conexão/)).toBeTruthy();
   });
 
-  it("Quem pode acessar abre uma janela com as permissoes", async () => {
+  it("Gerenciar acesso abre a gaveta Gerenciar permissões, como a dos relatorios", async () => {
     abrir();
     await screen.findByRole("heading", { name: "Recepcao" });
 
-    escolherNoMenu(/Quem pode acessar/);
+    escolherNoMenu(/Gerenciar acesso/);
 
-    expect(within(screen.getByRole("dialog")).getByTestId("permissoes")).toBeTruthy();
+    expect(screen.getByRole("dialog").getAttribute("data-testid")).toBe("permissoes");
+    expect(screen.getByTestId("permissoes").textContent).toBe("Recepcao");
   });
 
   it("o nome nao e mais um campo na pagina: Editar abre a janela e o Salvar so aparece quando o nome muda", async () => {
@@ -353,7 +354,7 @@ describe("TvEditor - quem so pode ver", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mais opções" }));
     expect(screen.getByRole("button", { name: /Aparelhos conectados/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Editar/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Quem pode acessar/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Gerenciar acesso/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Excluir a TV/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Acesso da TV/ }));
 

@@ -55,7 +55,17 @@ const ordem = () => screen.getAllByRole("listitem").map((li) => li.querySelector
 // Adicionar e um unico botao com uma janela solta: abre e escolhe o tipo
 function adicionar(tipo: RegExp) {
   fireEvent.click(screen.getByRole("button", { name: /Adicionar$/ }));
-  fireEvent.click(screen.getByRole("menuitem", { name: tipo }));
+  fireEvent.click(screen.getByRole("button", { name: tipo }));
+}
+
+// Cada item tem o proprio menu de tres pontinhos
+function menuDoItem(numero: number, opcao: RegExp) {
+  fireEvent.click(screen.getAllByRole("button", { name: "Mais opções" })[numero - 1]);
+  fireEvent.click(screen.getByRole("button", { name: opcao }));
+}
+
+function editarItem(numero: number) {
+  menuDoItem(numero, /^Editar$/);
 }
 
 beforeEach(() => {
@@ -94,7 +104,7 @@ describe("TvItemsEditor - a lista", () => {
 
     expect(ordem()).toEqual(["Vendas", "Vídeo do YouTube"]);
     expect(screen.getByText("Comercial · página P1")).toBeTruthy();
-    expect((screen.getByLabelText("Segundos do item 1") as HTMLInputElement).value).toBe("30");
+    expect(screen.getByText(/^30 s na tela/)).toBeTruthy();
     expect(screen.getByText("2 itens, 1 min 30 s para dar a volta completa.")).toBeTruthy();
   });
 
@@ -104,27 +114,29 @@ describe("TvItemsEditor - a lista", () => {
     expect(screen.getByText(/Nenhum item ainda/)).toBeTruthy();
   });
 
-  it("sobe e desce itens, e os botoes das pontas ficam desligados", () => {
+  it("sobe e desce itens pelo menu do item, e as opcoes das pontas ficam desligadas", () => {
     render(<Editor />);
-    expect((screen.getByLabelText("Subir o item 1") as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByLabelText("Descer o item 2") as HTMLButtonElement).disabled).toBe(true);
-
-    fireEvent.click(screen.getByLabelText("Descer o item 1"));
+    fireEvent.click(screen.getAllByRole("button", { name: "Mais opções" })[0]);
+    expect((screen.getByRole("button", { name: "Subir" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Descer" }));
 
     expect(ordem()).toEqual(["Vídeo do YouTube", "Vendas"]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Mais opções" })[1]);
+    expect((screen.getByRole("button", { name: "Descer" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("remove um item", () => {
+  it("remove um item pelo menu", () => {
     render(<Editor />);
 
-    fireEvent.click(screen.getByLabelText("Remover o item 1"));
+    menuDoItem(1, /^Remover$/);
 
     expect(ordem()).toEqual(["Vídeo do YouTube"]);
   });
 
-  it("o tempo de cada item muda e fica entre 3 segundos e 1 hora", () => {
+  it("o tempo de cada item muda em Editar e fica entre 3 segundos e 1 hora", () => {
     render(<Editor />);
-    const campo = screen.getByLabelText("Segundos do item 1") as HTMLInputElement;
+    editarItem(1);
+    const campo = screen.getByLabelText("Tempo na tela (segundos)") as HTMLInputElement;
 
     fireEvent.change(campo, { target: { value: "45" } });
     expect(campo.value).toBe("45");
@@ -134,25 +146,39 @@ describe("TvItemsEditor - a lista", () => {
     fireEvent.change(campo, { target: { value: "99999" } });
     fireEvent.blur(campo);
     expect(campo.value).toBe("3600");
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+
+    expect(screen.getByText(/^3600 s na tela/)).toBeTruthy();
   });
 
-  it("o som do video se liga e desliga no proprio item", () => {
+  it("Cancelar em Editar descarta o que foi mexido", () => {
     render(<Editor />);
+    editarItem(1);
+
+    fireEvent.change(screen.getByLabelText("Tempo na tela (segundos)"), { target: { value: "99" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    expect(screen.getByText(/^30 s na tela/)).toBeTruthy();
+  });
+
+  it("o som do video se liga e desliga em Editar", () => {
+    render(<Editor />);
+    editarItem(2);
     const som = screen.getByRole("checkbox", { name: "Tocar com som" }) as HTMLInputElement;
     expect(som.checked).toBe(false);
 
     fireEvent.click(som);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
 
-    expect(som.checked).toBe(true);
+    expect(screen.getByText(/com som/)).toBeTruthy();
   });
 
-  it("so ver: nada de botoes, campos desligados e sem adicionar", () => {
+  it("so ver: nada de menu nem de adicionar", () => {
     render(<Editor readOnly />);
 
-    expect(screen.queryByLabelText("Subir o item 1")).toBeNull();
-    expect(screen.queryByLabelText("Remover o item 1")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mais opções" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Adicionar/ })).toBeNull();
-    expect((screen.getByLabelText("Segundos do item 1") as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText(/^30 s na tela/)).toBeTruthy();
   });
 
   it("monta o que vai ser salvo: o link do youtube volta a ser um link e o resto segue igual", () => {
@@ -185,7 +211,7 @@ describe("TvItemsEditor - adicionar", () => {
 
     expect(ordem()).toEqual(["Estoque"]);
     expect(screen.getByText("Logistica · Detalhe")).toBeTruthy();
-    expect((screen.getByLabelText("Segundos do item 1") as HTMLInputElement).value).toBe("45");
+    expect(screen.getByText(/^45 s na tela/)).toBeTruthy();
   });
 
   it("relatorio de uma pagina so ja vem com a pagina escolhida", async () => {
@@ -212,8 +238,7 @@ describe("TvItemsEditor - adicionar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Adicionar à lista" }));
 
     expect(ordem()).toEqual(["Vídeo do YouTube"]);
-    expect((screen.getByRole("checkbox", { name: "Tocar com som" }) as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByLabelText("Segundos do item 1") as HTMLInputElement).value).toBe("60");
+    expect(screen.getByText("60 s na tela · com som")).toBeTruthy();
   });
 
   it("imagem: envia o arquivo e entra na lista com o tempo escolhido", async () => {
@@ -225,6 +250,8 @@ describe("TvItemsEditor - adicionar", () => {
     fireEvent.change(screen.getByLabelText("Tempo na tela (segundos)"), { target: { value: "20" } });
     const arquivo = new File(["x"], "capa.png", { type: "image/png" });
     fireEvent.change(screen.getByLabelText(/Imagem \(PNG, JPG, GIF ou WebP/), { target: { files: [arquivo] } });
+    expect(uploadTvImage).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar à lista" }));
 
     await waitFor(() => expect(ordem()).toEqual(["capa.png"]));
     expect(uploadTvImage).toHaveBeenCalledWith(5, arquivo);
@@ -236,7 +263,9 @@ describe("TvItemsEditor - adicionar", () => {
     render(<Editor inicial={[]} />);
 
     adicionar(/Imagem/);
+    expect((screen.getByRole("button", { name: "Adicionar à lista" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText(/Imagem \(PNG, JPG, GIF ou WebP/), { target: { files: [new File(["x"], "a.png")] } });
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar à lista" }));
 
     expect(await screen.findByText("Formato de imagem nao suportado")).toBeTruthy();
     expect(screen.getByText(/Nenhum item ainda/)).toBeTruthy();
@@ -357,11 +386,13 @@ describe("TvItemsEditor - imagem ou ao vivo", () => {
   it("item que ja existia aparece ao vivo e a troca para imagem entra na lista a salvar", () => {
     const mudou = vi.fn();
     render(<Editor onChange={mudou} />);
-    const seletor = screen.getByLabelText("Como o item 1 aparece na TV") as HTMLSelectElement;
+    editarItem(1);
+    const seletor = screen.getByLabelText("Como aparece na TV") as HTMLSelectElement;
     expect(seletor.value).toBe("live");
     expect(screen.queryByText(/Imagem atualizada/)).toBeNull();
 
     fireEvent.change(seletor, { target: { value: "image" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
 
     expect(inputsFromDrafts(mudou.mock.calls.at(-1)![0])[0]).toMatchObject({ display_mode: "image" });
     // Trocou agora e ainda nao salvou: a imagem so e baixada depois de salvar
@@ -370,8 +401,9 @@ describe("TvItemsEditor - imagem ou ao vivo", () => {
 
   it("video e imagem enviada nao tem escolha de modo", () => {
     render(<Editor />);
+    editarItem(2);
 
-    expect(screen.queryByLabelText("Como o item 2 aparece na TV")).toBeNull();
+    expect(screen.queryByLabelText("Como aparece na TV")).toBeNull();
   });
 
   it("item salvo em imagem mostra ha quanto tempo a imagem foi baixada", () => {
@@ -400,16 +432,16 @@ describe("TvItemsEditor - imagem ou ao vivo", () => {
     const pedir = vi.fn();
     render(<Editor inicial={[ITEM_IMAGEM]} onRefreshImage={pedir} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Atualizar agora/ }));
+    menuDoItem(1, /Atualizar agora/);
 
     expect(pedir).toHaveBeenCalledWith(11);
   });
 
-  it("so ver: sem Atualizar agora e o modo fica desligado", () => {
+  it("so ver: sem Atualizar agora e o modo aparece so como texto", () => {
     render(<Editor inicial={[ITEM_IMAGEM]} readOnly onRefreshImage={vi.fn()} />);
 
     expect(screen.queryByRole("button", { name: /Atualizar agora/ })).toBeNull();
-    expect((screen.getByLabelText("Como o item 1 aparece na TV") as HTMLSelectElement).disabled).toBe(true);
+    expect(screen.getByText(/Imagem do relatório/)).toBeTruthy();
     expect(screen.getByText(/Imagem atualizada/)).toBeTruthy();
   });
 });

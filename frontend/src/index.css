@@ -716,17 +716,6 @@ table.table tr:last-child td {
   color: var(--color-text-muted);
 }
 
-.tv-create {
-  display: flex;
-  gap: 8px;
-  max-width: 560px;
-  margin-bottom: 20px;
-}
-
-.tv-create .input {
-  flex: 1;
-}
-
 .tv-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -829,7 +818,10 @@ table.table tr:last-child td {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  /* Espaco para rolar alem da barra de salvar flutuante, que nao pode cobrir o fim da pagina */
+}
+
+/* So quando a barra de salvar flutuante aparece sobra espaco para rolar alem dela; sem mudanca a pagina nao tem rolagem a toa */
+.tv-editor-dirty {
   padding-bottom: 96px;
 }
 
@@ -6417,18 +6409,53 @@ table.table tr:last-child td {
   gap: 6px;
 }
 
-.tv-add-dropdown {
-  position: absolute;
-  /* Abre para cima: o botao fica no fim da lista, perto da barra de salvar e da borda da tela */
-  bottom: calc(100% + 4px);
-  left: 0;
-  min-width: 220px;
+.tv-add-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tv-add-choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--color-text);
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
-  padding: 6px;
-  z-index: 30;
+}
+
+.tv-add-choice:hover,
+.tv-add-choice:focus-visible {
+  border-color: var(--color-primary);
+}
+
+.tv-add-choice > .material-symbols-outlined {
+  font-size: 26px;
+  color: var(--color-primary-text);
+}
+
+.tv-add-choice span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tv-add-choice small {
+  color: var(--color-text-muted);
+}
+
+.tv-add-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tv-add-back {
+  align-self: flex-start;
 }
 
 .tv-preview-head {
@@ -6448,15 +6475,14 @@ table.table tr:last-child td {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  max-height: 70vh;
-  margin: 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   border-radius: var(--radius-md);
-  background-color: #0b0f1a;
-  color: #e5e7eb;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg);
+  color: var(--color-text);
 }
 
 .tv-preview-media {
@@ -6558,4 +6584,305 @@ table.table tr:last-child td {
   to {
     width: 100%;
   }
+}
+
+/* Como na TV, a imagem do relatorio preenche a tela toda */
+.tv-preview-shot,
+.tv-preview-cover {
+  object-fit: fill;
+  display: block;
+}
+
+.tv-preview-fit {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.tv-preview-fit-bg {
+  position: absolute;
+  inset: -24px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(24px);
+}
+
+.tv-preview-fit .tv-preview-media {
+  position: relative;
+}
+
+/* Programacao na esquerda e previa na direita, meio a meio; a previa acompanha a rolagem da lista */
+.tv-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  /* Os dois cartoes ficam da mesma altura */
+  align-items: stretch;
+}
+
+.tv-editor {
+  gap: 12px;
+}
+
+.tv-editor .settings-header {
+  margin-bottom: 0;
+}
+
+.tv-preview-hint {
+  font-size: 12px;
+}
+
+/* Itens da programacao: o texto ganha a largura toda e o tempo e as acoes descem quando falta espaco */
+.tv-split .tv-item {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.tv-split .tv-item-thumb {
+  display: none;
+}
+
+.tv-split .tv-item-actions {
+  margin-left: auto;
+}
+
+.tv-add-step .tv-add-form {
+  border: 0;
+  padding: 0;
+}
+
+.tv-split .tv-item-text {
+  flex: 1 1 260px;
+}
+
+/* Todo item tem o mesmo tamanho (altura e largura), com ou sem a linha da imagem; texto longo vira reticencias */
+.tv-split .tv-item {
+  height: 112px;
+  box-sizing: border-box;
+  flex-wrap: nowrap;
+}
+
+.tv-split .tv-item-text {
+  min-width: 0;
+}
+
+.tv-split .tv-item-text strong,
+.tv-split .tv-item-text small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tv-split .tv-item-mode .input {
+  width: 100%;
+}
+
+.tv-split .tv-image-status-row {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.tv-split .tv-image-status-row .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.tv-split .tv-item-seconds {
+  margin-left: auto;
+}
+
+.tv-split > .tv-section {
+  margin: 0;
+  position: relative;
+}
+
+/* O botao Adicionar fica no canto superior direito do cartao da programacao, na linha do titulo */
+.tv-split > .tv-section .tv-add-menu {
+  position: absolute;
+  top: 14px;
+  right: 20px;
+}
+
+/* A lista mostra exatamente 3 itens (3 x 112 px mais 2 vaos de 8 px) e rola por dentro de item em item: nenhum fica cortado
+   no meio e a pagina nao estica nem desalinha quando ha muitos itens */
+.tv-split > .tv-section:first-child .tv-item-list {
+  flex: none;
+  height: 352px;
+  margin: 0;
+  padding-right: 4px;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+}
+
+.tv-split > .tv-section:first-child .tv-item {
+  flex-shrink: 0;
+  scroll-snap-align: start;
+}
+
+.tv-items-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  flex-shrink: 0;
+}
+
+.tv-items-foot p {
+  margin: 0;
+}
+
+.tv-items-scroll {
+  display: inline-flex;
+  gap: 2px;
+}
+
+/* Barra de rolagem da lista: mais grossa e com cor, para a pessoa ver que ha mais itens */
+.tv-split .tv-item-list {
+  scrollbar-width: auto;
+  scrollbar-color: var(--color-text-muted) var(--color-bg);
+}
+
+.tv-split .tv-item-list::-webkit-scrollbar {
+  width: 10px;
+}
+
+.tv-split .tv-item-list::-webkit-scrollbar-track {
+  background: var(--color-bg);
+  border-radius: 8px;
+}
+
+.tv-split .tv-item-list::-webkit-scrollbar-thumb {
+  background: var(--color-text-muted);
+  border-radius: 8px;
+}
+
+@media (max-width: 1100px) {
+  .tv-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tv-split .tv-preview {
+    order: -1;
+  }
+
+
+}
+
+/* Janela de Adicionar imagem: area para escolher ou soltar o arquivo, com miniatura */
+.tv-dropzone {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 20px 16px;
+  text-align: center;
+  cursor: pointer;
+  color: var(--color-text);
+  border: 2px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg);
+}
+
+.tv-dropzone:hover,
+.tv-dropzone-over,
+.tv-dropzone:focus-within {
+  border-color: var(--color-primary);
+}
+
+.tv-dropzone > .material-symbols-outlined {
+  font-size: 32px;
+  color: var(--color-primary-text);
+}
+
+.tv-dropzone small {
+  color: var(--color-text-muted);
+}
+
+.tv-dropzone-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tv-dropzone-preview {
+  max-width: 100%;
+  max-height: 140px;
+  border-radius: 6px;
+  object-fit: contain;
+}
+
+/* Estado do aparelho em etiqueta */
+.tv-pill {
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background-color: var(--color-bg);
+}
+
+/* Janela Acesso da TV: uma coluna e a acao de risco separada no fim */
+.tv-access-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tv-danger-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+
+.tv-danger-zone .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Janela Quem pode acessar: ajuda no alto, escolha numa linha so e a lista embaixo */
+.tv-grants {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tv-grants p {
+  margin: 0;
+}
+
+.tv-grant-add {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.tv-grant-add .input {
+  width: auto;
+}
+
+.tv-grant-add .input:first-child {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.tv-grant-add .input:nth-child(2) {
+  flex: 0 0 150px;
+}
+
+.tv-grant-add .btn {
+  flex-shrink: 0;
+}
+
+.tv-grant-list {
+  margin: 0;
 }

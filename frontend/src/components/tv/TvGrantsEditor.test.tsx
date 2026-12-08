@@ -19,23 +19,25 @@ const PESSOAS = {
   groups: [{ id: 9, name: "Recepcionistas", email: null }],
 };
 
+const nomeDe = (g: { user_id?: number | null; group_id?: number | null }) => (g.group_id ? "Recepcionistas" : g.user_id === 1 ? "Ana" : "Bruno");
+
 beforeEach(() => {
   vi.resetAllMocks();
   getTvGrants.mockResolvedValue([{ user_id: 1, group_id: null, name: "Ana", level: "modificar" }]);
   listTvPeople.mockResolvedValue(PESSOAS);
   replaceTvGrants.mockImplementation(async (_id, grants) =>
-    grants.map((g) => ({ user_id: g.user_id ?? null, group_id: g.group_id ?? null, name: g.group_id ? "Recepcionistas" : g.user_id === 1 ? "Ana" : "Bruno", level: g.level })),
+    grants.map((g) => ({ user_id: g.user_id ?? null, group_id: g.group_id ?? null, name: nomeDe(g), level: g.level })),
   );
 });
 
-describe("TvGrantsEditor", () => {
-  it("mostra quem ja acessa e so oferece quem ainda nao esta na lista", async () => {
-    render(<TvGrantsEditor tvId={4} />);
+describe("TvGrantsEditor (gaveta Gerenciar permissões)", () => {
+  it("mostra o nome da TV e quem ja acessa, com o nivel de cada um", async () => {
+    render(<TvGrantsEditor tvId={4} tvName="TV da recepcao" />);
 
     expect(await screen.findByText("Ana")).toBeTruthy();
+    expect(screen.getByText("Gerenciar permissões")).toBeTruthy();
+    expect(screen.getByText("TV da recepcao")).toBeTruthy();
     expect((screen.getByLabelText("Permissão de Ana") as HTMLSelectElement).value).toBe("modificar");
-    const opcoes = Array.from((screen.getByLabelText("Pessoa ou grupo") as HTMLSelectElement).options).map((o) => o.textContent);
-    expect(opcoes).toEqual(["Escolha uma pessoa ou grupo", "Recepcionistas", "Bruno (bruno@exemplo.com)"]);
   });
 
   it("sem ninguem, explica que so o administrador acessa", async () => {
@@ -45,52 +47,68 @@ describe("TvGrantsEditor", () => {
     expect(await screen.findByText(/Só o administrador da plataforma acessa esta TV/)).toBeTruthy();
   });
 
-  it("adiciona um grupo e uma pessoa com o nivel escolhido e salva tudo de uma vez", async () => {
+  it("o campo de adicionar sugere por nome ou e-mail e so quem ainda nao esta na lista", async () => {
     render(<TvGrantsEditor tvId={4} />);
     await screen.findByText("Ana");
-    const salvar = screen.getByRole("button", { name: "Salvar permissões" }) as HTMLButtonElement;
-    expect(salvar.disabled).toBe(true);
+    const campo = screen.getByLabelText("Adicionar pessoas ou grupos");
 
-    fireEvent.change(screen.getByLabelText("Pessoa ou grupo"), { target: { value: "g9" } });
-    fireEvent.click(screen.getByRole("button", { name: "Adicionar" }));
-    fireEvent.change(screen.getByLabelText("Pessoa ou grupo"), { target: { value: "u2" } });
-    fireEvent.change(screen.getByLabelText("Nível da nova permissão"), { target: { value: "modificar" } });
-    fireEvent.click(screen.getByRole("button", { name: "Adicionar" }));
-    expect(salvar.disabled).toBe(false);
-    fireEvent.click(salvar);
+    fireEvent.change(campo, { target: { value: "exemplo" } });
+    const opcoes = screen.getAllByRole("option").map((o) => o.textContent);
 
-    await waitFor(() => expect(replaceTvGrants).toHaveBeenCalledTimes(1));
-    expect(replaceTvGrants).toHaveBeenCalledWith(4, [
-      { user_id: 1, group_id: null, level: "modificar" },
-      { user_id: null, group_id: 9, level: "ver" },
-      { user_id: 2, group_id: null, level: "modificar" },
-    ]);
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith("Permissões da TV salvas."));
-    expect((screen.getByRole("button", { name: "Salvar permissões" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(opcoes.some((t) => t?.includes("Bruno"))).toBe(true);
+    expect(opcoes.some((t) => t?.includes("Ana"))).toBe(false);
   });
 
-  it("troca o nivel de quem ja esta e tira alguem da lista", async () => {
+  it("escolher uma sugestao grava na hora com 'ver e utilizar' e oferece desfazer", async () => {
+    render(<TvGrantsEditor tvId={4} />);
+    await screen.findByText("Ana");
+
+    fireEvent.change(screen.getByLabelText("Adicionar pessoas ou grupos"), { target: { value: "Recep" } });
+    fireEvent.click(screen.getByRole("option", { name: /Recepcionistas/ }));
+
+    await waitFor(() =>
+      expect(replaceTvGrants).toHaveBeenCalledWith(4, [
+        { user_id: 1, group_id: null, level: "modificar" },
+        { user_id: null, group_id: 9, level: "ver" },
+      ]),
+    );
+    expect(await screen.findByText("Recepcionistas agora tem acesso.")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(replaceTvGrants).toHaveBeenLastCalledWith(4, [{ user_id: 1, group_id: null, level: "modificar" }]));
+  });
+
+  it("troca o nivel e remove o acesso pela propria lista suspensa, gravando na hora", async () => {
     render(<TvGrantsEditor tvId={4} />);
     await screen.findByText("Ana");
 
     fireEvent.change(screen.getByLabelText("Permissão de Ana"), { target: { value: "ver" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar permissões" }));
     await waitFor(() => expect(replaceTvGrants).toHaveBeenCalledWith(4, [{ user_id: 1, group_id: null, level: "ver" }]));
 
-    fireEvent.click(screen.getByLabelText("Tirar Ana"));
-    expect(screen.getByText(/Só o administrador da plataforma acessa esta TV/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Permissão de Ana"), { target: { value: "__remove" } });
+    await waitFor(() => expect(replaceTvGrants).toHaveBeenLastCalledWith(4, []));
+    expect(await screen.findByText(/Só o administrador da plataforma acessa esta TV/)).toBeTruthy();
   });
 
-  it("erro ao salvar avisa e mantem a lista", async () => {
+  it("erro ao salvar avisa e mantem a lista como estava", async () => {
     replaceTvGrants.mockRejectedValue({ response: { data: { detail: "Pessoa nao encontrada" } } });
     render(<TvGrantsEditor tvId={4} />);
     await screen.findByText("Ana");
+
     fireEvent.change(screen.getByLabelText("Permissão de Ana"), { target: { value: "ver" } });
 
-    fireEvent.click(screen.getByRole("button", { name: "Salvar permissões" }));
-
     await waitFor(() => expect(showToast).toHaveBeenCalledWith("Pessoa nao encontrada", "error"));
-    expect((screen.getByLabelText("Permissão de Ana") as HTMLSelectElement).value).toBe("ver");
+    expect((screen.getByLabelText("Permissão de Ana") as HTMLSelectElement).value).toBe("modificar");
+  });
+
+  it("Esc e o botao de fechar chamam onClose", async () => {
+    const fechar = vi.fn();
+    render(<TvGrantsEditor tvId={4} onClose={fechar} />);
+    await screen.findByText("Ana");
+
+    fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+
+    expect(fechar).toHaveBeenCalled();
   });
 
   it("sem permissao para ver a lista, mostra o motivo", async () => {
@@ -98,5 +116,18 @@ describe("TvGrantsEditor", () => {
     render(<TvGrantsEditor tvId={4} />);
 
     expect(await screen.findByText("Voce nao tem permissao para modificar esta TV")).toBeTruthy();
+  });
+});
+
+describe("TvGrantsEditor - ajuda dos niveis", () => {
+  it("a explicacao dos niveis fica na interrogacao do topo, nao solta na gaveta", async () => {
+    render(<TvGrantsEditor tvId={4} />);
+    await screen.findByText("Ana");
+    expect(screen.queryByText(/também edita a programação/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Entenda os níveis de permissão" }));
+
+    expect(screen.getByRole("tooltip").textContent).toContain("Vê a TV e a programação, abre o link, vê o código de acesso e desconecta a TV.");
+    expect(screen.getByRole("tooltip").textContent).toContain("Também edita a programação, os tempos, o tempo de conexão e exclui a TV.");
   });
 });

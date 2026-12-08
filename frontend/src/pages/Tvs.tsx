@@ -4,6 +4,7 @@ import { extractErrorMessage } from "../api/client";
 import { createTv, deleteTv, listTvs, tvPanelUrl, type TvSummary } from "../api/tvs";
 import ConfirmDialog from "../components/ConfirmDialog";
 import KebabMenu from "../components/KebabMenu";
+import Modal from "../components/Modal";
 import MenuIcon from "../components/MenuIcon";
 import PageLoading from "../components/PageLoading";
 import { useAccess } from "../context/AccessContext";
@@ -22,6 +23,7 @@ export default function Tvs() {
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const [deleting, setDeleting] = useState<TvSummary | null>(null);
   const canCreate = access.can("tv.criar");
 
@@ -84,32 +86,23 @@ export default function Tvs() {
 
   return (
     <div className="settings-page">
-      <div className="settings-header">
-        <PageTitle icon="tv">Modo TV</PageTitle>
-        <p>Cadastre as TVs e monte o que passa em cada uma: páginas de relatórios, imagens e vídeos do YouTube, cada um com o seu tempo.</p>
-      </div>
-
-      {canCreate && (
-        <form className="tv-create" onSubmit={handleCreate}>
-          <input
-            className="input"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Nome da nova TV, ex.: TV da recepção"
-            aria-label="Nome da nova TV"
-            maxLength={120}
-          />
-          <button type="submit" className="btn btn-primary" disabled={!name.trim() || creating}>
-            {creating ? "Criando..." : "Criar TV"}
+      <div className="settings-header rpt-head">
+        <div>
+          <PageTitle icon="tv">Modo TV</PageTitle>
+          <p>Cadastre as TVs e monte o que passa em cada uma: páginas de relatórios, imagens e vídeos do YouTube, cada um com o seu tempo.</p>
+        </div>
+        {canCreate && (
+          <button type="button" className="btn btn-primary" onClick={() => setCreateOpen(true)}>
+            + Nova TV
           </button>
-        </form>
-      )}
+        )}
+      </div>
 
       {error && <p className="auth-error">{error}</p>}
       {tvs === null && !error && <PageLoading />}
       {tvs !== null && tvs.length === 0 && (
         <p className="tv-muted">
-          {canCreate ? "Nenhuma TV ainda. Crie a primeira acima." : "Você ainda não tem acesso a nenhuma TV."}
+          {canCreate ? "Nenhuma TV ainda. Crie a primeira em Nova TV." : "Você ainda não tem acesso a nenhuma TV."}
         </p>
       )}
 
@@ -167,6 +160,32 @@ export default function Tvs() {
             </li>
           ))}
         </ul>
+      )}
+
+      {createOpen && canCreate && (
+        <Modal title="Nova TV" onClose={() => (creating ? undefined : setCreateOpen(false))}>
+          <form className="tv-modal-stack" onSubmit={handleCreate}>
+            <label className="tv-field">
+              <span className="tv-label">Nome da nova TV</span>
+              <input
+                className="input"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Ex.: TV da recepção"
+                maxLength={120}
+                autoFocus
+              />
+            </label>
+            <div className="modal-actions-sticky">
+              <button type="submit" className="btn btn-primary btn-sm" disabled={!name.trim() || creating}>
+                {creating ? "Criando..." : "Criar TV"}
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={creating} onClick={() => setCreateOpen(false)}>
+                Cancelar
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {deleting && (

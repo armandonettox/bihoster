@@ -236,7 +236,7 @@ def shot_tv_list_status(page):
 
 def _open_tv_menu_option(page, option):
     """Abre o menu de tres pontinhos do topo da TV e escolhe uma opcao (acesso, aparelhos e permissoes ficam em janelas)."""
-    page.get_by_role("button", name="Mais opções").click()
+    page.locator(".tv-head-row").get_by_role("button", name="Mais opções").click()
     page.get_by_role("button", name=option).click()
     page.get_by_role("dialog").wait_for()
 
@@ -366,16 +366,19 @@ def shot_tv_preview_simulation(page):
 
 def shot_tv_menu(page):
     _open_tv_editor_with_preview(page)
-    page.get_by_role("button", name="Mais opções").click()
+    page.locator(".tv-head-row").get_by_role("button", name="Mais opções").click()
     page.wait_for_timeout(600)
 
 
 def shot_tv_add_and_save(page):
-    """A lista com uma mudanca ainda nao salva: aparece a barra de salvar flutuante, e o menu do + Adicionar aberto."""
+    """O tempo de um item mudado em Editar (aparece a barra de salvar flutuante) e a janela do + Adicionar aberta."""
     _open_tv_editor_with_preview(page)
-    page.get_by_label("Segundos do item 1").fill("15")
+    page.locator(".tv-item").first.get_by_role("button", name="Mais opções").click()
+    page.get_by_role("button", name="Editar", exact=True).click()
+    page.get_by_label("Tempo na tela (segundos)").fill("15")
+    page.get_by_role("button", name="Salvar").click()
     page.get_by_role("button", name="Adicionar", exact=True).click()
-    page.get_by_role("heading", name="Programação").evaluate("el => el.scrollIntoView({block: 'start'})")
+    page.get_by_role("dialog").wait_for()
     page.wait_for_selector(".floating-save-bar")
     page.wait_for_timeout(800)
 

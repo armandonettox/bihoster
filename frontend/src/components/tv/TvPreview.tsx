@@ -92,6 +92,9 @@ export default function TvPreview({ tvId, items, devices, draftItems }: { tvId: 
           </div>
         )}
         {live && device && <span className="tv-status tv-status-live">{device.label}</span>}
+        {!canLive && (
+          <span className="tv-muted tv-preview-hint">{device ? `${device.label} conectada, ainda sem informar o que mostra` : "Nenhuma TV conectada agora"}</span>
+        )}
       </div>
 
       <div className="tv-preview-stage">
@@ -150,23 +153,39 @@ function Empty({ icon, title, text }: { icon: string; title: string; text: strin
 
 function ItemScreen({ tvId, item }: { tvId: number; item: TvItem }) {
   if (item.kind === "image" && item.image_url) {
-    return <img className="tv-preview-media" src={assetUrl(item.image_url)} alt={item.report_name ?? "Imagem na TV"} />;
-  }
-  if (item.kind === "youtube" && item.video_id) {
+    const url = assetUrl(item.image_url);
+    // Imagem enviada nem sempre e 16:9: a propria imagem, desfocada, preenche o fundo (nunca faixa preta)
     return (
-      <div className="tv-preview-video">
-        <img className="tv-preview-media" src={`https://i.ytimg.com/vi/${item.video_id}/hqdefault.jpg`} alt="Capa do vídeo do YouTube" />
-        <span className="tv-preview-play" aria-hidden="true">
-          <MenuIcon name="play_arrow" />
-        </span>
+      <div className="tv-preview-fit">
+        <div className="tv-preview-fit-bg" style={{ backgroundImage: `url("${url}")` }} aria-hidden="true" />
+        <img className="tv-preview-media" src={url} alt={item.report_name ?? "Imagem na TV"} />
       </div>
     );
   }
+  if (item.kind === "youtube" && item.video_id) return <YoutubeCover videoId={item.video_id} />;
   const image = item.display_mode === "image";
   if (item.kind === "report_page" && image && item.image_state === "ready") return <ReportShot tvId={tvId} item={item} />;
   // Item novo, ainda nao salvo: a imagem so e baixada depois de salvar
   if (item.kind === "report_page" && item.id < 0) return <ReportCard item={item} note="Salve a programação para ver a imagem real desta página." />;
   return <ReportCard item={item} />;
+}
+
+/** A capa 16:9 do video (a de tamanho maximo; se o video nao tem, a media). A "hqdefault" tem faixas pretas embutidas. */
+function YoutubeCover({ videoId }: { videoId: string }) {
+  const [fallback, setFallback] = useState(false);
+  return (
+    <div className="tv-preview-video">
+      <img
+        className="tv-preview-media tv-preview-cover"
+        src={`https://i.ytimg.com/vi/${videoId}/${fallback ? "mqdefault" : "maxresdefault"}.jpg`}
+        alt="Capa do vídeo do YouTube"
+        onError={() => setFallback(true)}
+      />
+      <span className="tv-preview-play" aria-hidden="true">
+        <MenuIcon name="play_arrow" />
+      </span>
+    </div>
+  );
 }
 
 /** A imagem real da pagina do relatorio. Sem acesso (ou com erro), cai no cartao e explica o motivo. */
@@ -184,7 +203,8 @@ function ReportShot({ tvId, item }: { tvId: number; item: TvItem }) {
     };
   }, [tvId, item.id, version]);
 
-  if (state.url) return <img className="tv-preview-media" src={state.url} alt={item.report_name ?? "Página do relatório"} />;
+  // Como na TV: a imagem do relatorio ocupa a tela toda, sem faixas
+  if (state.url) return <img className="tv-preview-media tv-preview-shot" src={state.url} alt={item.report_name ?? "Página do relatório"} />;
   return <ReportCard item={item} note={state.failed ? "A imagem real só aparece para quem tem acesso a este relatório." : "Carregando a imagem..."} />;
 }
 

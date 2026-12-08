@@ -85,13 +85,13 @@ describe("Tvs - a lista", () => {
     abrir({ global_permissions: [], tv_access: true });
     await screen.findByText("Recepcao");
 
-    expect(screen.queryByLabelText("Nome da nova TV")).toBeNull();
+    expect(screen.queryByRole("button", { name: "+ Nova TV" })).toBeNull();
   });
 
   it("sem nenhuma TV, avisa conforme possa criar ou nao", async () => {
     listTvs.mockResolvedValue([]);
     const { unmount } = abrir();
-    expect(await screen.findByText(/Nenhuma TV ainda. Crie a primeira acima./)).toBeTruthy();
+    expect(await screen.findByText(/Nenhuma TV ainda. Crie a primeira em Nova TV./)).toBeTruthy();
     unmount();
 
     abrir({ global_permissions: [], tv_access: true });
@@ -112,6 +112,7 @@ describe("Tvs - criar", () => {
     abrir();
     await screen.findByText("Recepcao");
 
+    fireEvent.click(screen.getByRole("button", { name: "+ Nova TV" }));
     fireEvent.change(screen.getByLabelText("Nome da nova TV"), { target: { value: "  Nova  " } });
     fireEvent.click(screen.getByRole("button", { name: "Criar TV" }));
 
@@ -123,6 +124,7 @@ describe("Tvs - criar", () => {
     abrir();
     await screen.findByText("Recepcao");
 
+    fireEvent.click(screen.getByRole("button", { name: "+ Nova TV" }));
     expect((screen.getByRole("button", { name: "Criar TV" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -131,6 +133,7 @@ describe("Tvs - criar", () => {
     abrir();
     await screen.findByText("Recepcao");
 
+    fireEvent.click(screen.getByRole("button", { name: "+ Nova TV" }));
     fireEvent.change(screen.getByLabelText("Nome da nova TV"), { target: { value: "Nova" } });
     fireEvent.click(screen.getByRole("button", { name: "Criar TV" }));
 

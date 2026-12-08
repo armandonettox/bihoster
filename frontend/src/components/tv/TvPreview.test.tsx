@@ -155,6 +155,17 @@ describe("TvPreview", () => {
     expect(screen.getByText(/Ao vivo: item 1 de 1/)).toBeTruthy();
   });
 
+  it("a capa do video e a 16:9 de tamanho maximo e, se nao existir, cai na media (nunca a de faixas pretas)", () => {
+    render(<TvPreview tvId={4} items={[ITEM({ id: 3, kind: "youtube", image_url: null, video_id: "dQw4w9WgXcQ" })]} devices={[DEVICE({ current_item_id: 3 })]} />);
+    const capa = screen.getByAltText("Capa do vídeo do YouTube") as HTMLImageElement;
+    expect(capa.src).toContain("/maxresdefault.jpg");
+    expect(capa.src).not.toContain("hqdefault");
+
+    fireEvent.error(capa);
+
+    expect((screen.getByAltText("Capa do vídeo do YouTube") as HTMLImageElement).src).toContain("/mqdefault.jpg");
+  });
+
   it("com varios aparelhos em exibicao deixa escolher qual acompanhar", () => {
     render(
       <TvPreview

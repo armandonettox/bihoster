@@ -14,7 +14,9 @@ import {
 } from "../../api/tvs";
 import { useToast } from "../../context/ToastContext";
 import { formatAgo, formatDuration } from "../../utils/tvTime";
+import KebabMenu from "../KebabMenu";
 import MenuIcon from "../MenuIcon";
+import Modal from "../Modal";
 
 const DEFAULT_SECONDS = 30;
 const MIN_SECONDS = 3;
@@ -130,6 +132,8 @@ function clampSeconds(value: number): number {
 
 type Adding = "report" | "image" | "youtube" | null;
 
+const ADD_TITLES = { report: "Página de relatório", image: "Imagem", youtube: "Vídeo do YouTube" } as const;
+
 /** A programacao da TV: a lista de itens, cada um com o seu tempo, e as tres formas de acrescentar (pagina de relatorio,
  * imagem e video do YouTube). So edita quem pode modificar; os outros veem a lista em leitura. */
 export default function TvItemsEditor({
@@ -152,30 +156,26 @@ export default function TvItemsEditor({
   /** O item que uma TV esta mostrando agora (destaca na lista) */
   liveItemId?: number | null;
 }) {
+  // A janela de adicionar: aberta, mostra as tres formas; ao escolher uma, mostra o formulario dela
+  const [addOpen, setAddOpen] = useState(false);
   const [adding, setAdding] = useState<Adding>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const addMenuRef = useRef<HTMLDivElement>(null);
+  // O item aberto na janela de Editar (pelo indice na lista)
+  const [editing, setEditing] = useState<number | null>(null);
+  const listRef = useRef<HTMLOListElement>(null);
 
-  // O menu de adicionar e uma janela solta: fecha com Esc ou clicando fora
-  useEffect(() => {
-    if (!menuOpen) return;
-    function onClickOutside(event: MouseEvent) {
-      if (addMenuRef.current && !addMenuRef.current.contains(event.target as Node)) setMenuOpen(false);
-    }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setMenuOpen(false);
-    }
-    document.addEventListener("mousedown", onClickOutside);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onClickOutside);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [menuOpen]);
+  // As setinhas rolam a lista um pouco (a lista tem altura fixa e rola por dentro)
+  function scrollList(direction: -1 | 1) {
+    listRef.current?.scrollBy?.({ top: direction * 120, behavior: "smooth" });
+  }
 
-  function chooseToAdd(kind: Exclude<Adding, null>) {
-    setMenuOpen(false);
-    setAdding(adding === kind ? null : kind);
+  function closeAdd() {
+    setAddOpen(false);
+    setAdding(null);
+  }
+
+  function added(draft: DraftItem) {
+    onChange([...items, draft]);
+    closeAdd();
   }
 
   function move(index: number, delta: -1 | 1) {
@@ -198,7 +198,7 @@ export default function TvItemsEditor({
         <p className="tv-muted">Nenhum item ainda. Adicione páginas de relatórios, imagens ou vídeos do YouTube.</p>
       ) : (
         <>
-          <ol className="tv-item-list">
+          <ol className="tv-item-list" ref={listRef}>
             {items.map((item, index) => (
               <li key={item.key} className={item.server_id != null && item.server_id === liveItemId ? "tv-item tv-item-live" : "tv-item"}>
                 <span className="tv-item-position">{index + 1}</span>
@@ -217,157 +217,184 @@ export default function TvItemsEditor({
                     {item.server_id != null && item.server_id === liveItemId && <span className="tv-item-live-badge">Na TV agora</span>}
                   </strong>
                   {item.subtitle && <small>{item.subtitle}</small>}
-                  {item.kind === "report_page" && (
-                    <span className="tv-item-mode">
-                      <select
-                        className="input"
-                        value={item.display_mode ?? "live"}
-                        disabled={readOnly}
-                        aria-label={`Como o item ${index + 1} aparece na TV`}
-                        onChange={(e) => update(index, { display_mode: e.target.value as TvDisplayMode })}
-                      >
-                        <option value="image">Imagem do relatório (mais leve)</option>
-                        <option value="live">Relatório ao vivo</option>
-                      </select>
-                    </span>
-                  )}
+                  <small className="tv-item-meta">
+                    {item.seconds} s na tela
+                    {item.kind === "report_page" && ` · ${item.display_mode === "live" ? "Relatório ao vivo" : "Imagem do relatório"}`}
+                    {item.kind === "youtube" && (item.sound ? " · com som" : " · sem som")}
+                  </small>
                   {item.kind === "report_page" && item.display_mode === "image" && (
-                    <ImageStatus item={item} server={serverItems.find((s) => s.id === item.server_id)} readOnly={readOnly} onRefresh={onRefreshImage} />
-                  )}
-                  {item.kind === "youtube" && (
-                    <label className="tv-item-sound">
-                      <input
-                        type="checkbox"
-                        checked={item.sound}
-                        disabled={readOnly}
-                        onChange={(e) => update(index, { sound: e.target.checked })}
-                      />
-                      Tocar com som
-                    </label>
+                    <ImageStatus item={item} server={serverItems.find((s) => s.id === item.server_id)} />
                   )}
                 </span>
-                <label className="tv-item-seconds">
-                  <input
-                    type="number"
-                    className="input"
-                    min={MIN_SECONDS}
-                    max={MAX_SECONDS}
-                    value={item.seconds}
-                    disabled={readOnly}
-                    aria-label={`Segundos do item ${index + 1}`}
-                    onChange={(e) => update(index, { seconds: Number(e.target.value) })}
-                    onBlur={(e) => update(index, { seconds: clampSeconds(Number(e.target.value)) })}
-                  />
-                  <span>s</span>
-                </label>
                 {!readOnly && (
-                  <span className="tv-item-actions">
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => move(index, -1)} disabled={index === 0} aria-label={`Subir o item ${index + 1}`}>
-                      <MenuIcon name="arrow_upward" />
-                    </button>
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => move(index, 1)} disabled={index === items.length - 1} aria-label={`Descer o item ${index + 1}`}>
-                      <MenuIcon name="arrow_downward" />
-                    </button>
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(items.filter((_, i) => i !== index))} aria-label={`Remover o item ${index + 1}`}>
-                      <MenuIcon name="delete" />
-                    </button>
-                  </span>
+                  <KebabMenu floating>
+                    {(close) => (
+                      <>
+                        <button type="button" className="kebab-menu-item kebab-menu-item-with-icon" onClick={() => { close(); setEditing(index); }}>
+                          <MenuIcon name="edit" />
+                          Editar
+                        </button>
+                        {item.kind === "report_page" && item.display_mode === "image" && item.server_id && item.saved_mode === "image" && onRefreshImage && (
+                          <button type="button" className="kebab-menu-item kebab-menu-item-with-icon" onClick={() => { close(); onRefreshImage(item.server_id!); }}>
+                            <MenuIcon name="refresh" />
+                            Atualizar agora
+                          </button>
+                        )}
+                        <button type="button" className="kebab-menu-item kebab-menu-item-with-icon" disabled={index === 0} onClick={() => { close(); move(index, -1); }}>
+                          <MenuIcon name="arrow_upward" />
+                          Subir
+                        </button>
+                        <button type="button" className="kebab-menu-item kebab-menu-item-with-icon" disabled={index === items.length - 1} onClick={() => { close(); move(index, 1); }}>
+                          <MenuIcon name="arrow_downward" />
+                          Descer
+                        </button>
+                        <button type="button" className="kebab-menu-item kebab-menu-item-with-icon kebab-menu-item-danger" onClick={() => { close(); onChange(items.filter((_, i) => i !== index)); }}>
+                          <MenuIcon name="delete" />
+                          Remover
+                        </button>
+                      </>
+                    )}
+                  </KebabMenu>
                 )}
               </li>
             ))}
           </ol>
-          <p className="tv-muted">
-            {items.length} {items.length === 1 ? "item" : "itens"}, {formatDuration(total)} para dar a volta completa.
-          </p>
+          <div className="tv-items-foot">
+            <p className="tv-muted">
+              {items.length} {items.length === 1 ? "item" : "itens"}, {formatDuration(total)} para dar a volta completa.
+            </p>
+            {items.length > 3 && (
+              <span className="tv-items-scroll">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => scrollList(-1)} aria-label="Rolar a lista para cima">
+                  <MenuIcon name="keyboard_arrow_up" />
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => scrollList(1)} aria-label="Rolar a lista para baixo">
+                  <MenuIcon name="keyboard_arrow_down" />
+                </button>
+              </span>
+            )}
+          </div>
         </>
       )}
 
       {!readOnly && (
         <div className="tv-add">
-          <div className="tv-add-menu" ref={addMenuRef}>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen(!menuOpen)}
-            >
+          <div className="tv-add-menu">
+            <button type="button" className="btn btn-secondary btn-sm" aria-haspopup="dialog" onClick={() => setAddOpen(true)}>
               <MenuIcon name="add" /> Adicionar
             </button>
-            {menuOpen && (
-              <div className="tv-add-dropdown" role="menu">
-                <button type="button" role="menuitem" className="kebab-menu-item kebab-menu-item-with-icon" onClick={() => chooseToAdd("report")}>
-                  <MenuIcon name="bar_chart" />
-                  Página de relatório
-                </button>
-                <button type="button" role="menuitem" className="kebab-menu-item kebab-menu-item-with-icon" onClick={() => chooseToAdd("image")}>
-                  <MenuIcon name="image" />
-                  Imagem
-                </button>
-                <button type="button" role="menuitem" className="kebab-menu-item kebab-menu-item-with-icon" onClick={() => chooseToAdd("youtube")}>
-                  <MenuIcon name="smart_display" />
-                  Vídeo do YouTube
-                </button>
-              </div>
-            )}
           </div>
-          {adding === "report" && (
-            <AddReport
-              onAdd={(draft) => {
-                onChange([...items, draft]);
-                setAdding(null);
-              }}
-            />
-          )}
-          {adding === "image" && (
-            <AddImage
-              tvId={tvId}
-              onAdd={(draft) => {
-                onChange([...items, draft]);
-                setAdding(null);
-              }}
-            />
-          )}
-          {adding === "youtube" && (
-            <AddYoutube
-              onAdd={(draft) => {
-                onChange([...items, draft]);
-                setAdding(null);
-              }}
-            />
+          {addOpen && (
+            <Modal title={adding === null ? "Adicionar à programação" : ADD_TITLES[adding]} onClose={closeAdd}>
+              {adding === null ? (
+                <div className="tv-add-choices">
+                  <button type="button" className="tv-add-choice" onClick={() => setAdding("report")}>
+                    <MenuIcon name="bar_chart" />
+                    <span>
+                      <strong>Página de relatório</strong>
+                      <small>Uma página de um relatório do Power BI</small>
+                    </span>
+                  </button>
+                  <button type="button" className="tv-add-choice" onClick={() => setAdding("image")}>
+                    <MenuIcon name="image" />
+                    <span>
+                      <strong>Imagem</strong>
+                      <small>Um arquivo de imagem do seu computador</small>
+                    </span>
+                  </button>
+                  <button type="button" className="tv-add-choice" onClick={() => setAdding("youtube")}>
+                    <MenuIcon name="smart_display" />
+                    <span>
+                      <strong>Vídeo do YouTube</strong>
+                      <small>Um vídeo a partir do link</small>
+                    </span>
+                  </button>
+                </div>
+              ) : (
+                <div className="tv-add-step">
+                  <button type="button" className="btn btn-ghost btn-sm tv-add-back" onClick={() => setAdding(null)}>
+                    <MenuIcon name="arrow_back" /> Voltar
+                  </button>
+                  {adding === "report" && <AddReport onAdd={added} />}
+                  {adding === "image" && <AddImage tvId={tvId} onAdd={added} />}
+                  {adding === "youtube" && <AddYoutube onAdd={added} />}
+                </div>
+              )}
+            </Modal>
           )}
         </div>
+      )}
+
+      {editing !== null && items[editing] && (
+        <EditItemModal
+          item={items[editing]}
+          onCancel={() => setEditing(null)}
+          onSave={(patch) => {
+            update(editing, patch);
+            setEditing(null);
+          }}
+        />
       )}
     </div>
   );
 }
 
-function ImageStatus({
-  item,
-  server,
-  readOnly,
-  onRefresh,
-}: {
-  item: DraftItem;
-  server: TvItem | undefined;
-  readOnly: boolean;
-  onRefresh?: (serverId: number) => void;
-}) {
+/** A janela de Editar de um item: mexe numa copia e so grava no item ao clicar em Salvar (Cancelar, Esc e o X descartam). */
+function EditItemModal({ item, onCancel, onSave }: { item: DraftItem; onCancel: () => void; onSave: (patch: Partial<DraftItem>) => void }) {
+  const [seconds, setSeconds] = useState(item.seconds);
+  const [mode, setMode] = useState<TvDisplayMode>(item.display_mode ?? "live");
+  const [sound, setSound] = useState(item.sound);
+
+  return (
+    <Modal title="Editar o item" onClose={onCancel}>
+      <div className="tv-add-step">
+        <p className="tv-muted">{item.title}</p>
+        <SecondsField value={seconds} onChange={setSeconds} />
+        {item.kind === "report_page" && (
+          <label className="tv-add-field">
+            Como aparece na TV
+            <select className="input" value={mode} onChange={(e) => setMode(e.target.value as TvDisplayMode)}>
+              <option value="image">Imagem do relatório (mais leve)</option>
+              <option value="live">Relatório ao vivo</option>
+            </select>
+          </label>
+        )}
+        {item.kind === "youtube" && (
+          <label className="tv-item-sound">
+            <input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} />
+            Tocar com som
+          </label>
+        )}
+        <div className="modal-actions-sticky">
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() =>
+              onSave({
+                seconds: clampSeconds(seconds),
+                ...(item.kind === "report_page" ? { display_mode: mode } : {}),
+                ...(item.kind === "youtube" ? { sound } : {}),
+              })
+            }
+          >
+            Salvar
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function ImageStatus({ item, server }: { item: DraftItem; server: TvItem | undefined }) {
   // Item novo, ou que acabou de trocar de modo: a imagem so e baixada depois de salvar
   if (!item.server_id || item.saved_mode !== "image") {
     return <small className="tv-image-status tv-image-status-wait">A imagem é baixada do Power BI assim que você salvar a programação.</small>;
   }
   const status = imageStatusText(server);
-  return (
-    <span className="tv-image-status-row">
-      <small className={`tv-image-status tv-image-status-${status.tone}`}>{status.text}</small>
-      {!readOnly && onRefresh && (
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => onRefresh(item.server_id!)} aria-label={`Atualizar agora a imagem do item`}>
-          <MenuIcon name="refresh" /> Atualizar agora
-        </button>
-      )}
-    </span>
-  );
+  return <small className={`tv-image-status tv-image-status-${status.tone}`}>{status.text}</small>;
 }
 
 function SecondsField({ value, onChange }: { value: number; onChange: (next: number) => void }) {
@@ -566,11 +593,30 @@ function AddReport({ onAdd }: { onAdd: (draft: DraftItem) => void }) {
 
 function AddImage({ tvId, onAdd }: { tvId: number; onAdd: (draft: DraftItem) => void }) {
   const [seconds, setSeconds] = useState(DEFAULT_SECONDS);
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
-  async function pick(file: File | undefined) {
+  // A miniatura do arquivo escolhido (o navegador de teste nao tem createObjectURL)
+  useEffect(() => {
+    if (!file || typeof URL.createObjectURL !== "function") {
+      setPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL?.(url);
+  }, [file]);
+
+  function choose(next: File | undefined) {
+    if (!next) return;
+    setError(null);
+    setFile(next);
+  }
+
+  async function send() {
     if (!file) return;
     setBusy(true);
     setError(null);
@@ -592,26 +638,41 @@ function AddImage({ tvId, onAdd }: { tvId: number; onAdd: (draft: DraftItem) => 
       setError(extractErrorMessage(err) || "Não foi possível enviar a imagem.");
     } finally {
       setBusy(false);
-      if (inputRef.current) inputRef.current.value = "";
     }
   }
 
   return (
     <div className="tv-add-form">
       {error && <p className="auth-error">{error}</p>}
-      <SecondsField value={seconds} onChange={setSeconds} />
-      <label className="tv-add-field">
-        Imagem (PNG, JPG, GIF ou WebP, até 10 MB)
+      <label
+        className={`tv-dropzone${dragging ? " tv-dropzone-over" : ""}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          choose(e.dataTransfer.files?.[0]);
+        }}
+      >
         <input
-          ref={inputRef}
           type="file"
-          className="input"
+          className="tv-dropzone-input"
+          aria-label="Imagem (PNG, JPG, GIF ou WebP, até 10 MB)"
           accept="image/png,image/jpeg,image/gif,image/webp"
           disabled={busy}
-          onChange={(e) => pick(e.target.files?.[0])}
+          onChange={(e) => choose(e.target.files?.[0])}
         />
+        {preview ? <img className="tv-dropzone-preview" src={preview} alt="" /> : <MenuIcon name="upload" />}
+        <strong>{file ? file.name : "Escolha ou solte uma imagem aqui"}</strong>
+        <small>PNG, JPG, GIF ou WebP, até 10 MB</small>
       </label>
-      {busy && <p className="tv-muted">Enviando a imagem...</p>}
+      <SecondsField value={seconds} onChange={setSeconds} />
+      <button type="button" className="btn btn-primary btn-sm" onClick={send} disabled={!file || busy}>
+        {busy ? "Enviando a imagem..." : "Adicionar à lista"}
+      </button>
     </div>
   );
 }

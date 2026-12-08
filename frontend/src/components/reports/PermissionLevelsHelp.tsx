@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { PanelKind } from "../../api/accessPanel";
 
-interface Level {
+export interface Level {
   name: string;
   text: string;
 }
@@ -29,7 +29,8 @@ const LEVELS: Record<PanelKind, Level[]> = {
 };
 
 /** Interrogacao discreta no topo do painel: ao passar o mouse, focar ou clicar explica cada nivel de permissao. */
-export default function PermissionLevelsHelp({ kind }: { kind: PanelKind }) {
+export default function PermissionLevelsHelp({ kind, levels }: { kind?: PanelKind; levels?: Level[] }) {
+  const list = levels ?? (kind ? LEVELS[kind] : []);
   const [pinned, setPinned] = useState(false);
   const [hover, setHover] = useState(false);
   const open = pinned || hover;
@@ -50,7 +51,7 @@ export default function PermissionLevelsHelp({ kind }: { kind: PanelKind }) {
         <div className="rpt-help-pop" role="tooltip">
           <strong>Níveis de permissão</strong>
           <dl>
-            {LEVELS[kind].map((level) => (
+            {list.map((level) => (
               <div key={level.name}>
                 <dt>{level.name}</dt>
                 <dd>{level.text}</dd>
