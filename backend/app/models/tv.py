@@ -48,6 +48,9 @@ class TvDevice(Base):
     # O item que o aparelho mostrava no ultimo sinal (sem chave estrangeira: o item pode ser apagado ao editar a lista).
     # Coluna nova e nullable: o ensure_schema_up_to_date() a cria em instalacao que ja roda.
     current_item_id = Column(Integer, nullable=True)
+    # Se o video que mantem a TV acordada esta tocando no aparelho: "playing" ou "blocked" (a TV recusou). Nulo = o aparelho
+    # nao informou (versao antiga do painel). Coluna nova e nullable (regra 1 do projeto).
+    keep_awake = Column(String, nullable=True)
 
     tv = relationship("Tv", back_populates="devices")
 

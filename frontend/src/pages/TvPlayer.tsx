@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { assetUrl } from "../api/client";
 import {
   connectTv,
@@ -9,6 +9,7 @@ import {
   peekItemImage,
   savedTvToken,
   sendHeartbeat,
+  type KeepAwakeState,
   type PlayerItem,
   type Playlist,
 } from "../api/tvPlayer";
@@ -44,6 +45,8 @@ export default function TvPlayer() {
   const [reason, setReason] = useState<Reason>(null);
   // O item que esta na tela agora (vai junto com o sinal de vida)
   const [shownItemId, setShownItemId] = useState<number | null>(null);
+  // Se o video que mantem a TV acordada esta tocando (vai junto com o sinal de vida, para o portal mostrar)
+  const [keepAwake, setKeepAwake] = useState<KeepAwakeState | null>(null);
 
   const askForCode = useCallback((why: Reason) => {
     forgetTvToken();
@@ -92,14 +95,14 @@ export default function TvPlayer() {
   useEffect(() => {
     if (phase !== "playing" || !token) return;
     const send = () => {
-      sendHeartbeat(token, shownItemId).catch((err: any) => {
+      sendHeartbeat(token, shownItemId, keepAwake).catch((err: any) => {
         if (err?.response?.status === 401) askForCode("ended");
       });
     };
     send();
     const timer = setInterval(send, HEARTBEAT_MS);
     return () => clearInterval(timer);
-  }, [phase, token, shownItemId, askForCode]);
+  }, [phase, token, shownItemId, keepAwake, askForCode]);
 
   // Uma TV fica ligada por dias: confere a lista de tempos em tempos, sem mexer na tela se nada mudou
   useEffect(() => {
@@ -116,9 +119,13 @@ export default function TvPlayer() {
     return () => clearInterval(timer);
   }, [phase, token, askForCode]);
 
-  if (phase === "checking") return <div className="tv-player tv-player-center">Carregando...</div>;
-  if (phase === "code" || !token || !playlist) {
-    return (
+  // O video que segura a TV acordada fica em TODAS as telas (carregando, codigo e exibicao): a economia de energia da TV nao
+  // espera o painel comecar a tocar, e na tela do codigo ela apagava em 3 minutos
+  let view: ReactNode;
+  if (phase === "checking") {
+    view = <div className="tv-player tv-player-center">Carregando...</div>;
+  } else if (phase === "code" || !token || !playlist) {
+    view = (
       <CodeScreen
         reason={reason}
         onConnected={async (newToken) => {
@@ -134,13 +141,19 @@ export default function TvPlayer() {
         }}
       />
     );
+  } else {
+    view = (
+      <NoWorkspaceProvider>
+        <Rotation token={token} items={playlist.items} refreshMinutes={playlist.refresh_minutes ?? null} onExpired={() => askForCode("ended")} onShown={setShownItemId} />
+      </NoWorkspaceProvider>
+    );
   }
 
   return (
-    <NoWorkspaceProvider>
-      <KeepAwake />
-      <Rotation token={token} items={playlist.items} refreshMinutes={playlist.refresh_minutes ?? null} onExpired={() => askForCode("ended")} onShown={setShownItemId} />
-    </NoWorkspaceProvider>
+    <>
+      <KeepAwake onStatus={setKeepAwake} />
+      {view}
+    </>
   );
 }
 
@@ -148,8 +161,10 @@ export default function TvPlayer() {
  * nas configuracoes de energia, entao usa o que o proprio navegador oferece: o Wake Lock (quando existe) e, de reserva, um
  * video mudo, minusculo e em loop, que o webOS entende como "tem algo sendo assistido". Fica fora da rotacao para nao
  * reiniciar a cada troca de item. */
-function KeepAwake() {
+function KeepAwake({ onStatus }: { onStatus: (state: KeepAwakeState) => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const onStatusRef = useRef(onStatus);
+  onStatusRef.current = onStatus;
 
   useEffect(() => {
     let lock: { release: () => Promise<void> } | null = null;
@@ -165,15 +180,27 @@ function KeepAwake() {
       }
     }
 
+    // Diz ao portal se o video esta tocando de verdade: a TV pode recusar o play() sem avisar, e so assim da para saber
+    function report() {
+      const video = videoRef.current;
+      onStatusRef.current(video && !video.paused ? "playing" : "blocked");
+    }
+
     function playVideo() {
       const video = videoRef.current;
-      if (!video || !video.paused) return;
+      if (!video) return;
+      if (!video.paused) {
+        report();
+        return;
+      }
       // Navegador antigo (ou o jsdom dos testes) pode devolver nada em vez de uma promessa: nao pode derrubar a tela
       try {
         const result = video.play() as Promise<void> | undefined;
-        if (result && typeof result.catch === "function") result.catch(() => {});
+        if (result && typeof result.then === "function") result.then(report, report);
+        else report();
       } catch {
         // Sem permissao para tocar agora: tenta de novo na proxima rodada
+        report();
       }
     }
 
@@ -185,6 +212,11 @@ function KeepAwake() {
     acquire();
     playVideo();
     document.addEventListener("visibilitychange", onVisible);
+    // A TV pode pausar o video sozinha (outro app na frente, economia de energia): religa na hora, sem esperar a proxima rodada
+    const video = videoRef.current;
+    video?.addEventListener("pause", playVideo);
+    video?.addEventListener("ended", playVideo);
+    video?.addEventListener("playing", report);
     // O sistema pode soltar o bloqueio ou pausar o video sozinho (rede caiu, outro app na frente): reafirma de tempos em tempos
     const timer = setInterval(() => {
       acquire();
@@ -195,6 +227,9 @@ function KeepAwake() {
       cancelled = true;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
+      video?.removeEventListener("pause", playVideo);
+      video?.removeEventListener("ended", playVideo);
+      video?.removeEventListener("playing", report);
       lock?.release().catch(() => {});
     };
   }, []);

@@ -402,7 +402,7 @@ export default function TvEditor() {
         <Modal title="Aparelhos conectados" onClose={() => setPanel(null)}>
           <div className="tv-modal-stack">
             <p className="tv-muted">
-              Cada vez que alguém digita o código no /painel, o aparelho aparece aqui. Ele manda um sinal por minuto: sem sinal por 3 minutos, deixa de contar como em exibição.
+              Cada vez que alguém digita o código no /painel, o aparelho aparece aqui. Ele manda um sinal por minuto: sem sinal por 3 minutos, deixa de contar como em exibição. O painel também diz se o vídeo que segura a tela acesa está tocando.
             </p>
             {tv.devices.length === 0 ? (
               <p className="tv-muted">Nenhum aparelho conectado agora.</p>
@@ -415,6 +415,10 @@ export default function TvEditor() {
                       <small className={device.online ? "tv-status tv-status-live tv-pill" : "tv-status tv-status-silent tv-pill"}>
                         {device.online ? "Em exibição agora" : `Sem sinal ${formatAgo(device.last_seen_at)}`}
                       </small>
+                      {device.online && device.keep_awake === "playing" && <small>Tela acesa: ativa</small>}
+                      {device.online && device.keep_awake === "blocked" && (
+                        <small className="tv-status tv-status-silent tv-pill">Tela acesa: a TV bloqueou o vídeo e pode apagar</small>
+                      )}
                       {device.connected_at && <small>Conectado {formatAgo(device.connected_at)}</small>}
                     </span>
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => disconnectDevice(device.id)} aria-label={`Desconectar ${device.label}`}>

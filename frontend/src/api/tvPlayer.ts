@@ -62,9 +62,13 @@ export async function connectTv(code: string): Promise<string> {
 }
 
 /** O sinal de vida: o servidor sabe assim que a TV esta em exibicao. Falha de rede aqui nao derruba a tela. */
-export async function sendHeartbeat(token: string, itemId: number | null = null): Promise<void> {
-  // O item que esta na tela vai junto: e dele que a previa do cadastro sabe o que a TV esta mostrando
-  await player.post("/heartbeat", { item_id: itemId }, auth(token));
+/** Se o video que mantem a TV acordada esta tocando ("playing") ou a TV o recusou ("blocked") */
+export type KeepAwakeState = "playing" | "blocked";
+
+export async function sendHeartbeat(token: string, itemId: number | null = null, keepAwake: KeepAwakeState | null = null): Promise<void> {
+  // O item que esta na tela vai junto: e dele que a previa do cadastro sabe o que a TV esta mostrando. O estado do video
+  // tambem: e como o portal mostra se a tela acesa esta valendo naquele aparelho
+  await player.post("/heartbeat", { item_id: itemId, keep_awake: keepAwake }, auth(token));
 }
 
 export async function fetchPlaylist(token: string): Promise<Playlist> {

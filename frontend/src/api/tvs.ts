@@ -33,6 +33,8 @@ export interface TvDevice {
   online: boolean;
   /** O item que o aparelho esta mostrando agora (so com o aparelho em exibicao) */
   current_item_id?: number | null;
+  /** O video que mantem a TV acordada: "playing" (tocando) ou "blocked" (a TV recusou); vazio se a versao do painel nao informa */
+  keep_awake?: "playing" | "blocked" | null;
 }
 
 export interface TvItem {

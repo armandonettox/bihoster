@@ -241,6 +241,34 @@ describe("TvEditor - quem pode modificar", () => {
     expect(within(lista).getByText("Sem sinal há 20 min")).toBeTruthy();
   });
 
+  it("mostra se o video da tela acesa esta tocando em cada aparelho", async () => {
+    const agora = new Date().toISOString();
+    const antes = new Date(Date.now() - 20 * 60 * 1000).toISOString();
+    getTv.mockResolvedValue(
+      TV({
+        status: "live",
+        online: true,
+        online_devices: 2,
+        devices_count: 4,
+        last_seen_at: agora,
+        devices: [
+          { id: 1, label: "TV da recepcao", connected_at: agora, last_seen_at: agora, online: true, keep_awake: "playing" },
+          { id: 2, label: "TV do corredor", connected_at: agora, last_seen_at: agora, online: true, keep_awake: "blocked" },
+          { id: 3, label: "TV antiga", connected_at: agora, last_seen_at: agora, online: true, keep_awake: null },
+          { id: 4, label: "TV desligada", connected_at: agora, last_seen_at: antes, online: false, keep_awake: "blocked" },
+        ],
+      }),
+    );
+    abrir();
+    await screen.findByRole("heading", { name: "Recepcao" });
+
+    escolherNoMenu(/Aparelhos conectados/);
+
+    const lista = screen.getByRole("dialog");
+    expect(within(lista).getAllByText("Tela acesa: ativa").length).toBe(1);
+    expect(within(lista).getAllByText(/Tela acesa: a TV bloqueou o vídeo/).length).toBe(1); // so o que esta em exibicao
+  });
+
   it("sem aparelho conectado avisa em vez de mostrar uma lista vazia", async () => {
     abrir();
     await screen.findByRole("heading", { name: "Recepcao" });

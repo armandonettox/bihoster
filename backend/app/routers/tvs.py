@@ -118,6 +118,9 @@ class TvUpdate(BaseModel):
         return value
 
 
+KEEP_AWAKE_STATES = ("playing", "blocked")
+
+
 class DeviceOut(BaseModel):
     id: int
     label: str
@@ -126,10 +129,15 @@ class DeviceOut(BaseModel):
     online: bool
     # O item que o aparelho esta mostrando agora (so vale com o aparelho em exibicao; vazio se nao informou)
     current_item_id: Optional[int] = None
+    # Se o video que segura a tela acesa esta tocando no aparelho ("playing") ou a TV o recusou ("blocked"); so com o aparelho
+    # em exibicao e se a versao do painel informou
+    keep_awake: Optional[str] = None
 
 
 class HeartbeatIn(BaseModel):
     item_id: Optional[int] = None
+    # Texto livre de proposito: valor desconhecido vira "nao informado" no servidor em vez de recusar o sinal da TV
+    keep_awake: Optional[str] = None
 
 
 class TvSummary(BaseModel):
@@ -262,6 +270,7 @@ def _device_out(device: TvDevice) -> DeviceOut:
         last_seen_at=_utc(device.last_seen_at),
         online=_seen_recently(device.last_seen_at),
         current_item_id=device.current_item_id if _seen_recently(device.last_seen_at) else None,
+        keep_awake=device.keep_awake if _seen_recently(device.last_seen_at) else None,
     )
 
 
@@ -809,6 +818,7 @@ def heartbeat(
         shown = payload.item_id
         # So vale item desta TV: o id de outra TV (ou de um item apagado) vira "nao informado"
         device.current_item_id = shown if shown is not None and any(i.id == shown for i in tv.items) else None
+        device.keep_awake = payload.keep_awake if payload.keep_awake in KEEP_AWAKE_STATES else None
     _mark_seen(db, tv, device)
 
 

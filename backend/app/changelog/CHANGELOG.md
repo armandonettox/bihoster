@@ -12,6 +12,15 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.59.2 - 2026-12-08 - Modo TV: a tela acesa vale em todas as telas e o portal mostra se está funcionando
+
+- **Tela acesa também fora do painel:** o vídeo minúsculo que faz a TV achar que há algo sendo assistido (e assim não entrar na economia de energia) agora fica ligado em todas as telas do `/painel`: "Carregando", código de acesso e exibição. Antes ele só existia com o painel já tocando, e na tela do código a TV apagava em 3 minutos.
+- **O vídeo religa na hora:** se a TV pausar o vídeo (outro aplicativo na frente, economia de energia), ele volta a tocar imediatamente, sem esperar a conferência de 30 segundos.
+- **O portal mostra se está funcionando:** cada aparelho informa no sinal de vida se o vídeo está tocando. Em **Aparelhos conectados**, aparece "Tela acesa: ativa" ou o aviso de que a TV bloqueou o vídeo e pode apagar. Painéis antigos, que não informam, ficam sem a linha.
+- Não cobre o "Desligar automaticamente" da TV, que é uma configuração do próprio aparelho (LG).
+
+![Aparelhos conectados com o estado da tela acesa em cada um (dados fictícios)](img/tv-aparelhos-tela-acesa.jpg)
+
 ## 1.59.1 - 2026-12-08 - Assinaturas: frequência mensal, após atualização, resumo por IA e permissão para ver
 
 - **Frequência mensal:** escolha o dia do mês (de 1 a 31) e o horário. Em meses sem esse dia, o envio acontece no último dia do mês.

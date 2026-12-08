@@ -640,6 +640,36 @@ class TestConexaoDaTv:
         client.post("/tv-player/heartbeat", json={"item_id": 999999}, headers=auth)
         assert client.get(f"/tvs/{tv_id}", headers=tvs.admin).json()["devices"][0]["current_item_id"] is None
 
+    def test_o_sinal_leva_se_o_video_da_tela_acesa_esta_tocando(self, client, db_session, tvs):
+        tv_id = tvs.tv["id"]
+        token = self._conectar(client, db_session, tvs).json()["token"]
+        auth = {"Authorization": f"Bearer {token}"}
+        aparelho = lambda: client.get(f"/tvs/{tv_id}", headers=tvs.admin).json()["devices"][0]
+
+        # Painel antigo: sem corpo, "nao informou"
+        assert client.post("/tv-player/heartbeat", headers=auth).status_code == 204
+        assert aparelho()["keep_awake"] is None
+
+        assert client.post("/tv-player/heartbeat", json={"item_id": None, "keep_awake": "playing"}, headers=auth).status_code == 204
+        assert aparelho()["keep_awake"] == "playing"
+
+        client.post("/tv-player/heartbeat", json={"item_id": None, "keep_awake": "blocked"}, headers=auth)
+        assert aparelho()["keep_awake"] == "blocked"
+
+        # Valor desconhecido nao derruba o sinal: vira "nao informou"
+        assert client.post("/tv-player/heartbeat", json={"keep_awake": "qualquer-coisa"}, headers=auth).status_code == 204
+        assert aparelho()["keep_awake"] is None
+
+    def test_aparelho_sem_sinal_nao_mostra_o_estado_do_video(self, client, db_session, tvs):
+        from datetime import datetime, timedelta, timezone
+
+        token = self._conectar(client, db_session, tvs).json()["token"]
+        client.post("/tv-player/heartbeat", json={"keep_awake": "blocked"}, headers={"Authorization": f"Bearer {token}"})
+        db_session.query(TvDevice).update({TvDevice.last_seen_at: datetime.now(timezone.utc) - timedelta(minutes=10)})
+        db_session.commit()
+
+        assert client.get(f"/tvs/{tvs.tv['id']}", headers=tvs.admin).json()["devices"][0]["keep_awake"] is None
+
     def test_sem_sinal_por_mais_de_tres_minutos_a_tv_fica_sem_sinal_mas_nao_nunca_conectada(self, client, db_session, tvs):
         from datetime import datetime, timedelta, timezone
 

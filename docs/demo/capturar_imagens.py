@@ -221,9 +221,10 @@ def _make_tvs():
     sala = _api("POST", "/tvs", {"name": "Sala de reuniões"}, token)
     recepcao = _api("POST", "/tvs", {"name": "TV da recepção"}, token)
     code = _api("GET", f"/tvs/{recepcao['id']}/code", token=token)["code"]
-    for agent in (CHROME_WINDOWS, SMART_TV):
+    # O primeiro aparelho segura a tela acesa (video tocando); o segundo teve o video recusado pela TV
+    for agent, keep_awake in ((CHROME_WINDOWS, "playing"), (SMART_TV, "blocked")):
         connected = _api("POST", "/tv-player/connect", {"code": code}, headers={"User-Agent": agent})
-        _api("POST", "/tv-player/heartbeat", token=connected["token"])
+        _api("POST", "/tv-player/heartbeat", {"item_id": None, "keep_awake": keep_awake}, token=connected["token"])
     _tv_ids.update(sala=sala["id"], recepcao=recepcao["id"])
 
 
@@ -530,6 +531,7 @@ SHOTS = [
     ("assinatura-mais-opcoes", "1.59.0", (1280, 800), shot_subscription_more_options),
     ("assinatura-mensal", "1.59.1", (1280, 800), shot_subscription_monthly),
     ("assinatura-ia-e-acesso", "1.59.1", (1280, 900), shot_subscription_ia_e_acesso),
+    ("tv-aparelhos-tela-acesa", "1.59.2", (1280, 760), shot_tv_devices),
 ]
 
 

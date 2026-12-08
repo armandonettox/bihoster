@@ -368,6 +368,84 @@ describe("TvPlayer - passar a programacao", () => {
   });
 });
 
+/** O video mudo que segura a TV acordada (o jsdom nao toca video: cada teste diz o que o play() faz) */
+const videoAcordado = () => document.querySelector("video.tv-player-keep-awake") as HTMLVideoElement | null;
+
+function jsdomToca(comportamento: "toca" | "recusa") {
+  let pausado = true;
+  Object.defineProperty(HTMLMediaElement.prototype, "paused", { configurable: true, get: () => pausado });
+  HTMLMediaElement.prototype.play = vi.fn(() => {
+    if (comportamento === "recusa") return Promise.reject(new Error("NotAllowedError"));
+    pausado = false;
+    return Promise.resolve();
+  });
+  return {
+    pausar: () => {
+      pausado = true;
+    },
+  };
+}
+
+describe("TvPlayer - tela acesa", () => {
+  afterEach(() => {
+    // volta ao comportamento do jsdom para os outros testes
+    delete (HTMLMediaElement.prototype as any).paused;
+    delete (HTMLMediaElement.prototype as any).play;
+  });
+
+  it("o video que segura a tela acesa existe ja na tela do codigo", async () => {
+    abrir();
+
+    expect(await screen.findByRole("heading", { name: "Conectar esta TV" })).toBeTruthy();
+    expect(videoAcordado()).not.toBeNull();
+  });
+
+  it("e continua o mesmo elemento quando o painel passa a tocar", async () => {
+    savedTvToken.mockReturnValue(null);
+    connectTv.mockResolvedValue("novo-token");
+    fetchPlaylist.mockResolvedValue({ name: "Recepcao", items: [IMAGEM] });
+    abrir();
+    await screen.findByLabelText("Código de acesso");
+    const antes = videoAcordado();
+
+    digitar("123456");
+    enviar();
+    await waitFor(() => expect(imagem()).not.toBeNull());
+
+    expect(videoAcordado()).toBe(antes);
+  });
+
+  it("o sinal de vida diz que o video esta tocando", async () => {
+    jsdomToca("toca");
+    savedTvToken.mockReturnValue("token-guardado");
+    fetchPlaylist.mockResolvedValue({ name: "Recepcao", items: [IMAGEM] });
+    abrir();
+
+    await waitFor(() => expect(sendHeartbeat).toHaveBeenCalledWith("token-guardado", IMAGEM.id, "playing"));
+  });
+
+  it("o sinal de vida diz que a TV recusou o video", async () => {
+    jsdomToca("recusa");
+    savedTvToken.mockReturnValue("token-guardado");
+    fetchPlaylist.mockResolvedValue({ name: "Recepcao", items: [IMAGEM] });
+    abrir();
+
+    await waitFor(() => expect(sendHeartbeat).toHaveBeenCalledWith("token-guardado", IMAGEM.id, "blocked"));
+  });
+
+  it("religa o video na hora quando a TV o pausa", async () => {
+    const tv = jsdomToca("toca");
+    abrir();
+    await screen.findByRole("heading", { name: "Conectar esta TV" });
+    await waitFor(() => expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1));
+
+    tv.pausar();
+    fireEvent(videoAcordado() as HTMLVideoElement, new Event("pause"));
+
+    await waitFor(() => expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2));
+  });
+});
+
 describe("TvPlayer - sinal de vida", () => {
   it("manda o sinal ao entrar em exibicao e de minuto em minuto", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -392,7 +470,7 @@ describe("TvPlayer - sinal de vida", () => {
     abrir();
     await waitFor(() => expect(imagem()).not.toBeNull());
 
-    await waitFor(() => expect(sendHeartbeat).toHaveBeenCalledWith("token-guardado", IMAGEM.id));
+    await waitFor(() => expect(sendHeartbeat).toHaveBeenCalledWith("token-guardado", IMAGEM.id, expect.anything()));
   });
 
   it("o servidor recusar o sinal (aparelho desconectado) volta para a tela do codigo", async () => {
