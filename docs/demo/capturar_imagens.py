@@ -532,6 +532,7 @@ SHOTS = [
     ("assinatura-mensal", "1.59.1", (1280, 800), shot_subscription_monthly),
     ("assinatura-ia-e-acesso", "1.59.1", (1280, 900), shot_subscription_ia_e_acesso),
     ("tv-aparelhos-tela-acesa", "1.59.2", (1280, 760), shot_tv_devices),
+    ("assinatura-acesso-retirado", "1.59.3", (1280, 900), shot_subscription_ia_e_acesso),
 ]
 
 

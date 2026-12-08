@@ -13,6 +13,7 @@ from app.core.access_catalog import REPORT_CAPABLE, REPORT_SHARE, REPORT_VIEW, r
 from app.core.access_engine import EffectiveAccess, effective_access, folders_of_report
 from app.models.report import Report
 from app.models.report_grant import ReportGrant, ReportInviteGrant
+from app.models.subscription import SubscriptionAccessMark
 from app.models.user import User
 from app.models.workspace import Workspace
 
@@ -72,10 +73,18 @@ def subject_keys(db: Session, report_id: int, subject: str, subject_id: int) -> 
     return {row[0] for row in rows}
 
 
-def set_subject_keys(db: Session, report_id: int, subject: str, subject_id: int, keys: set[str]) -> tuple[set[str], set[str]]:
-    """Deixa o grupo ou a pessoa com exatamente `keys` neste relatorio. Devolve (antes, depois). Quem chama faz o commit."""
+def set_subject_keys(
+    db: Session, report_id: int, subject: str, subject_id: int, keys: set[str], keep_subscription_marks: bool = False
+) -> tuple[set[str], set[str]]:
+    """Deixa o grupo ou a pessoa com exatamente `keys` neste relatorio. Devolve (antes, depois). Quem chama faz o commit.
+    Se o acesso de uma PESSOA mudou, as marcas de "ganhou por uma assinatura" dela neste relatorio somem: alguem decidiu
+    sobre o acesso, e a assinatura nao pode mais retirar. So a propria rotina das assinaturas passa `keep_subscription_marks`."""
     rows = db.query(ReportGrant).filter(ReportGrant.report_id == report_id, getattr(ReportGrant, subject) == subject_id).all()
     before = {row.permission_key for row in rows}
+    if subject == USER and not keep_subscription_marks and before != set(keys):
+        db.query(SubscriptionAccessMark).filter(
+            SubscriptionAccessMark.report_id == report_id, SubscriptionAccessMark.user_id == subject_id
+        ).delete(synchronize_session=False)
     for row in rows:
         if row.permission_key not in keys:
             db.delete(row)

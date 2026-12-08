@@ -12,6 +12,15 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.59.3 - 2026-12-08 - Assinaturas: o acesso dado pela assinatura agora é retirado quando ela deixa de querer
+
+- **"Dar permissão para ver" tira o que deu:** antes, o acesso só saía pelo painel de acesso do relatório. Agora a assinatura lembra a quem deu e retira o "ver o relatório" quando você desliga a opção, tira a pessoa dos destinatários ou exclui a assinatura.
+- **Só retira o que foi dela:** quem já via o relatório por outro caminho (coleção, grupo ou permissão dada por alguém) nunca perde nada. Se alguém mexer no acesso da pessoa pelo painel, o acesso passa a ser dessa decisão e a assinatura não retira mais.
+- **Duas assinaturas, mesma pessoa:** o acesso só sai quando a última assinatura que o deu deixa de querer.
+- A auditoria registra "ver o relatório retirado de N pessoa(s)", só com a contagem, sem nomes nem e-mails.
+
+![Opção Dar permissão para ver com o novo texto (dados fictícios)](img/assinatura-acesso-retirado.jpg)
+
 ## 1.59.2 - 2026-12-08 - Modo TV: a tela acesa vale em todas as telas e o portal mostra se está funcionando
 
 - **Tela acesa também fora do painel:** o vídeo minúsculo que faz a TV achar que há algo sendo assistido (e assim não entrar na economia de energia) agora fica ligado em todas as telas do `/painel`: "Carregando", código de acesso e exibição. Antes ele só existia com o painel já tocando, e na tela do código a TV apagava em 3 minutos.

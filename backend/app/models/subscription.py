@@ -1,6 +1,6 @@
 import json
 
-from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
 
 from app.core.database import Base
 
@@ -90,6 +90,22 @@ class ReportSubscription(Base):
         self.times_json = json.dumps(list(value))
 
 
+class SubscriptionAccessMark(Base):
+    """Marca "esta pessoa ganhou `relatorio.ver` neste relatorio POR causa desta assinatura" (opcao Dar permissao para ver).
+    Serve para a assinatura poder retirar so o que ela deu: ao desligar a opcao, tirar a pessoa dos destinatarios ou excluir
+    a assinatura. Se alguem mexer no acesso da pessoa naquele relatorio pelo painel, a marca some (ver
+    core/report_access.set_subject_keys) e o acesso passa a ser de quem deu, nunca mais retirado pela assinatura. Varias
+    assinaturas podem querer a mesma pessoa: o acesso so sai quando a ultima marca some. Tabela nova: o create_all() cria."""
+
+    __tablename__ = "subscription_access_marks"
+    __table_args__ = (UniqueConstraint("subscription_id", "user_id", name="uq_subscription_access_mark"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    subscription_id = Column(Integer, ForeignKey("report_subscriptions.id", ondelete="CASCADE"), nullable=False, index=True)
+    report_id = Column(Integer, ForeignKey("reports.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+
+
 def delete_subscriptions_of_reports(db, report_ids) -> None:
     """Apaga as assinaturas (e o historico) dos relatorios dados. O banco ja faz isso sozinho com
     ON DELETE CASCADE quando as chaves estrangeiras estao ligadas; aqui fica explicito pra nao
@@ -99,6 +115,7 @@ def delete_subscriptions_of_reports(db, report_ids) -> None:
         return
     sub_ids = [s for (s,) in db.query(ReportSubscription.id).filter(ReportSubscription.report_id.in_(ids)).all()]
     if sub_ids:
+        db.query(SubscriptionAccessMark).filter(SubscriptionAccessMark.subscription_id.in_(sub_ids)).delete(synchronize_session=False)
         db.query(SubscriptionRun).filter(SubscriptionRun.subscription_id.in_(sub_ids)).delete(synchronize_session=False)
         db.query(ReportSubscription).filter(ReportSubscription.id.in_(sub_ids)).delete(synchronize_session=False)
 

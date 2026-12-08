@@ -331,7 +331,7 @@ export default function SubscriptionEditor({
               <Switch
                 id={`${id}-grant`}
                 label="Dar permissão para ver o relatório"
-                hint="Quem recebe e tem conta no portal passa a poder abrir este relatório (só ver, só este). O acesso dado só é retirado no painel de acesso do relatório."
+                hint="Quem recebe e tem conta no portal passa a poder abrir este relatório (só ver, só este). O acesso que a assinatura deu sai se você desligar esta opção, tirar a pessoa ou excluir a assinatura; o que foi dado no painel de acesso fica."
                 checked={draft.grantViewAccess}
                 onChange={(grantViewAccess) => set({ grantViewAccess })}
               />

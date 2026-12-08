@@ -4,18 +4,15 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
-from sqlalchemy import func
-
-from app.core import report_access, report_delivery, rls_output, subscription_runner
+from app.core import report_delivery, rls_output, subscription_access, subscription_runner
 from app.core import subscription_schedule as sched
-from app.core.access_catalog import REPORT_VIEW
 from app.core.ai_access import AI_USE
 from app.core.audit import log_action
 from app.core.database import get_db
 from app.core.email_sender import allowed_domains, disallowed_recipients, load_smtp_config
 from app.core.rate_limit import limiter
 from app.core.access_deps import DENIED_WORKSPACE, require_global_permission, require_report_permission, require_workspace_permission
-from app.core.access_engine import can_in_workspace, effective_access, folders_of_report
+from app.core.access_engine import can_in_workspace, effective_access
 from app.core.access_ownership import can_act, can_in_report, require_can_act
 from app.models.report import Report
 from app.models.settings import AppSettings
@@ -154,26 +151,6 @@ def _check_ai_summary(db: Session, user: User) -> None:
         raise HTTPException(status_code=403, detail="Voce nao tem a permissao de usar a IA, entao nao pode incluir o resumo por IA.")
 
 
-def _grant_view_access(db: Session, actor: User, report: Report, recipients: list[str]) -> int:
-    """Da "ver o relatorio" (so isso, so NESTE relatorio) aos destinatarios que ja tem conta no portal. Mesmas defesas do painel
-    de acesso: quem faz precisa poder compartilhar o relatorio e ter o item. Quem ja ve o relatorio (pela colecao, por grupo
-    ou por concessao) nao ganha linha nova. Sem conta, nada e dado: a pessoa continua recebendo o anexo, nao o acesso.
-    O acesso dado NAO e retirado ao desligar a opcao nem ao tirar o destinatario (so no painel de acesso do relatorio).
-    Devolve quantas pessoas ganharam acesso; quem chama faz o commit."""
-    access = report_access.require_can_manage(db, actor, report)
-    folders = folders_of_report(db, report.id)
-    report_access.check_can_change(access, report, {REPORT_VIEW}, folders)
-    users = db.query(User).filter(func.lower(User.email).in_([r.lower() for r in recipients])).all()
-    granted = 0
-    for user in users:
-        if effective_access(db, user.id).has_in_report(REPORT_VIEW, report.id, report.collection_id, folders):
-            continue
-        before = report_access.subject_keys(db, report.id, report_access.USER, user.id)
-        report_access.set_subject_keys(db, report.id, report_access.USER, user.id, before | {REPORT_VIEW})
-        granted += 1
-    return granted
-
-
 def _normalize_frequency(sub: ReportSubscription) -> None:
     """Depois de uma edicao, deixa dias, horarios e dia do mes coerentes com a frequencia. Levanta ScheduleError se faltar
     o que a frequencia pede. Em "apos atualizacao" a conferencia recomeca (o ponto de partida e o modelo de agora)."""
@@ -279,8 +256,11 @@ def create_subscription(
     if data.page_names is not None:
         sub.page_names = data.page_names
     _apply_schedule(sub)
+    if sub.grant_view_access:
+        subscription_access.require_can_give(db, current_user, report)  # recusa antes de gravar qualquer coisa
     db.add(sub)
-    granted = _grant_view_access(db, current_user, report, sub.recipients) if sub.grant_view_access else 0
+    db.flush()  # o id da assinatura e o que marca o acesso que ela der
+    granted, _ = subscription_access.sync_view_access(db, current_user, report, sub)
     db.commit()
     db.refresh(sub)
 
@@ -352,7 +332,7 @@ def update_subscription(
         _check_report_ready(db, workspace_id, db.get(Report, sub.report_id), row)  # reativar exige tudo em ordem
         sub.consecutive_failures = 0
     _apply_schedule(sub)
-    granted = _grant_view_access(db, current_user, report, sub.recipients) if sub.grant_view_access else 0
+    granted, revoked = subscription_access.sync_view_access(db, current_user, report, sub)
     db.commit()
     db.refresh(sub)
 
@@ -360,6 +340,11 @@ def update_subscription(
         log_action(
             db, action="subscription_access_granted", entity="report", user_id=current_user.id, workspace_id=workspace_id,
             entity_id=str(report.id), details=f"assinatura {sub.id}: ver o relatorio para {granted} pessoa(s)",  # so a contagem
+        )
+    if revoked:
+        log_action(
+            db, action="subscription_access_revoked", entity="report", user_id=current_user.id, workspace_id=workspace_id,
+            entity_id=str(report.id), details=f"assinatura {sub.id}: ver o relatorio retirado de {revoked} pessoa(s)",  # so a contagem
         )
     log_action(
         db, action="subscription_updated", entity="subscription", user_id=current_user.id, workspace_id=workspace_id,
@@ -374,10 +359,16 @@ def delete_subscription(
 ):
     sub = _get_subscription(db, workspace_id, subscription_id, current_user, "assinatura.excluir")
     require_can_act(db, current_user, workspace_id, sub.created_by_id, "assinatura.excluir", "Voce so exclui as assinaturas que voce criou.", db.get(Report, sub.report_id))
-    sub_id = sub.id
+    sub_id, report_id = sub.id, sub.report_id
+    revoked = subscription_access.release_all(db, sub)  # o acesso que a assinatura deu sai junto com ela
     db.query(SubscriptionRun).filter(SubscriptionRun.subscription_id == sub_id).delete(synchronize_session=False)
     db.delete(sub)
     db.commit()
+    if revoked:
+        log_action(
+            db, action="subscription_access_revoked", entity="report", user_id=current_user.id, workspace_id=workspace_id,
+            entity_id=str(report_id), details=f"assinatura {sub_id}: ver o relatorio retirado de {revoked} pessoa(s)",  # so a contagem
+        )
     log_action(
         db, action="subscription_deleted", entity="subscription", user_id=current_user.id, workspace_id=workspace_id,
         entity_id=str(sub_id),

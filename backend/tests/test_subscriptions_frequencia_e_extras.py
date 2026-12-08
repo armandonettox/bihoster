@@ -10,7 +10,7 @@ import pytest
 from app.core import chat_engine, powerbi, subscription_runner, subscription_summary, tv_images
 from app.core import subscription_schedule as sched
 from app.models.report_grant import ReportGrant
-from app.models.subscription import ReportSubscription
+from app.models.subscription import ReportSubscription, SubscriptionAccessMark
 from tests.test_subscription_runner import NOW, entrega, fabrica, limpa_estado, montar, pbi, rodar  # noqa: F401
 from tests.test_subscriptions_api import PAYLOAD, _criar, _headers, _url_rel, cenario  # noqa: F401
 
@@ -407,3 +407,106 @@ class TestApiResumoEAcesso:
 
         linha = db_session.query(AuditLog).filter(AuditLog.action == "subscription_access_granted").one()
         assert "1 pessoa" in linha.details and "@" not in linha.details
+
+
+class TestRetirarOAcessoQueAAssinaturaDeu:
+    """A opcao Dar permissao para ver (v1.59.3): o que a assinatura deu sai quando ela deixa de querer, e so isso."""
+
+    _grants = TestApiResumoEAcesso._grants
+    _relatorio_fechado = TestApiResumoEAcesso._relatorio_fechado
+
+    def _url(self, ws, sub):
+        return f"/workspaces/{ws['id']}/subscriptions/{sub['id']}"
+
+    def _dar(self, client, cenario, db_session, **extra):
+        ws, rel = self._relatorio_fechado(client, cenario)
+        pessoa = client.get("/auth/me", headers=_headers(client, "recebe@empresa.com")).json()
+        sub = _criar(client, cenario, ws=ws, rel=rel, recipients=["recebe@empresa.com"], grant_view_access=True, **extra).json()
+        assert [g.user_id for g in self._grants(db_session, rel["id"])] == [pessoa["id"]]
+        return ws, rel, pessoa, sub
+
+    def test_desligar_a_opcao_retira_o_acesso(self, client, cenario, db_session):
+        ws, rel, _, sub = self._dar(client, cenario, db_session)
+
+        resp = client.put(self._url(ws, sub), json={"grant_view_access": False}, headers=cenario.admin)
+
+        assert resp.status_code == 200, resp.text
+        assert self._grants(db_session, rel["id"]) == []
+
+    def test_tirar_o_destinatario_retira_o_acesso_dele(self, client, cenario, db_session):
+        ws, rel, _, sub = self._dar(client, cenario, db_session)
+
+        client.put(self._url(ws, sub), json={"recipients": ["outro@empresa.com"]}, headers=cenario.admin)
+
+        assert self._grants(db_session, rel["id"]) == []
+
+    def test_excluir_a_assinatura_retira_o_acesso(self, client, cenario, db_session):
+        ws, rel, _, sub = self._dar(client, cenario, db_session)
+
+        assert client.delete(self._url(ws, sub), headers=cenario.admin).status_code == 204
+
+        assert self._grants(db_session, rel["id"]) == []
+
+    def test_o_que_foi_dado_na_mao_no_painel_nunca_e_retirado(self, client, cenario, db_session):
+        from app.core import report_access
+
+        ws, rel, pessoa, sub = self._dar(client, cenario, db_session)
+        # Alguem mexeu no acesso da pessoa pelo painel (deu mais um item): a decisao passou a ser dessa pessoa
+        report_access.set_subject_keys(db_session, rel["id"], report_access.USER, pessoa["id"], {"relatorio.ver", "relatorio.exportar"})
+        db_session.commit()
+
+        client.put(self._url(ws, sub), json={"grant_view_access": False}, headers=cenario.admin)
+
+        chaves = {g.permission_key for g in db_session.query(ReportGrant).filter(ReportGrant.report_id == rel["id"], ReportGrant.user_id == pessoa["id"])}
+        assert chaves == {"relatorio.ver", "relatorio.exportar"}
+
+    def test_quem_ja_via_por_outro_caminho_nao_perde_nada(self, client, cenario, db_session):
+        # A colecao A todos veem: a assinatura nao da linha nem marca, e desligar nao tira o que nunca foi dela
+        sub = _criar(client, cenario, recipients=["recebe@empresa.com"], grant_view_access=True).json()
+
+        resp = client.put(self._url(cenario.ws_a, sub), json={"grant_view_access": False}, headers=cenario.admin)
+
+        assert resp.status_code == 200
+        assert db_session.query(SubscriptionAccessMark).count() == 0
+
+    def test_duas_assinaturas_so_retiram_quando_a_ultima_sai(self, client, cenario, db_session):
+        ws, rel, pessoa, primeira = self._dar(client, cenario, db_session)
+        segunda = _criar(client, cenario, ws=ws, rel=rel, recipients=["recebe@empresa.com"], grant_view_access=True).json()
+        assert db_session.query(SubscriptionAccessMark).filter(SubscriptionAccessMark.report_id == rel["id"]).count() == 2
+
+        client.delete(self._url(ws, primeira), headers=cenario.admin)
+        assert len(self._grants(db_session, rel["id"])) == 1  # a segunda ainda quer
+
+        client.delete(self._url(ws, segunda), headers=cenario.admin)
+        assert self._grants(db_session, rel["id"]) == []
+
+    def test_retirar_tira_so_o_ver_e_so_dessa_pessoa(self, client, cenario, db_session):
+        ws, rel, pessoa, sub = self._dar(client, cenario, db_session)
+        outra = client.get("/auth/me", headers=_headers(client, "gestor@empresa.com")).json()
+        from app.core import report_access
+
+        report_access.set_subject_keys(db_session, rel["id"], report_access.USER, outra["id"], {"relatorio.ver"})
+        db_session.commit()
+
+        client.put(self._url(ws, sub), json={"grant_view_access": False}, headers=cenario.admin)
+
+        assert [g.user_id for g in self._grants(db_session, rel["id"])] == [outra["id"]]  # a outra pessoa nao foi tocada
+
+    def test_auditoria_do_retiro_guarda_so_a_contagem(self, client, cenario, db_session):
+        from app.models.audit_log import AuditLog
+
+        ws, rel, _, sub = self._dar(client, cenario, db_session)
+        client.delete(self._url(ws, sub), headers=cenario.admin)
+
+        linha = db_session.query(AuditLog).filter(AuditLog.action == "subscription_access_revoked").one()
+        assert "1 pessoa" in linha.details and "@" not in linha.details
+
+    def test_excluir_o_relatorio_nao_deixa_marca_solta(self, client, cenario, db_session):
+        from app.models.subscription import delete_subscriptions_of_reports
+
+        ws, rel, _, _ = self._dar(client, cenario, db_session)
+
+        delete_subscriptions_of_reports(db_session, [rel["id"]])
+        db_session.commit()
+
+        assert db_session.query(SubscriptionAccessMark).count() == 0
