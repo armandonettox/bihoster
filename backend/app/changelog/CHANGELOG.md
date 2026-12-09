@@ -12,6 +12,11 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.61.1 - 2026-12-09 - Alertas: o nome da medida aparece no lugar do título do visual
+
+- **Lista de visuais e nome do alerta:** passam a mostrar o nome da medida (por exemplo "Contatados"), e não o título do visual. Em muitos relatórios o título é genérico ("Cartão") ou longo, e dois visuais com a mesma medida mostravam o título de só um deles, o que parecia ter escolhido o visual errado. O alerta novo se chama "<medida> Alerta".
+- Nada muda para os alertas que já existem.
+
 ## 1.61.0 - 2026-12-09 - Alertas: escolha o visual clicando nele, com a gaveta ao lado do relatório
 
 - **Clique no visual:** com a aba **Criar alerta** aberta, clicar num cartão ou gráfico do relatório seleciona a medida dele, como no Power BI Service. A gaveta avisa "Visual selecionado. Clique em outro visual para alternar." e mostra o botão **Criar**.
