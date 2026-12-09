@@ -12,6 +12,11 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.59.5 - 2026-12-09 - Correção de um teste que quebrava com a data; leva junto a correção do menu da 1.59.4
+
+- **A versão 1.59.4 não foi publicada:** a verificação automática dela parou num teste da Auditoria que usava uma data fixa e passou a falhar quando o calendário chegou perto dela. A correção do menu dos três pontinhos (descrita abaixo, em 1.59.4) chega nesta versão.
+- **Teste da Auditoria:** a data usada no teste do clique num dia agora é antiga e fixa, então ele não depende mais do dia em que roda. Nada muda para quem usa o sistema.
+
 ## 1.59.4 - 2026-12-09 - Correção: o menu dos três pontinhos volta a aparecer perto do fim da tela
 
 - **Menu dos três pontinhos:** em telas baixas, ou quando a linha da tabela ficava perto do fim da janela, o menu de ações (Enviar agora, Pausar, Editar, Excluir) abria para cima mas caía fora da tela, com altura quase zero, e parecia que o botão não fazia nada. Agora ele abre para cima no lugar certo. Vale para as Assinaturas e para os outros menus que abrem para cima.

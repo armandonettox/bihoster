@@ -223,15 +223,16 @@ describe("Audit", () => {
 
     it("clicar num dia aplica o periodo daquele dia e clicar de novo volta ao periodo padrao", () => {
       renderAt("/audit?tab=analytics");
-      const day = { period: "custom", customFrom: "2026-11-10", customTo: "2026-11-10" };
+      // Dia antigo e fixo: o periodo padrao (30 dias) anda com o calendario e uma data recente acabava igual a ele
+      const day = { period: "custom", customFrom: "2026-01-15", customTo: "2026-01-15" };
 
       act(() => lastAnalytics().onFilterBy(day));
-      expect(lastAnalytics().filters).toMatchObject({ date_from: "2026-11-10", date_to: "2026-11-10" });
+      expect(lastAnalytics().filters).toMatchObject({ date_from: "2026-01-15", date_to: "2026-01-15" });
       expect((screen.getByLabelText("Periodo") as HTMLSelectElement).value).toBe("custom");
 
       act(() => lastAnalytics().onFilterBy(day));
       expect((screen.getByLabelText("Periodo") as HTMLSelectElement).value).toBe("30d");
-      expect(lastAnalytics().filters.date_from).not.toBe("2026-11-10");
+      expect(lastAnalytics().filters.date_from).not.toBe("2026-01-15");
     });
   });
 
