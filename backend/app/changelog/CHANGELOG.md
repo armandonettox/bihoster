@@ -12,6 +12,11 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.59.4 - 2026-12-09 - Correção: o menu dos três pontinhos volta a aparecer perto do fim da tela
+
+- **Menu dos três pontinhos:** em telas baixas, ou quando a linha da tabela ficava perto do fim da janela, o menu de ações (Enviar agora, Pausar, Editar, Excluir) abria para cima mas caía fora da tela, com altura quase zero, e parecia que o botão não fazia nada. Agora ele abre para cima no lugar certo. Vale para as Assinaturas e para os outros menus que abrem para cima.
+- Só correção de posição: nenhuma tela nova, nada muda no banco.
+
 ## 1.59.3 - 2026-12-08 - Assinaturas: o acesso dado pela assinatura agora é retirado quando ela deixa de querer
 
 - **"Dar permissão para ver" tira o que deu:** antes, o acesso só saía pelo painel de acesso do relatório. Agora a assinatura lembra a quem deu e retira o "ver o relatório" quando você desliga a opção, tira a pessoa dos destinatários ou exclui a assinatura.

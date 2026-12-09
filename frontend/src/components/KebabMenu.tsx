@@ -32,7 +32,9 @@ export default function KebabMenu({
       setFloatStyle({
         position: "fixed",
         right: window.innerWidth - rect.right,
-        ...(opensUp ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
+        // O CSS da classe define top; ao abrir para cima o top precisa voltar a auto, senao top e bottom juntos
+        // jogam a janela para fora da tela com altura quase zero
+        ...(opensUp ? { top: "auto", bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
       });
     }
     setOpen(true);
