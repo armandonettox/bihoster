@@ -121,6 +121,22 @@ describe("ReportAlertsDrawer - criar alerta", () => {
     expect(await screen.findByRole("option", { name: "Vendas / Receita" })).toBeTruthy();
   });
 
+  it("se a pagina demora demais para responder, lista as medidas do modelo", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      medidasDoModelo.mockResolvedValue([{ measure_name: "Receita", table_name: "Vendas" }]);
+      const travado = { current: { getPageMeasures: vi.fn().mockReturnValue(new Promise(() => {})) } } as never;
+      abrir({ embedRef: travado });
+      expect(await screen.findByText("Carregando visuais...")).toBeTruthy();
+
+      await vi.advanceTimersByTimeAsync(10_500);
+
+      expect(await screen.findByRole("option", { name: "Vendas / Receita" })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("sem permissao de criar, avisa e nao mostra a lista", async () => {
     abrir({ can: { create: false, edit: true, delete: true } });
 
@@ -136,8 +152,8 @@ describe("ReportAlertsDrawer - gerenciar alertas", () => {
 
     expect(await screen.findByRole("tab", { name: "Gerenciar alertas (2)" })).toBeTruthy();
     expect(screen.getByText("Selecione um alerta para modificar ou remover:")).toBeTruthy();
-    expect(botao("TOTAL DE CHAMADOS Alerta")).not.toBeNull();
-    expect(botao("Outro")).not.toBeNull();
+    expect(await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Outro" })).toBeTruthy();
     expect(screen.queryByRole("radio")).toBeNull();
   });
 

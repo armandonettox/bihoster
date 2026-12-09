@@ -12,6 +12,22 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.60.0 - 2026-12-09 - Alertas no estilo do Power BI Service: gaveta com abas e novas condições
+
+- **Gaveta de Alertas:** o botão Alertas do relatório abre uma gaveta à direita, como o Power BI Service, com as abas **Criar alerta** e **Gerenciar alertas**. Você escolhe o visual, clica em **Criar** e o alerta já fica salvo, com o nome "<visual> Alerta" e o seu e-mail como destinatário. Depois é só abrir o cartão do alerta para ajustar a regra e clicar em **Aplicar**.
+- **Regra "Alterações":** avisa quando o valor **Altera**, **Altera por**, **Aumenta em** ou **Diminui em**, em valor ou em porcentagem. A primeira checagem só guarda o valor de partida e nunca dispara; as seguintes comparam com a checagem anterior.
+- **Regra "Torna-se":** Maior que, Maior ou igual a, Menor que, Menor ou igual a, Igual a, Não é igual a e as novas **Dentro do intervalo** e **Fora do intervalo**, com Mín e Máx e a opção Incluir em cada ponta. Enquanto falta o valor aparece "Valor inválido." e o Aplicar fica desligado.
+- **No cartão de cada alerta:** renomear, exibir detalhes, pausar, excluir (com a confirmação "Isso removerá o alerta permanentemente e nenhuma outra mensagem será enviada.") e o aviso de alterações não salvas. Assunto, mensagem, intervalo de verificação e intervalo entre disparos ficam em **Mais opções**.
+- A página Alertas e o e-mail enviado passam a descrever a regra nova ("dentro do intervalo 5 a 10", "aumentou em pelo menos 10%"). O envio é só por e-mail.
+- **Fica para as próximas versões:** escolher o valor clicando no visual e guardar os filtros do relatório no alerta.
+- Nada muda para os alertas que já existem: as colunas novas são opcionais.
+
+![Aba Criar alerta com a lista de visuais (dados fictícios)](img/alerta-criar.jpg)
+
+![Regra Dentro do intervalo, com Mín e Máx (dados fictícios)](img/alerta-intervalo.jpg)
+
+![Regra Aumenta em, em porcentagem (dados fictícios)](img/alerta-aumenta-em.jpg)
+
 ## 1.59.5 - 2026-12-09 - Correção de um teste que quebrava com a data; leva junto a correção do menu da 1.59.4
 
 - **A versão 1.59.4 não foi publicada:** a verificação automática dela parou num teste da Auditoria que usava uma data fixa e passou a falhar quando o calendário chegou perto dela. A correção do menu dos três pontinhos (descrita abaixo, em 1.59.4) chega nesta versão.

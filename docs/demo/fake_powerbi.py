@@ -142,6 +142,9 @@ def render_thumbnail(report_id: str, width: int = 640, height: int = 360) -> byt
 
 # --- A API do Power BI e do Azure AD ------------------------------------------------------------------------
 
+# Medidas do modelo de mentira (tabela, medida), para a gaveta de Alertas
+MODEL_MEASURES = [("Vendas", "Total de vendas"), ("Vendas", "Margem"), ("Financeiro", "Caixa final"), ("Qualidade", "SLA cumprido")]
+
 WORKSPACES = ["Comercial", "Financeiro", "Operações", "Recursos Humanos", "Diretoria", "Marketing"]
 
 _REPORT = re.compile(r"^/v1\.0/myorg/groups/([^/]+)/reports/([^/]+)(/.*)?$")
@@ -165,8 +168,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         path = self.path.split("?")[0]
         length = int(self.headers.get("Content-Length") or 0)
-        if length:
-            self.rfile.read(length)  # corpo ignorado: so interessa responder
+        raw = self.rfile.read(length) if length else b""
         if path.endswith("/oauth2/v2.0/token"):
             return self._json({"access_token": "token-de-demonstracao", "expires_in": 3600, "token_type": "Bearer"})
         report = _REPORT.match(path)
@@ -177,7 +179,21 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"id": report.group(2), "status": "Running", "percentComplete": 0}, 202)
         if _DATASET.match(path) and path.endswith("/refreshes"):
             return self._send(202, b"{}")
+        if _DATASET.match(path) and path.endswith("/executeQueries"):
+            return self._execute_queries(raw)
         self._json({"error": {"code": "NotFound", "message": "Rota nao simulada"}}, 404)
+
+    def _execute_queries(self, raw: bytes) -> None:
+        """So as consultas que o portal faz para listar as medidas de um modelo (lista da gaveta de Alertas)."""
+        try:
+            query = json.loads(raw or b"{}")["queries"][0]["query"]
+        except (KeyError, IndexError, ValueError):
+            query = ""
+        if "INFO.VIEW.MEASURES" in query:
+            rows = [{"[Name]": name, "[Table]": table} for table, name in MODEL_MEASURES]
+            return self._json({"results": [{"tables": [{"rows": rows}]}]})
+        # Como alguns modelos de verdade: INFO.MEASURES recusado, e o portal cai para INFO.VIEW.MEASURES
+        self._json({"error": {"code": "DatasetExecuteQueriesError", "message": "Consulta nao simulada"}}, 400)
 
     def do_GET(self) -> None:
         path, _, _query = self.path.partition("?")

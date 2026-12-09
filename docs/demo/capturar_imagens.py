@@ -485,6 +485,56 @@ def shot_subscription_ia_e_acesso(page):
     page.wait_for_timeout(600)
 
 
+def _open_alerts_drawer(page):
+    page.goto(WEB + "/")
+    page.wait_for_selector(".report-icon-card")
+    page.locator(".report-icon-card").first.click()
+    page.wait_for_timeout(3000)
+    page.get_by_label("Mostrar barra superior").click()
+    page.wait_for_timeout(500)
+    page.get_by_role("button", name="Alertas").click()
+    page.wait_for_selector(".alr-tab")
+    page.wait_for_timeout(800)
+
+
+def _alert_create_tab(page):
+    page.get_by_role("tab", name="Criar alerta").click()
+    page.wait_for_function("document.querySelectorAll('#alr-visual option').length > 1")
+    page.locator("#alr-visual").select_option(index=1)
+    page.wait_for_timeout(400)
+
+
+def shot_alert_create(page):
+    _open_alerts_drawer(page)
+    _alert_create_tab(page)
+
+
+def shot_alert_manage(page):
+    _open_alerts_drawer(page)
+    _alert_create_tab(page)
+    page.get_by_role("button", name="Criar", exact=True).click()
+    page.wait_for_selector(".alr-card-open")
+    page.wait_for_timeout(600)
+    page.get_by_role("radio", name="Torna-se").check()
+    page.get_by_label("Condição").select_option("between")
+    page.get_by_label("Mín").fill("100000")
+    page.get_by_label("Máx").fill("500000")
+    page.wait_for_timeout(600)
+
+
+def shot_alert_change(page):
+    _open_alerts_drawer(page)
+    _alert_create_tab(page)
+    page.get_by_role("button", name="Criar", exact=True).click()
+    page.wait_for_selector(".alr-card-open")
+    page.wait_for_timeout(600)
+    page.get_by_label("Quando", exact=True).select_option("increases_by")
+    page.get_by_label("Por", exact=True).fill("15")
+    page.get_by_role("checkbox", name="Porcentagem (%)").check()
+    page.locator(".alr-drawer .rpt-drawer-body").evaluate("el => el.scrollTop = el.scrollHeight")
+    page.wait_for_timeout(600)
+
+
 # (nome do arquivo, versao, largura e altura da tela, funcao que chega na tela)
 SHOTS = [
     ("relatorios-workspaces", "1.47.0", (1280, 720), shot_workspaces),
@@ -533,6 +583,9 @@ SHOTS = [
     ("assinatura-ia-e-acesso", "1.59.1", (1280, 900), shot_subscription_ia_e_acesso),
     ("tv-aparelhos-tela-acesa", "1.59.2", (1280, 760), shot_tv_devices),
     ("assinatura-acesso-retirado", "1.59.3", (1280, 900), shot_subscription_ia_e_acesso),
+    ("alerta-criar", "1.60.0", (1280, 760), shot_alert_create),
+    ("alerta-intervalo", "1.60.0", (1280, 900), shot_alert_manage),
+    ("alerta-aumenta-em", "1.60.0", (1280, 900), shot_alert_change),
 ]
 
 

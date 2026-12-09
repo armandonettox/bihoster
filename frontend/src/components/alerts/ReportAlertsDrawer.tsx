@@ -37,6 +37,18 @@ interface Option {
 
 const optionKey = (m: Measure) => `${m.table_name}\u0001${m.measure_name}`;
 
+/** Ler os visuais da página abre uma exportação por visual; num relatório pesado (ou que não responde) isso demora, e a lista
+ * do modelo atende no lugar. */
+const PAGE_MEASURES_TIMEOUT_MS = 10_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("tempo esgotado")), ms);
+  });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+}
+
 /** Os alertas de um relatório numa gaveta à direita, como o botão Alertas e monitoramento do Power BI Service: abas "Criar
  * alerta" e "Gerenciar alertas", o botão Criar que já grava o alerta (regra "Alterações", e-mail para você), cada alerta num
  * cartão com a regra editável e "Aplicar". O servidor confere o valor da medida e envia e-mail quando a regra é atendida. */
@@ -94,7 +106,7 @@ export default function ReportAlertsDrawer({
     let cancelled = false;
     async function loadOptions() {
       try {
-        const page = embedRef.current ? await embedRef.current.getPageMeasures() : [];
+        const page = embedRef.current ? await withTimeout(embedRef.current.getPageMeasures(), PAGE_MEASURES_TIMEOUT_MS) : [];
         if (cancelled) return;
         const seen = new Set<string>();
         const fromPage: Option[] = [];
