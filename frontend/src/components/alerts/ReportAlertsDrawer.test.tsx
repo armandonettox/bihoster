@@ -151,7 +151,7 @@ describe("ReportAlertsDrawer - gerenciar alertas", () => {
     abrir();
 
     expect(await screen.findByRole("tab", { name: "Gerenciar alertas (2)" })).toBeTruthy();
-    expect(screen.getByText("Selecione um alerta para modificar ou remover:")).toBeTruthy();
+    expect(await screen.findByText("Selecione um alerta para modificar ou remover:")).toBeTruthy();
     expect(await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" })).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Outro" })).toBeTruthy();
     expect(screen.queryByRole("radio")).toBeNull();
