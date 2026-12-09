@@ -9,7 +9,8 @@ from app.core.database import get_db
 from app.core.access_deps import DENIED_WORKSPACE, require_global_permission, require_report_permission
 from app.core.access_engine import can_in_workspace
 from app.core.access_ownership import can_act, can_in_report, require_can_act
-from app.models.alert import ALERT_CONDITIONS, ReportAlert
+from app.core.alert_rules import normalize_rule, rule_error
+from app.models.alert import ReportAlert
 from app.models.report import Report
 from app.models.user import User
 from app.models.workspace import Workspace
@@ -56,6 +57,10 @@ def _out(db: Session, alert: ReportAlert, viewer: User | None = None) -> AlertOu
         table_name=alert.table_name,
         condition=alert.condition,
         threshold=alert.threshold,
+        threshold_max=alert.threshold_max,
+        include_min=alert.include_min is not False,
+        include_max=alert.include_max is not False,
+        value_is_percent=bool(alert.value_is_percent),
         recipients=alert.recipients,
         subject=alert.subject,
         message=alert.message,
@@ -129,6 +134,7 @@ def create_alert(
     report = embed_router._get_report_or_404(db, workspace_id, report_id)
     if db.query(ReportAlert).filter(ReportAlert.report_id == report.id).count() >= MAX_PER_REPORT:
         raise HTTPException(status_code=400, detail=f"Cada relatorio pode ter no maximo {MAX_PER_REPORT} alertas.")
+    threshold, threshold_max, percent = normalize_rule(data.condition, data.threshold, data.threshold_max, data.value_is_percent)
     alert = ReportAlert(
         report_id=report.id,
         created_by_id=current_user.id,
@@ -137,7 +143,11 @@ def create_alert(
         measure_name=data.measure_name,
         table_name=data.table_name or None,
         condition=data.condition,
-        threshold=data.threshold,
+        threshold=threshold,
+        threshold_max=threshold_max,
+        include_min=data.include_min,
+        include_max=data.include_max,
+        value_is_percent=percent,
         subject=data.subject,
         message=data.message,
         check_interval_minutes=data.check_interval_minutes,
@@ -154,6 +164,23 @@ def create_alert(
     return _out(db, alert, current_user)
 
 
+def _apply_rule_changes(alert: ReportAlert, changes: dict) -> None:
+    """Confere a regra que fica depois da edicao (o que veio misturado com o que ja estava gravado) e normaliza os campos
+    que a condicao nao usa. Mexe em `changes` para o laco de gravacao so setar o que sobrou."""
+    rule_fields = ("condition", "threshold", "threshold_max", "value_is_percent")
+    if not any(f in changes for f in rule_fields):
+        return
+    condition = changes.get("condition") or alert.condition
+    threshold = changes["threshold"] if "threshold" in changes else alert.threshold
+    threshold_max = changes["threshold_max"] if "threshold_max" in changes else alert.threshold_max
+    percent = changes["value_is_percent"] if "value_is_percent" in changes else alert.value_is_percent
+    error = rule_error(condition, threshold, threshold_max, bool(percent))
+    if error:
+        raise HTTPException(status_code=422, detail=error)
+    threshold, threshold_max, percent = normalize_rule(condition, threshold, threshold_max, percent)
+    changes.update(condition=condition, threshold=threshold, threshold_max=threshold_max, value_is_percent=percent)
+
+
 @router.put("/alerts/{alert_id}", response_model=AlertOut)
 def update_alert(
     workspace_id: int,
@@ -165,6 +192,7 @@ def update_alert(
     alert = _get_alert(db, workspace_id, alert_id, current_user, "alerta.editar")
     require_can_act(db, current_user, workspace_id, alert.created_by_id, "alerta.editar", "Voce so edita os alertas que voce criou.", db.get(Report, alert.report_id))
     changes = data.model_dump(exclude_unset=True)
+    _apply_rule_changes(alert, changes)
     if "recipients" in changes:
         alert.recipients = changes.pop("recipients")
     for field, value in changes.items():

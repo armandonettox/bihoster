@@ -1,10 +1,8 @@
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
-from app.models.alert import ALERT_CONDITIONS
-
-_VALID_CONDITIONS = set(ALERT_CONDITIONS)
+from app.core.alert_rules import rule_error
 
 
 class AlertCreate(BaseModel):
@@ -12,7 +10,12 @@ class AlertCreate(BaseModel):
     measure_name: str = Field(min_length=1, max_length=200)
     table_name: Optional[str] = Field(default=None, max_length=200)
     condition: str
-    threshold: float
+    # Em "Alteracoes" sem valor (qualquer mudanca) pode ficar de fora
+    threshold: Optional[float] = None
+    threshold_max: Optional[float] = None
+    include_min: Optional[bool] = None
+    include_max: Optional[bool] = None
+    value_is_percent: Optional[bool] = None
     recipients: list[str] = Field(min_length=1)
     subject: Optional[str] = Field(default=None, max_length=150)
     message: Optional[str] = Field(default=None, max_length=1000)
@@ -20,9 +23,12 @@ class AlertCreate(BaseModel):
     cooldown_hours: int = Field(default=24, ge=1, le=720)
     enabled: bool = True
 
-    def model_post_init(self, __context) -> None:
-        if self.condition not in _VALID_CONDITIONS:
-            raise ValueError(f"Condicao invalida: {self.condition!r}. Use um de: {', '.join(sorted(_VALID_CONDITIONS))}")
+    @model_validator(mode="after")
+    def _check_rule(self):
+        error = rule_error(self.condition, self.threshold, self.threshold_max, bool(self.value_is_percent))
+        if error:
+            raise ValueError(error)
+        return self
 
 
 class AlertUpdate(BaseModel):
@@ -31,16 +37,17 @@ class AlertUpdate(BaseModel):
     table_name: Optional[str] = Field(default=None, max_length=200)
     condition: Optional[str] = None
     threshold: Optional[float] = None
+    threshold_max: Optional[float] = None
+    include_min: Optional[bool] = None
+    include_max: Optional[bool] = None
+    value_is_percent: Optional[bool] = None
     recipients: Optional[list[str]] = None
     subject: Optional[str] = Field(default=None, max_length=150)
     message: Optional[str] = Field(default=None, max_length=1000)
     check_interval_minutes: Optional[int] = Field(default=None, ge=5, le=1440)
     cooldown_hours: Optional[int] = Field(default=None, ge=1, le=720)
     enabled: Optional[bool] = None
-
-    def model_post_init(self, __context) -> None:
-        if self.condition is not None and self.condition not in _VALID_CONDITIONS:
-            raise ValueError(f"Condicao invalida: {self.condition!r}.")
+    # A regra completa (condicao mais valores) e conferida na rota, junto com o que ja estava gravado
 
 
 class AlertOut(BaseModel):
@@ -59,6 +66,10 @@ class AlertOut(BaseModel):
     table_name: Optional[str]
     condition: str
     threshold: float
+    threshold_max: Optional[float] = None
+    include_min: bool = True
+    include_max: bool = True
+    value_is_percent: bool = False
     recipients: list[str]
     subject: Optional[str]
     message: Optional[str]

@@ -4,7 +4,14 @@ from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, St
 
 from app.core.database import Base
 
-ALERT_CONDITIONS = (">", "<", ">=", "<=", "=", "!=")
+COMPARISON_CONDITIONS = (">", "<", ">=", "<=", "=", "!=")
+# Faixa de valores: usa threshold como minimo e threshold_max como maximo
+RANGE_CONDITIONS = ("between", "outside")
+# Mudanca em relacao a checagem anterior: "changes" dispara em qualquer mudanca; as outras usam threshold como o "Por"
+# (em valor ou, com value_is_percent, em porcentagem)
+CHANGE_CONDITIONS = ("changes", "changes_by", "increases_by", "decreases_by")
+CHANGE_BY_CONDITIONS = ("changes_by", "increases_by", "decreases_by")
+ALERT_CONDITIONS = COMPARISON_CONDITIONS + RANGE_CONDITIONS + CHANGE_CONDITIONS
 
 
 class ReportAlert(Base):
@@ -22,9 +29,14 @@ class ReportAlert(Base):
     # Medida monitorada: table_name pode ser None para medidas sem tabela explicita
     measure_name = Column(String, nullable=False)
     table_name = Column(String, nullable=True)
-    # Condicao: ">", "<", ">=", "<=", "=", "!="
+    # Condicao: ver ALERT_CONDITIONS (operadores, faixa e mudanca)
     condition = Column(String, nullable=False)
     threshold = Column(Float, nullable=False)
+    # Colunas da v1.60.0, todas nulas: maximo da faixa, se os extremos entram (nulo = entram) e se o "Por" e porcentagem
+    threshold_max = Column(Float, nullable=True)
+    include_min = Column(Boolean, nullable=True)
+    include_max = Column(Boolean, nullable=True)
+    value_is_percent = Column(Boolean, nullable=True)
 
     recipients_json = Column(Text, nullable=True)
     subject = Column(String, nullable=True)

@@ -11,12 +11,11 @@ mais antigo que check_interval_minutes):
 Nunca dispara duas vezes dentro do cooldown -- mesmo que o valor continue acima do limite."""
 
 import logging
-import operator
 import threading
 from datetime import datetime, timezone
 from typing import Callable, Optional
 
-from app.core import powerbi
+from app.core import alert_rules, powerbi
 from app.core.audit import log_action
 from app.core.config import settings
 from app.core.database import SessionLocal
@@ -33,16 +32,6 @@ TICK_SECONDS = 60
 _stop = threading.Event()
 _thread: Optional[threading.Thread] = None
 
-_OPS: dict[str, Callable] = {
-    ">": operator.gt,
-    "<": operator.lt,
-    ">=": operator.ge,
-    "<=": operator.le,
-    "=": operator.eq,
-    "!=": operator.ne,
-}
-
-
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -51,9 +40,18 @@ def _utc(value: datetime) -> datetime:
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
-def _condition_met(value: float, condition: str, threshold: float) -> bool:
-    op = _OPS.get(condition)
-    return bool(op and op(value, threshold))
+def _condition_met(value: float, alert: ReportAlert, previous: Optional[float]) -> bool:
+    """Avalia a regra do alerta (operador, faixa ou mudanca) contra o valor atual e o da checagem anterior."""
+    return alert_rules.condition_met(
+        value,
+        alert.condition,
+        alert.threshold,
+        previous=previous,
+        threshold_max=alert.threshold_max,
+        include_min=alert.include_min is not False,
+        include_max=alert.include_max is not False,
+        percent=bool(alert.value_is_percent),
+    )
 
 
 def _cooldown_ok(alert: ReportAlert, now: datetime) -> bool:
@@ -84,10 +82,14 @@ def _send_alert_email(db, row, smtp, alert: ReportAlert, report_name: str, value
     from app.core.account_emails import site_base_url
     from app.core.email_sender import send_email
 
-    condition_label = {
-        ">": "maior que", "<": "menor que", ">=": "maior ou igual a",
-        "<=": "menor ou igual a", "=": "igual a", "!=": "diferente de",
-    }.get(alert.condition, alert.condition)
+    condition_label, limit_label = alert_rules.describe_rule(
+        alert.condition,
+        alert.threshold,
+        getattr(alert, "threshold_max", None),
+        getattr(alert, "include_min", None) is not False,
+        getattr(alert, "include_max", None) is not False,
+        bool(getattr(alert, "value_is_percent", None)),
+    )
 
     brand = email_templates.brand_from_settings(row, site_base_url(row))
     values = {
@@ -96,7 +98,7 @@ def _send_alert_email(db, row, smtp, alert: ReportAlert, report_name: str, value
         "medida": alert.measure_name,
         "valor": f"{value:g}",
         "condicao": condition_label,
-        "limite": f"{alert.threshold:g}",
+        "limite": limit_label,
         "mensagem": alert.message or "",
         "criador": alert.created_by_name or "um usuario",
     }
@@ -169,14 +171,20 @@ def check_alert(alert_id: int, session_factory: Callable = SessionLocal) -> None
             db.commit()
             return
 
+        # O valor da checagem anterior e o ponto de comparacao das regras de mudanca; a primeira checagem so o grava
+        previous = alert.last_value
         alert.last_checked_at = now
         alert.last_value = value
-        triggered = _condition_met(value, alert.condition, alert.threshold)
+        triggered = _condition_met(value, alert, previous)
 
         if triggered and _cooldown_ok(alert, now):
+            condition_text, limit_text = alert_rules.describe_rule(
+                alert.condition, alert.threshold, alert.threshold_max,
+                alert.include_min is not False, alert.include_max is not False, bool(alert.value_is_percent),
+            )
             alert.last_triggered_at = now
             alert.last_status = "triggered"
-            alert.last_message = f"Valor {value:g} satisfaz {alert.condition} {alert.threshold:g}."[:300]
+            alert.last_message = f"Valor {value:g} ({condition_text} {limit_text})."[:300]
             db.commit()
 
             if smtp and alert.recipients:
@@ -189,7 +197,7 @@ def check_alert(alert_id: int, session_factory: Callable = SessionLocal) -> None
 
             log_action(db, action="alert_triggered", entity="alert", user_id=None,
                        workspace_id=report.collection_id, entity_id=str(alert_id),
-                       details=f"medida={alert.measure_name}, valor={value:g}, condicao={alert.condition} {alert.threshold:g}")
+                       details=f"medida={alert.measure_name}, valor={value:g}, condicao={alert.condition} {limit_text}")
         else:
             alert.last_status = "ok"
             alert.last_message = None
