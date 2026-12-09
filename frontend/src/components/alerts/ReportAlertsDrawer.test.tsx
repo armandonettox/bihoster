@@ -1,0 +1,348 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as accessApi from "../../api/accessPanel";
+import * as api from "../../api/alerts";
+import type { Alert } from "../../api/alerts";
+import { ToastProvider } from "../../context/ToastContext";
+import { makeReport } from "../../test-fixtures";
+import ReportAlertsDrawer from "./ReportAlertsDrawer";
+
+vi.mock("../../api/alerts");
+vi.mock("../../api/accessPanel", () => ({ searchSubjects: vi.fn() }));
+vi.mock("../../context/AuthContext", () => ({ useAuth: () => ({ user: { id: 1, name: "Eu", email: "Eu@Empresa.com" } }) }));
+
+const listar = vi.mocked(api.listReportAlerts);
+const criar = vi.mocked(api.createAlert);
+const atualizar = vi.mocked(api.updateAlert);
+const excluir = vi.mocked(api.deleteAlert);
+const medidasDoModelo = vi.mocked(api.listReportMeasures);
+const RELATORIO = makeReport(34, { name: "Vendas Mensal" });
+const CHAVE_TOTAL = "Chamados\u0001Total";
+
+function alerta(extra: Partial<Alert> = {}): Alert {
+  return {
+    id: 5,
+    report_id: 34,
+    report_name: "Vendas Mensal",
+    collection_id: 3,
+    collection_name: "Comercial",
+    created_by_name: "Armando",
+    name: "TOTAL DE CHAMADOS Alerta",
+    measure_name: "Total",
+    table_name: "Chamados",
+    condition: "changes",
+    threshold: 0,
+    recipients: ["eu@empresa.com"],
+    subject: null,
+    message: null,
+    check_interval_minutes: 60,
+    cooldown_hours: 24,
+    enabled: true,
+    last_checked_at: null,
+    last_triggered_at: null,
+    last_value: null,
+    last_status: null,
+    last_message: null,
+    created_at: "2026-12-09T10:00:00Z",
+    ...extra,
+  };
+}
+
+function embed(medidas: { table_name: string; measure_name: string; visual_title: string }[]) {
+  return { current: { getPageMeasures: vi.fn().mockResolvedValue(medidas) } } as never;
+}
+
+const VISUAIS = [
+  { table_name: "Chamados", measure_name: "Total", visual_title: "TOTAL DE CHAMADOS" },
+  { table_name: "Chamados", measure_name: "Total", visual_title: "TOTAL DE CHAMADOS" },
+  { table_name: "Chamados", measure_name: "Media", visual_title: "" },
+];
+
+function abrir(props: Partial<React.ComponentProps<typeof ReportAlertsDrawer>> = {}) {
+  const onClose = vi.fn();
+  render(
+    <ToastProvider>
+      <ReportAlertsDrawer report={RELATORIO} workspaceId={3} embedRef={embed(VISUAIS)} onClose={onClose} {...props} />
+    </ToastProvider>,
+  );
+  return onClose;
+}
+
+const botao = (nome: string | RegExp) => screen.queryByRole("button", { name: nome });
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  listar.mockResolvedValue([]);
+  medidasDoModelo.mockResolvedValue([]);
+  vi.mocked(accessApi.searchSubjects).mockResolvedValue([]);
+});
+
+describe("ReportAlertsDrawer - criar alerta", () => {
+  it("sem alertas abre em Criar alerta, com a lista de visuais sem repeticao", async () => {
+    abrir();
+
+    const select = await screen.findByLabelText("Selecione um visual");
+    await waitFor(() => expect(within(select).getAllByRole("option").length).toBe(3));
+    expect(screen.getByRole("tab", { name: "Criar alerta" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("option", { name: "TOTAL DE CHAMADOS (Total)" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Media" })).toBeTruthy();
+  });
+
+  it("escolher o visual mostra Criar, que ja grava o alerta em Alteracoes para quem criou", async () => {
+    criar.mockResolvedValue(alerta({ id: 9 }));
+    listar.mockResolvedValueOnce([]).mockResolvedValue([alerta({ id: 9 })]);
+    abrir();
+    const select = await screen.findByLabelText("Selecione um visual");
+    await waitFor(() => expect(within(select).getAllByRole("option").length).toBe(3));
+
+    expect(botao("Criar")).toBeNull();
+    fireEvent.change(select, { target: { value: CHAVE_TOTAL } });
+    expect(screen.getByText("Criar um alerta para:")).toBeTruthy();
+    fireEvent.click(botao("Criar")!);
+
+    await waitFor(() => expect(criar).toHaveBeenCalledTimes(1));
+    expect(criar).toHaveBeenCalledWith(3, 34, {
+      name: "TOTAL DE CHAMADOS Alerta",
+      measure_name: "Total",
+      table_name: "Chamados",
+      condition: "changes",
+      threshold: null,
+      recipients: ["eu@empresa.com"],
+    });
+    // Vai para Gerenciar alertas com o alerta novo aberto
+    expect(await screen.findByRole("tab", { name: /Gerenciar alertas \(1\)/ })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /Alterações/ })).toBeTruthy();
+  });
+
+  it("sem visual na pagina, lista as medidas do modelo", async () => {
+    medidasDoModelo.mockResolvedValue([{ measure_name: "Receita", table_name: "Vendas" }]);
+    abrir({ embedRef: embed([]) });
+
+    expect(await screen.findByRole("option", { name: "Vendas / Receita" })).toBeTruthy();
+  });
+
+  it("sem permissao de criar, avisa e nao mostra a lista", async () => {
+    abrir({ can: { create: false, edit: true, delete: true } });
+
+    expect(await screen.findByText(/Você não tem permissão para criar alertas/)).toBeTruthy();
+    expect(screen.queryByLabelText("Selecione um visual")).toBeNull();
+  });
+});
+
+describe("ReportAlertsDrawer - gerenciar alertas", () => {
+  it("com alertas abre em Gerenciar, com o contador e o cartao de cada alerta", async () => {
+    listar.mockResolvedValue([alerta(), alerta({ id: 6, name: "Outro" })]);
+    abrir();
+
+    expect(await screen.findByRole("tab", { name: "Gerenciar alertas (2)" })).toBeTruthy();
+    expect(screen.getByText("Selecione um alerta para modificar ou remover:")).toBeTruthy();
+    expect(botao("TOTAL DE CHAMADOS Alerta")).not.toBeNull();
+    expect(botao("Outro")).not.toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
+  });
+
+  it("abrir o cartao mostra Alteracoes e Torna-se, e o bloco de notificacao por e-mail", async () => {
+    listar.mockResolvedValue([alerta()]);
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" }));
+
+    expect((screen.getByRole("radio", { name: /Alterações/ }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByRole("radio", { name: /Torna-se/ })).toBeTruthy();
+    expect(screen.getByText("Enviar notificação")).toBeTruthy();
+    expect((screen.getByLabelText("Por meio de") as HTMLSelectElement).value).toBe("email");
+    expect(screen.getByText("eu@empresa.com")).toBeTruthy();
+    expect((botao("Aplicar") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("Torna-se pede a condicao e o valor, com Valor invalido ate digitar", async () => {
+    listar.mockResolvedValue([alerta()]);
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" }));
+    fireEvent.click(screen.getByRole("radio", { name: /Torna-se/ }));
+
+    const condicao = screen.getByLabelText("Condição");
+    expect(within(condicao).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Maior que",
+      "Maior ou igual a",
+      "Menor que",
+      "Menor ou igual a",
+      "Igual a",
+      "Não é igual a",
+      "Dentro do intervalo",
+      "Fora do intervalo",
+    ]);
+    expect(screen.getByText("Valor inválido.")).toBeTruthy();
+    expect((botao("Aplicar") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("Contém erros")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Valor"), { target: { value: "500" } });
+    expect((botao("Aplicar") as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByText("Alterações não salvas")).toBeTruthy();
+
+    atualizar.mockResolvedValue(alerta());
+    fireEvent.click(botao("Aplicar")!);
+    await waitFor(() => expect(atualizar).toHaveBeenCalledTimes(1));
+    expect(atualizar).toHaveBeenCalledWith(3, 5, expect.objectContaining({ condition: ">", threshold: 500, threshold_max: null, value_is_percent: false }));
+  });
+
+  it("Dentro do intervalo mostra Min e Max, cada um com Incluir", async () => {
+    listar.mockResolvedValue([alerta()]);
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" }));
+    fireEvent.click(screen.getByRole("radio", { name: /Torna-se/ }));
+    fireEvent.change(screen.getByLabelText("Condição"), { target: { value: "between" } });
+
+    expect(screen.getByLabelText("Mín")).toBeTruthy();
+    expect(screen.getByLabelText("Máx")).toBeTruthy();
+    expect(screen.getAllByRole("checkbox", { name: "Incluir" })).toHaveLength(2);
+
+    fireEvent.change(screen.getByLabelText("Mín"), { target: { value: "5" } });
+    fireEvent.change(screen.getByLabelText("Máx"), { target: { value: "2" } });
+    expect(screen.getByText("O mínimo não pode ser maior que o máximo.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Máx"), { target: { value: "10" } });
+    fireEvent.click(screen.getAllByRole("checkbox", { name: "Incluir" })[1]);
+
+    atualizar.mockResolvedValue(alerta());
+    fireEvent.click(botao("Aplicar")!);
+    await waitFor(() => expect(atualizar).toHaveBeenCalledTimes(1));
+    expect(atualizar).toHaveBeenCalledWith(
+      3,
+      5,
+      expect.objectContaining({ condition: "between", threshold: 5, threshold_max: 10, include_min: true, include_max: false }),
+    );
+  });
+
+  it("Aumenta em pede o valor e a caixa de porcentagem", async () => {
+    listar.mockResolvedValue([alerta()]);
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" }));
+
+    const quando = screen.getByLabelText("Quando");
+    expect(within(quando).getAllByRole("option").map((o) => o.textContent)).toEqual(["Alterações", "Altera por", "Aumenta em", "Diminui em"]);
+    expect(screen.queryByLabelText("Por")).toBeNull();
+    fireEvent.change(quando, { target: { value: "increases_by" } });
+    fireEvent.change(screen.getByLabelText("Por"), { target: { value: "15" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Porcentagem (%)" }));
+
+    atualizar.mockResolvedValue(alerta());
+    fireEvent.click(botao("Aplicar")!);
+    await waitFor(() => expect(atualizar).toHaveBeenCalledTimes(1));
+    expect(atualizar).toHaveBeenCalledWith(3, 5, expect.objectContaining({ condition: "increases_by", threshold: 15, value_is_percent: true }));
+  });
+
+  it("Mais opcoes guarda assunto, mensagem, intervalo e intervalo entre disparos", async () => {
+    listar.mockResolvedValue([alerta()]);
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" }));
+
+    expect(screen.queryByLabelText("Assunto do e-mail")).toBeNull();
+    fireEvent.click(document.querySelector(".sub-more-toggle") as HTMLElement);
+    expect((screen.getByLabelText("Verificar a cada (minutos)") as HTMLInputElement).value).toBe("60");
+    expect((screen.getByLabelText("Intervalo entre disparos (horas)") as HTMLInputElement).value).toBe("24");
+    fireEvent.change(screen.getByLabelText("Assunto do e-mail"), { target: { value: "Mudou" } });
+
+    atualizar.mockResolvedValue(alerta());
+    fireEvent.click(botao("Aplicar")!);
+    await waitFor(() => expect(atualizar).toHaveBeenCalledWith(3, 5, expect.objectContaining({ subject: "Mudou" })));
+  });
+});
+
+describe("ReportAlertsDrawer - excluir, pausar e detalhes", () => {
+  it("excluir pede a confirmacao do Power BI e so exclui ao confirmar", async () => {
+    listar.mockResolvedValue([alerta()]);
+    excluir.mockResolvedValue(undefined);
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Excluir TOTAL DE CHAMADOS Alerta" }));
+
+    expect(screen.getByText("Isso removerá o alerta permanentemente e nenhuma outra mensagem será enviada.")).toBeTruthy();
+    expect(excluir).not.toHaveBeenCalled();
+    fireEvent.click(botao("Confirmar")!);
+
+    await waitFor(() => expect(excluir).toHaveBeenCalledWith(3, 5));
+  });
+
+  it("o interruptor pausa o alerta", async () => {
+    listar.mockResolvedValue([alerta()]);
+    atualizar.mockResolvedValue(alerta({ enabled: false }));
+    abrir();
+    fireEvent.click(await screen.findByRole("switch", { name: "Pausar TOTAL DE CHAMADOS Alerta" }));
+
+    await waitFor(() => expect(atualizar).toHaveBeenCalledWith(3, 5, { enabled: false }));
+  });
+
+  it("Renomear alerta grava o nome novo", async () => {
+    listar.mockResolvedValue([alerta()]);
+    atualizar.mockResolvedValue(alerta({ name: "Meta" }));
+    abrir();
+    await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" });
+    fireEvent.click(screen.getByRole("button", { name: "Mais opções" }));
+    fireEvent.click(screen.getByRole("button", { name: "Renomear alerta" }));
+    const campo = screen.getByLabelText("Nome do alerta");
+    fireEvent.change(campo, { target: { value: "Meta" } });
+    fireEvent.keyDown(campo, { key: "Enter" });
+
+    await waitFor(() => expect(atualizar).toHaveBeenCalledWith(3, 5, { name: "Meta" }));
+  });
+
+  it("Exibir detalhes mostra a regra, os destinatarios e o ultimo valor", async () => {
+    listar.mockResolvedValue([alerta({ condition: ">", threshold: 500, last_value: 612, last_status: "triggered", last_checked_at: "2026-12-09T12:00:00Z" })]);
+    abrir();
+    await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" });
+    fireEvent.click(screen.getByRole("button", { name: "Mais opções" }));
+    fireEvent.click(screen.getByRole("button", { name: "Exibir detalhes" }));
+
+    expect(await screen.findByText("O valor torna-se maior que 500")).toBeTruthy();
+    expect(screen.getByText("eu@empresa.com")).toBeTruthy();
+    expect(screen.getByText(/612/)).toBeTruthy();
+    fireEvent.click(botao("Concluído")!);
+    expect(screen.queryByText("O valor torna-se maior que 500")).toBeNull();
+  });
+});
+
+describe("ReportAlertsDrawer - o que cada alerta permite a quem olha", () => {
+  it("sem permissao de excluir nao mostra a lixeira", async () => {
+    listar.mockResolvedValue([alerta()]);
+    abrir({ can: { create: true, edit: true, delete: false } });
+    await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" });
+
+    expect(botao(/^Excluir/)).toBeNull();
+  });
+
+  it("alerta de outra pessoa, sem as permissoes de outras, abre so para leitura", async () => {
+    listar.mockResolvedValue([alerta({ can_edit: false, can_delete: false })]);
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" }));
+
+    expect(screen.getByText("Você não tem permissão para alterar este alerta.")).toBeTruthy();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(botao(/^Excluir/)).toBeNull();
+    expect((screen.getByRole("switch") as HTMLInputElement).disabled).toBe(true);
+  });
+});
+
+describe("ReportAlertsDrawer - alteracoes nao salvas", () => {
+  it("fechar com alteracao pendente pergunta antes de descartar", async () => {
+    listar.mockResolvedValue([alerta()]);
+    const onClose = abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" }));
+    fireEvent.click(screen.getByRole("radio", { name: /Torna-se/ }));
+    fireEvent.change(screen.getByLabelText("Valor"), { target: { value: "5" } });
+
+    fireEvent.click(botao("Fechar")!);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText(/alterações não salvas neste alerta/)).toBeTruthy();
+    fireEvent.click(botao("Descartar")!);
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("fechar sem alteracao fecha direto", async () => {
+    listar.mockResolvedValue([alerta()]);
+    const onClose = abrir();
+    await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" });
+
+    fireEvent.click(botao("Fechar")!);
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

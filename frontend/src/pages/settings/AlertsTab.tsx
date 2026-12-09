@@ -12,13 +12,10 @@ import TablePagination from "../../components/TablePagination";
 import { usePagination } from "../../hooks/usePagination";
 import { useBranding } from "../../context/BrandingContext";
 import { formatDateTime } from "../../utils/datetime";
+import { alertTitle, describeAlert } from "../../utils/alertDraft";
 import { formatPersonName } from "../../utils/personName";
 
-const STATUS_LABELS: Record<string, string> = { ok: "Disparado", error: "Erro", skipped: "Aguardando" };
-
-function alertTitle(a: Alert) {
-  return a.name || `${a.measure_name} ${a.condition} ${a.threshold}`;
-}
+const STATUS_LABELS: Record<string, string> = { ok: "Sem disparo", triggered: "Disparado", error: "Erro", skipped: "Aguardando" };
 
 /** Modulo Alertas: todos os alertas do sistema, com criar, editar, pausar e excluir. A visao e do portal todo, mas
  * cada acao segue as permissoes da colecao (o servidor confere de novo). */
@@ -241,7 +238,7 @@ export default function AlertsTab() {
                   <td>{a.report_name}</td>
                   <td>{alertTitle(a)}</td>
                   <td style={{ fontSize: 13, color: "var(--color-text-muted)" }}>
-                    {a.measure_name} {a.condition} {a.threshold}
+                    {a.measure_name}: {describeAlert(a)}
                   </td>
                   <td>{a.last_value ?? "--"}</td>
                   <td style={{ fontSize: 13, whiteSpace: "nowrap", color: "var(--color-text-muted)" }}>

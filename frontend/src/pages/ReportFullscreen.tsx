@@ -8,7 +8,7 @@ import ChatPanelToggle from "../components/ChatPanelToggle";
 import FullscreenHeader from "../components/FullscreenHeader";
 import ExportMenu from "../components/ExportMenu";
 import ReportEmbed, { type ReportEmbedHandle } from "../components/ReportEmbed";
-import ReportAlertsModal from "../components/ReportAlertsModal";
+import ReportAlertsDrawer from "../components/alerts/ReportAlertsDrawer";
 import ReportSubscriptionsDrawer from "../components/subscriptions/ReportSubscriptionsDrawer";
 import { useAccess } from "../context/AccessContext";
 import { useChat } from "../context/ChatContext";
@@ -113,8 +113,8 @@ export default function ReportFullscreen() {
     navigate("/collection", { replace: true });
   }, [location.key, navigate, selectWorkspace, wsId]);
 
-  // Com a janela de assinaturas aberta, o Esc fecha so ela (o proprio modal cuida disso)
-  useEscapeKey(exit, !subscriptionsOpen);
+  // Com a gaveta de assinaturas ou de alertas aberta, o Esc fecha so ela (a propria gaveta cuida disso)
+  useEscapeKey(exit, !subscriptionsOpen && !alertsOpen);
 
   return (
     <div className="fullscreen-view fullscreen-view-with-chat">
@@ -180,7 +180,7 @@ export default function ReportFullscreen() {
                   type="button"
                   className="fullscreen-action"
                   onClick={() => setAlertsOpen(true)}
-                  title="Alertas: notificacao quando uma medida atingir um limite"
+                  title="Alertas: e-mail quando um valor mudar ou atingir um limite"
                 >
                   <span className="material-symbols-outlined" aria-hidden="true">
                     notifications
@@ -232,7 +232,7 @@ export default function ReportFullscreen() {
         />
       )}
       {alertsOpen && report && (
-        <ReportAlertsModal
+        <ReportAlertsDrawer
           report={report}
           workspaceId={wsId}
           embedRef={embedRef}

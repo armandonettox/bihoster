@@ -1,6 +1,19 @@
 import { api } from "./client";
 
-export const ALERT_CONDITIONS = [">", "<", ">=", "<=", "=", "!="] as const;
+export const ALERT_CONDITIONS = [
+  ">",
+  "<",
+  ">=",
+  "<=",
+  "=",
+  "!=",
+  "between",
+  "outside",
+  "changes",
+  "changes_by",
+  "increases_by",
+  "decreases_by",
+] as const;
 export type AlertCondition = (typeof ALERT_CONDITIONS)[number];
 
 export const CONDITION_LABELS: Record<AlertCondition, string> = {
@@ -10,6 +23,12 @@ export const CONDITION_LABELS: Record<AlertCondition, string> = {
   "<=": "menor ou igual a",
   "=": "igual a",
   "!=": "diferente de",
+  between: "dentro do intervalo",
+  outside: "fora do intervalo",
+  changes: "alterações",
+  changes_by: "altera por",
+  increases_by: "aumenta em",
+  decreases_by: "diminui em",
 };
 
 export interface Measure {
@@ -33,6 +52,12 @@ export interface Alert {
   table_name: string | null;
   condition: AlertCondition;
   threshold: number;
+  /** Maximo da faixa ("dentro" e "fora do intervalo"); os campos abaixo vieram na v1.60.0 e podem faltar num servidor antigo */
+  threshold_max?: number | null;
+  include_min?: boolean;
+  include_max?: boolean;
+  /** O "Por" das regras de mudanca esta em porcentagem */
+  value_is_percent?: boolean;
   recipients: string[];
   subject: string | null;
   message: string | null;
@@ -52,7 +77,12 @@ export interface AlertInput {
   measure_name: string;
   table_name?: string | null;
   condition: AlertCondition;
-  threshold: number;
+  /** Em "Alterações" sem valor (qualquer mudança) pode ir vazio */
+  threshold?: number | null;
+  threshold_max?: number | null;
+  include_min?: boolean;
+  include_max?: boolean;
+  value_is_percent?: boolean;
   recipients: string[];
   subject?: string | null;
   message?: string | null;

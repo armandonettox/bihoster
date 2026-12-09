@@ -14,6 +14,8 @@ vi.mock("../../api/alerts", async (importOriginal) => ({
   deleteAlert: vi.fn(),
 }));
 vi.mock("../../context/BrandingContext", () => ({ useBranding: () => ({ settings: { timezone: "UTC" } }) }));
+vi.mock("../../context/AuthContext", () => ({ useAuth: () => ({ user: { id: 1, name: "Eu", email: "eu@empresa.com" } }) }));
+vi.mock("../../api/accessPanel", () => ({ searchSubjects: vi.fn().mockResolvedValue([]) }));
 
 const listar = vi.mocked(api.listAllAlerts);
 const relatorios = vi.mocked(api.listReportsForNewAlert);
@@ -130,7 +132,7 @@ describe("modulo Alertas", () => {
     abrirMenu("Meta batida");
     fireEvent.click(screen.getByRole("button", { name: "Editar" }));
     await screen.findByText("Editar alerta");
-    fireEvent.change(screen.getByLabelText(/Valor limite/), { target: { value: "99" } });
+    fireEvent.change(screen.getByLabelText("Valor"), { target: { value: "99" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
 
     await waitFor(() => expect(atualizar).toHaveBeenCalledTimes(1));
@@ -148,13 +150,23 @@ describe("modulo Alertas", () => {
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "34" } });
     await waitFor(() => expect(medidas).toHaveBeenCalledWith(3, 34));
     await screen.findByText("Vendas / Total");
-    fireEvent.change(screen.getByLabelText(/Destinatarios/), { target: { value: "gestor@empresa.com" } });
+    // Quem cria ja vem como destinatario; mais uma pessoa entra pelo campo "Enviar para"
+    const destinatarios = screen.getByRole("combobox", { name: "Enviar para" });
+    fireEvent.change(destinatarios, { target: { value: "gestor@empresa.com" } });
+    fireEvent.keyDown(destinatarios, { key: "Enter" });
+    fireEvent.click(screen.getByRole("radio", { name: /Torna-se/ }));
+    fireEvent.change(screen.getByLabelText("Valor"), { target: { value: "10" } });
     fireEvent.click(screen.getByRole("button", { name: "Criar alerta" }));
 
     await waitFor(() => expect(criar).toHaveBeenCalledTimes(1));
     expect(criar.mock.calls[0][0]).toBe(3);
     expect(criar.mock.calls[0][1]).toBe(34);
-    expect(criar.mock.calls[0][2]).toMatchObject({ measure_name: "Total", recipients: ["gestor@empresa.com"] });
+    expect(criar.mock.calls[0][2]).toMatchObject({
+      measure_name: "Total",
+      condition: ">",
+      threshold: 10,
+      recipients: ["eu@empresa.com", "gestor@empresa.com"],
+    });
   });
 
   it("sem como listar as medidas, deixa digitar o nome da medida", async () => {
@@ -167,11 +179,10 @@ describe("modulo Alertas", () => {
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "34" } });
     const campo = await screen.findByLabelText("Nome da medida");
     fireEvent.change(campo, { target: { value: "Faturamento" } });
-    fireEvent.change(screen.getByLabelText(/Destinatarios/), { target: { value: "gestor@empresa.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Criar alerta" }));
 
     await waitFor(() => expect(criar).toHaveBeenCalledTimes(1));
-    expect(criar.mock.calls[0][2]).toMatchObject({ measure_name: "Faturamento" });
+    expect(criar.mock.calls[0][2]).toMatchObject({ measure_name: "Faturamento", condition: "changes", recipients: ["eu@empresa.com"] });
   });
 
   it("sem relatorio onde criar, o botao Novo alerta nao aparece", async () => {
