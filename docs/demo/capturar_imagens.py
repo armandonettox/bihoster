@@ -509,6 +509,13 @@ def shot_alert_create(page):
     _alert_create_tab(page)
 
 
+def shot_alert_beside_report(page):
+    _open_alerts_drawer(page)
+    page.get_by_role("tab", name="Criar alerta").click()
+    page.wait_for_function("document.querySelectorAll('#alr-visual option').length > 1")
+    page.wait_for_timeout(400)
+
+
 def shot_alert_manage(page):
     _open_alerts_drawer(page)
     _alert_create_tab(page)
@@ -586,6 +593,7 @@ SHOTS = [
     ("alerta-criar", "1.60.0", (1280, 760), shot_alert_create),
     ("alerta-intervalo", "1.60.0", (1280, 900), shot_alert_manage),
     ("alerta-aumenta-em", "1.60.0", (1280, 900), shot_alert_change),
+    ("alerta-ao-lado-do-relatorio", "1.61.0", (1280, 760), shot_alert_beside_report),
 ]
 
 

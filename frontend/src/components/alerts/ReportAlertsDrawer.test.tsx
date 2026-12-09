@@ -48,8 +48,23 @@ function alerta(extra: Partial<Alert> = {}): Alert {
   };
 }
 
-function embed(medidas: { table_name: string; measure_name: string; visual_title: string }[]) {
-  return { current: { getPageMeasures: vi.fn().mockResolvedValue(medidas) } } as never;
+type MedidaDeVisual = { table_name: string; measure_name: string; visual_title: string };
+
+// O relatorio de mentira: guarda quem escuta o clique para o teste poder "clicar" num visual
+let clicar: (visual: { name: string; title: string }) => void = () => {};
+const medidasPorVisual = vi.fn();
+
+function embed(medidas: MedidaDeVisual[]) {
+  return {
+    current: {
+      getPageMeasures: vi.fn().mockResolvedValue(medidas),
+      getVisualMeasures: medidasPorVisual,
+      onVisualClick: vi.fn((listener: typeof clicar) => {
+        clicar = listener;
+        return () => {};
+      }),
+    },
+  } as never;
 }
 
 const VISUAIS = [
@@ -72,6 +87,7 @@ const botao = (nome: string | RegExp) => screen.queryByRole("button", { name: no
 
 beforeEach(() => {
   vi.resetAllMocks();
+  medidasPorVisual.mockResolvedValue([]);
   listar.mockResolvedValue([]);
   medidasDoModelo.mockResolvedValue([]);
   vi.mocked(accessApi.searchSubjects).mockResolvedValue([]);
@@ -114,6 +130,58 @@ describe("ReportAlertsDrawer - criar alerta", () => {
     expect(screen.getByRole("radio", { name: /Alterações/ })).toBeTruthy();
   });
 
+  it("clicar num visual do relatorio escolhe a medida dele", async () => {
+    medidasPorVisual.mockResolvedValue([{ table_name: "Chamados", measure_name: "Total", visual_title: "TOTAL DE CHAMADOS" }]);
+    abrir();
+    const select = (await screen.findByLabelText("Selecione um visual")) as HTMLSelectElement;
+    await waitFor(() => expect(within(select).getAllByRole("option").length).toBe(3));
+    expect(screen.getByText("Clique em um visual no relatório ou escolha na lista.")).toBeTruthy();
+
+    clicar({ name: "v1", title: "TOTAL DE CHAMADOS" });
+
+    expect(await screen.findByText("Visual selecionado. Clique em outro visual para alternar.")).toBeTruthy();
+    expect(medidasPorVisual).toHaveBeenCalledWith("v1");
+    expect((screen.getByLabelText("Visual selecionado") as HTMLSelectElement).value).toBe(CHAVE_TOTAL);
+    expect(screen.getByText("Criar um alerta para:")).toBeTruthy();
+  });
+
+  it("visual com mais de uma medida mostra so as medidas dele para escolher", async () => {
+    medidasPorVisual.mockResolvedValue([
+      { table_name: "Chamados", measure_name: "Total", visual_title: "Resumo" },
+      { table_name: "Chamados", measure_name: "Media", visual_title: "Resumo" },
+    ]);
+    abrir();
+    const select = await screen.findByLabelText("Selecione um visual");
+    await waitFor(() => expect(within(select).getAllByRole("option").length).toBe(3));
+
+    clicar({ name: "v2", title: "Resumo" });
+
+    expect(await screen.findByText(/mais de uma medida/)).toBeTruthy();
+    const lista = screen.getByLabelText("Visual selecionado");
+    expect(within(lista).getAllByRole("option").map((o) => o.textContent)).toEqual(["Selecione uma medida...", "Resumo (Total)", "Resumo (Media)"]);
+    expect(screen.queryByText("Criar um alerta para:")).toBeNull();
+    fireEvent.change(lista, { target: { value: CHAVE_TOTAL } });
+    expect(screen.getByText("Criar um alerta para:")).toBeTruthy();
+  });
+
+  it("visual sem valor avisa e nao seleciona nada; Cancelar limpa a escolha", async () => {
+    medidasPorVisual.mockResolvedValueOnce([]).mockResolvedValue([{ table_name: "Chamados", measure_name: "Total", visual_title: "" }]);
+    abrir();
+    const select = await screen.findByLabelText("Selecione um visual");
+    await waitFor(() => expect(within(select).getAllByRole("option").length).toBe(3));
+
+    clicar({ name: "imagem", title: "" });
+    expect(await screen.findByText("Este visual não tem um valor para acompanhar.")).toBeTruthy();
+    expect(screen.queryByText("Criar um alerta para:")).toBeNull();
+
+    clicar({ name: "v1", title: "" });
+    expect(await screen.findByText("Criar um alerta para:")).toBeTruthy();
+    expect(screen.queryByText("Este visual não tem um valor para acompanhar.")).toBeNull();
+    fireEvent.click(botao("Cancelar")!);
+    expect(screen.queryByText("Criar um alerta para:")).toBeNull();
+    expect(screen.getByText("Clique em um visual no relatório ou escolha na lista.")).toBeTruthy();
+  });
+
   it("sem visual na pagina, lista as medidas do modelo", async () => {
     medidasDoModelo.mockResolvedValue([{ measure_name: "Receita", table_name: "Vendas" }]);
     abrir({ embedRef: embed([]) });
@@ -125,7 +193,9 @@ describe("ReportAlertsDrawer - criar alerta", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       medidasDoModelo.mockResolvedValue([{ measure_name: "Receita", table_name: "Vendas" }]);
-      const travado = { current: { getPageMeasures: vi.fn().mockReturnValue(new Promise(() => {})) } } as never;
+      const travado = {
+        current: { getPageMeasures: vi.fn().mockReturnValue(new Promise(() => {})), getVisualMeasures: medidasPorVisual, onVisualClick: vi.fn(() => () => {}) },
+      } as never;
       abrir({ embedRef: travado });
       expect(await screen.findByText("Carregando visuais...")).toBeTruthy();
 

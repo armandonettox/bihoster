@@ -22,6 +22,35 @@ export interface ReportPageInfo {
   displayName: string;
 }
 
+/** O visual em que a pessoa clicou: o nome tecnico (que o Power BI usa) e o titulo, se o visual tem um */
+export interface ClickedVisual {
+  name: string;
+  title: string;
+}
+
+/** Le so os cabecalhos (1 linha) do visual para saber que campos ele usa; "Tabela[Medida]" ou so "Medida" */
+async function readVisualMeasures(visual: pbi.VisualDescriptor): Promise<VisualMeasure[]> {
+  const result = await visual.exportData(pbi.models.ExportDataType.Summarized);
+  if (!result.data) return [];
+  const firstLine = result.data.split(String.fromCharCode(10))[0] ?? "";
+  const headers = firstLine.split(",").map((h) => h.trim().replace(/^"|"$/g, ""));
+  // Sem titulo o nome tecnico seria um codigo sem sentido: quem usa mostra a propria medida no lugar
+  const visualTitle = visual.title || "";
+  const measures: VisualMeasure[] = [];
+  for (const header of headers) {
+    if (!header) continue;
+    const match = header.match(/^(.+)\[(.+)\]$/) ?? header.match(/^\[(.+)\]$/);
+    if (match && match.length === 3) {
+      measures.push({ table_name: match[1], measure_name: match[2], visual_title: visualTitle });
+    } else if (match && match.length === 2) {
+      measures.push({ table_name: "", measure_name: match[1], visual_title: visualTitle });
+    } else {
+      measures.push({ table_name: "", measure_name: header, visual_title: visualTitle });
+    }
+  }
+  return measures;
+}
+
 export interface VisualMeasure {
   measure_name: string;
   table_name: string;
@@ -50,6 +79,10 @@ export interface ReportEmbedHandle {
   /** Baixa os dados de uma ou mais tabelas da pagina ativa (ou de todas, sem `visualNames`) no formato pedido (padrao: csv) */
   exportTableData: (visualNames?: string | string[], format?: TableExportFormat) => Promise<void>;
   getPageMeasures: () => Promise<VisualMeasure[]>;
+  /** As medidas de UM visual da pagina ativa (uma leitura so, bem mais leve que a pagina inteira); vazio se o visual nao tem valor */
+  getVisualMeasures: (visualName: string) => Promise<VisualMeasure[]>;
+  /** Avisa quando a pessoa clica num visual do relatorio; devolve a funcao que desliga o aviso */
+  onVisualClick: (listener: (visual: ClickedVisual) => void) => () => void;
   /** Nome tecnico da pagina ativa, ou null se o relatorio ainda nao carregou */
   getActivePageName: () => Promise<string | null>;
   /** Pagina ativa com os campos de cada grafico; null se o relatorio ainda nao carregou */
@@ -100,6 +133,7 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
   const effectiveWorkspaceId = workspaceId ?? currentWorkspace?.id;
   const containerRef = useRef<HTMLDivElement>(null);
   const embeddedRef = useRef<pbi.Report | null>(null);
+  const visualClickListenersRef = useRef(new Set<(visual: ClickedVisual) => void>());
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
   const loadConfigRef = useRef(loadConfig);
@@ -193,24 +227,7 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
       const measures: VisualMeasure[] = [];
       for (const visual of visuals) {
         try {
-          // Exporta so os cabecalhos (1 linha) para inferir os campos do visual
-          const result = await visual.exportData(pbi.models.ExportDataType.Summarized);
-          if (!result.data) continue;
-          const firstLine = result.data.split("\n")[0] ?? "";
-          const headers = firstLine.split(",").map((h) => h.trim().replace(/^"|"$/g, ""));
-          const visualTitle = visual.title || visual.name;
-          for (const header of headers) {
-            if (!header) continue;
-            // Formato "Tabela[Medida]" ou so "Medida"
-            const match = header.match(/^(.+)\[(.+)\]$/) ?? header.match(/^\[(.+)\]$/);
-            if (match && match.length === 3) {
-              measures.push({ table_name: match[1], measure_name: match[2], visual_title: visualTitle });
-            } else if (match && match.length === 2) {
-              measures.push({ table_name: "", measure_name: match[1], visual_title: visualTitle });
-            } else {
-              measures.push({ table_name: "", measure_name: header, visual_title: visualTitle });
-            }
-          }
+          measures.push(...(await readVisualMeasures(visual)));
         } catch {
           // Visual sem dados ou sem permissao de exportar -- ignorar
         }
@@ -223,6 +240,19 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
         seen.add(key);
         return true;
       });
+    },
+    getVisualMeasures: async (visualName: string): Promise<VisualMeasure[]> => {
+      const report = embeddedRef.current;
+      if (!report) throw new Error("Relatorio nao carregado ainda.");
+      const visuals = await (await report.getActivePage()).getVisuals();
+      const visual = visuals.find((v) => v.name === visualName);
+      return visual ? readVisualMeasures(visual) : [];
+    },
+    onVisualClick: (listener) => {
+      visualClickListenersRef.current.add(listener);
+      return () => {
+        visualClickListenersRef.current.delete(listener);
+      };
     },
     getActivePageName: async () => {
       const report = embeddedRef.current;
@@ -404,6 +434,12 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
           tablePageGenRef.current += 1;
           tableCacheRef.current = null;
           tableLoadRef.current = null;
+        });
+
+        embeddedReport.on("visualClicked", (event) => {
+          const visual = (event.detail as { visual?: { name?: string; title?: string } } | undefined)?.visual;
+          if (!visual?.name) return;
+          for (const listener of visualClickListenersRef.current) listener({ name: visual.name, title: visual.title ?? "" });
         });
 
         embeddedReport.on("rendered", () => {
