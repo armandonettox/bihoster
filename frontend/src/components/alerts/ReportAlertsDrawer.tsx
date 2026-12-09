@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { extractErrorMessage } from "../../api/client";
 import * as alertsApi from "../../api/alerts";
 import type { Alert, Measure } from "../../api/alerts";
@@ -112,32 +112,41 @@ export default function ReportAlertsDrawer({
     if (!tabChosen && items !== null && items.length > 0) setTab("manage");
   }, [items, tabChosen]);
 
+  // As medidas reais do modelo (nome e tabela): os visuais também trazem colunas, eixos e campos de texto, que não servem para alerta
+  const modelMeasures = useRef<Map<string, Measure> | null>(null);
+
+  /** Só medidas de verdade, sem repetir; sem a lista do modelo, aceita o que o visual trouxe */
+  function toOptions(found: VisualMeasure[]): Option[] {
+    const result: Option[] = [];
+    const seen = new Set<string>();
+    for (const m of found) {
+      const real = modelMeasures.current ? modelMeasures.current.get(m.measure_name) : { measure_name: m.measure_name, table_name: m.table_name };
+      if (!real) continue;
+      const option = optionFromVisual({ ...real, visual_title: m.visual_title });
+      if (seen.has(option.key)) continue;
+      seen.add(option.key);
+      result.push(option);
+    }
+    return result;
+  }
+
   // As medidas dos visuais da página aberta; sem nenhuma (página sem visuais), as medidas do modelo
   useEffect(() => {
     let cancelled = false;
     async function loadOptions() {
-      try {
-        const page = embedRef.current ? await withTimeout(embedRef.current.getPageMeasures(), PAGE_MEASURES_TIMEOUT_MS) : [];
-        if (cancelled) return;
-        const seen = new Set<string>();
-        const fromPage: Option[] = [];
-        for (const m of page) {
-          const option = optionFromVisual(m);
-          if (seen.has(option.key)) continue;
-          seen.add(option.key);
-          fromPage.push(option);
-        }
-        if (fromPage.length > 0) return setOptions(fromPage);
-      } catch {
-        // Cai para a lista do modelo logo abaixo
+      const [pageResult, modelResult] = await Promise.allSettled([
+        embedRef.current ? withTimeout(embedRef.current.getPageMeasures(), PAGE_MEASURES_TIMEOUT_MS) : Promise.resolve([] as VisualMeasure[]),
+        withTimeout(alertsApi.listReportMeasures(workspaceId, report.id), PAGE_MEASURES_TIMEOUT_MS),
+      ]);
+      if (cancelled) return;
+      const model = modelResult.status === "fulfilled" ? modelResult.value : [];
+      if (model.length > 0) modelMeasures.current = new Map(model.map((m) => [m.measure_name, m]));
+      const fromPage = pageResult.status === "fulfilled" ? toOptions(pageResult.value) : [];
+      if (fromPage.length > 0) return setOptions(fromPage);
+      if (model.length > 0) {
+        return setOptions(model.map((m) => ({ key: optionKey(m), label: m.measure_name, title: m.measure_name, measure: m })));
       }
-      try {
-        const all = await alertsApi.listReportMeasures(workspaceId, report.id);
-        if (cancelled) return;
-        setOptions(all.map((m) => ({ key: optionKey(m), label: m.table_name ? `${m.table_name} / ${m.measure_name}` : m.measure_name, title: m.measure_name, measure: m })));
-      } catch {
-        if (!cancelled) setOptionsError("Não foi possível listar os visuais e medidas deste relatório.");
-      }
+      if (modelResult.status === "rejected") setOptionsError("Não foi possível listar os visuais e medidas deste relatório.");
     }
     loadOptions().finally(() => !cancelled && setLoadingOptions(false));
     return () => {
@@ -159,14 +168,14 @@ export default function ReportAlertsDrawer({
         .getVisualMeasures(visual)
         .then((found) => {
           if (turn !== latest) return;
-          if (found.length === 0) {
+          const mapped = toOptions(found);
+          if (mapped.length === 0) {
             setCandidates(null);
             setSelectedKey("");
             setPickedByClick(false);
             setClickMessage("Este visual não tem um valor para acompanhar.");
             return;
           }
-          const mapped = found.map(optionFromVisual);
           // A medida de um visual pode não estar na lista da página (ex.: a lista veio do modelo): entra junto
           setOptions((previous) => [...previous, ...mapped.filter((m) => !previous.some((o) => o.key === m.key))]);
           setCandidates(mapped.length > 1 ? mapped : null);

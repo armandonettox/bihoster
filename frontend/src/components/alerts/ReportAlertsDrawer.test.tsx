@@ -182,11 +182,31 @@ describe("ReportAlertsDrawer - criar alerta", () => {
     expect(screen.getByText("Clique em um visual no relatório ou escolha na lista.")).toBeTruthy();
   });
 
+  it("com a lista do modelo, esconde colunas e campos que nao sao medida", async () => {
+    medidasDoModelo.mockResolvedValue([{ measure_name: "Total", table_name: "Chamados" }]);
+    medidasPorVisual.mockResolvedValue([{ table_name: "", measure_name: "Rotulo", visual_title: "Evolucao" }]);
+    abrir({
+      embedRef: embed([
+        { table_name: "", measure_name: "Total", visual_title: "" },
+        { table_name: "", measure_name: "Rotulo", visual_title: "" },
+        { table_name: "", measure_name: "atendente", visual_title: "" },
+      ]),
+    });
+
+    const select = await screen.findByLabelText("Selecione um visual");
+    await waitFor(() => expect(within(select).getAllByRole("option").length).toBe(2));
+    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["Selecione um visual...", "Total"]);
+
+    // Clicar num visual que so tem coluna nao seleciona nada
+    clicar({ name: "grafico", title: "" });
+    expect(await screen.findByText("Este visual não tem um valor para acompanhar.")).toBeTruthy();
+  });
+
   it("sem visual na pagina, lista as medidas do modelo", async () => {
     medidasDoModelo.mockResolvedValue([{ measure_name: "Receita", table_name: "Vendas" }]);
     abrir({ embedRef: embed([]) });
 
-    expect(await screen.findByRole("option", { name: "Vendas / Receita" })).toBeTruthy();
+    expect(await screen.findByRole("option", { name: "Receita" })).toBeTruthy();
   });
 
   it("se a pagina demora demais para responder, lista as medidas do modelo", async () => {
@@ -201,7 +221,7 @@ describe("ReportAlertsDrawer - criar alerta", () => {
 
       await vi.advanceTimersByTimeAsync(10_500);
 
-      expect(await screen.findByRole("option", { name: "Vendas / Receita" })).toBeTruthy();
+      expect(await screen.findByRole("option", { name: "Receita" })).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }
