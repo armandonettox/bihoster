@@ -12,6 +12,18 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.61.0 - 2026-12-09 - Alertas: escolha o visual clicando nele, com a gaveta ao lado do relatório
+
+- **Clique no visual:** com a aba **Criar alerta** aberta, clicar num cartão ou gráfico do relatório seleciona a medida dele, como no Power BI Service. A gaveta avisa "Visual selecionado. Clique em outro visual para alternar." e mostra o botão **Criar**.
+- **Gaveta ao lado do relatório:** o fundo escurecido saiu. A gaveta fica à direita, o relatório encolhe e continua clicável.
+- **Visual com mais de uma medida:** a lista mostra só as medidas dele, para você escolher uma. Visual sem valor para acompanhar (imagem, segmentação) avisa e não seleciona nada.
+- **Cancelar:** o quadro "Criar um alerta para" ganhou o botão Cancelar, que limpa a escolha.
+- **Mais leve:** o clique lê só o visual escolhido, e não a página inteira. Visual sem título passa a usar o nome da medida no nome do alerta.
+- A lista de visuais continua disponível como alternativa. Se o clique não funcionar em algum relatório, escolha pela lista.
+- **Fica para a próxima:** guardar os filtros do relatório no alerta.
+
+![Aba Criar alerta ao lado do relatório, sem fundo escurecido (dados fictícios)](img/alerta-ao-lado-do-relatorio.jpg)
+
 ## 1.60.0 - 2026-12-09 - Alertas no estilo do Power BI Service: gaveta com abas e novas condições
 
 - **Gaveta de Alertas:** o botão Alertas do relatório abre uma gaveta à direita, como o Power BI Service, com as abas **Criar alerta** e **Gerenciar alertas**. Você escolhe o visual, clica em **Criar** e o alerta já fica salvo, com o nome "<visual> Alerta" e o seu e-mail como destinatário. Depois é só abrir o cartão do alerta para ajustar a regra e clicar em **Aplicar**.
