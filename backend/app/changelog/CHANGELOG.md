@@ -12,6 +12,13 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.61.2 - 2026-12-09 - Alertas: a lista mostra só medidas, sem colunas nem campos de texto
+
+- **Lista de visuais e clique no visual:** antes a lista trazia também colunas, eixos e campos de texto do relatório (por exemplo atendente, prioridade, "Exibindo"), que não servem para alerta. Agora só entram as medidas de verdade do modelo.
+- **Gráficos:** ao clicar num gráfico, a lista oferece só as medidas dele, sem o campo do eixo ou da legenda.
+- **Visual sem medida:** clicar num visual que só tem colunas (uma segmentação, por exemplo) mostra "Este visual não tem um valor para acompanhar.".
+- Nada muda para os alertas que já existem.
+
 ## 1.61.1 - 2026-12-09 - Alertas: o nome da medida aparece no lugar do título do visual
 
 - **Lista de visuais e nome do alerta:** passam a mostrar o nome da medida (por exemplo "Contatados"), e não o título do visual. Em muitos relatórios o título é genérico ("Cartão") ou longo, e dois visuais com a mesma medida mostravam o título de só um deles, o que parecia ter escolhido o visual errado. O alerta novo se chama "<medida> Alerta".
