@@ -37,11 +37,11 @@ interface Option {
 
 const optionKey = (m: Measure) => `${m.table_name}\u0001${m.measure_name}`;
 
-/** Uma medida lida de um visual vira uma opção da lista: "Título do visual (medida)", ou só a medida se o visual não tem título */
+/** Uma medida lida de um visual vira uma opção da lista. O rótulo é o nome da medida, não o título do visual: o título costuma ser
+ * genérico ("Cartão") ou longo, e visuais diferentes com a mesma medida viram um alerta só (o Power BI também mostra a medida). */
 function optionFromVisual(m: VisualMeasure): Option {
   const measure = { measure_name: m.measure_name, table_name: m.table_name };
-  const visual = (m.visual_title || "").trim();
-  return { key: optionKey(measure), label: visual ? `${visual} (${m.measure_name})` : m.measure_name, title: visual || m.measure_name, measure };
+  return { key: optionKey(measure), label: m.measure_name, title: m.measure_name, measure };
 }
 
 /** Ler os visuais da página abre uma exportação por visual; num relatório pesado (ou que não responde) isso demora, e a lista

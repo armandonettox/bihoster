@@ -100,7 +100,7 @@ describe("ReportAlertsDrawer - criar alerta", () => {
     const select = await screen.findByLabelText("Selecione um visual");
     await waitFor(() => expect(within(select).getAllByRole("option").length).toBe(3));
     expect(screen.getByRole("tab", { name: "Criar alerta" }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByRole("option", { name: "TOTAL DE CHAMADOS (Total)" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Total" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "Media" })).toBeTruthy();
   });
 
@@ -118,7 +118,7 @@ describe("ReportAlertsDrawer - criar alerta", () => {
 
     await waitFor(() => expect(criar).toHaveBeenCalledTimes(1));
     expect(criar).toHaveBeenCalledWith(3, 34, {
-      name: "TOTAL DE CHAMADOS Alerta",
+      name: "Total Alerta",
       measure_name: "Total",
       table_name: "Chamados",
       condition: "changes",
@@ -158,7 +158,7 @@ describe("ReportAlertsDrawer - criar alerta", () => {
 
     expect(await screen.findByText(/mais de uma medida/)).toBeTruthy();
     const lista = screen.getByLabelText("Visual selecionado");
-    expect(within(lista).getAllByRole("option").map((o) => o.textContent)).toEqual(["Selecione uma medida...", "Resumo (Total)", "Resumo (Media)"]);
+    expect(within(lista).getAllByRole("option").map((o) => o.textContent)).toEqual(["Selecione uma medida...", "Total", "Media"]);
     expect(screen.queryByText("Criar um alerta para:")).toBeNull();
     fireEvent.change(lista, { target: { value: CHAVE_TOTAL } });
     expect(screen.getByText("Criar um alerta para:")).toBeTruthy();
