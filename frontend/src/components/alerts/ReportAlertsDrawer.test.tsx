@@ -140,7 +140,7 @@ describe("ReportAlertsDrawer - criar alerta", () => {
     clicar({ name: "v1", title: "TOTAL DE CHAMADOS" });
 
     expect(await screen.findByText("Visual selecionado. Clique em outro visual para alternar.")).toBeTruthy();
-    expect(medidasPorVisual).toHaveBeenCalledWith("v1");
+    expect(medidasPorVisual).toHaveBeenCalledWith({ name: "v1", title: "TOTAL DE CHAMADOS" });
     expect((screen.getByLabelText("Visual selecionado") as HTMLSelectElement).value).toBe(CHAVE_TOTAL);
     expect(screen.getByText("Criar um alerta para:")).toBeTruthy();
   });

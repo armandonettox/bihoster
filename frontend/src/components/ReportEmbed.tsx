@@ -22,7 +22,8 @@ export interface ReportPageInfo {
   displayName: string;
 }
 
-/** O visual em que a pessoa clicou: o nome tecnico (que o Power BI usa) e o titulo, se o visual tem um */
+/** O visual em que a pessoa clicou: o nome tecnico (que o Power BI usa) e o titulo, se o visual tem um.
+ * O evento do Power BI as vezes traz o nome vazio e so o titulo; por isso os dois podem faltar um de cada vez. */
 export interface ClickedVisual {
   name: string;
   title: string;
@@ -80,7 +81,7 @@ export interface ReportEmbedHandle {
   exportTableData: (visualNames?: string | string[], format?: TableExportFormat) => Promise<void>;
   getPageMeasures: () => Promise<VisualMeasure[]>;
   /** As medidas de UM visual da pagina ativa (uma leitura so, bem mais leve que a pagina inteira); vazio se o visual nao tem valor */
-  getVisualMeasures: (visualName: string) => Promise<VisualMeasure[]>;
+  getVisualMeasures: (visual: ClickedVisual) => Promise<VisualMeasure[]>;
   /** Avisa quando a pessoa clica num visual do relatorio; devolve a funcao que desliga o aviso */
   onVisualClick: (listener: (visual: ClickedVisual) => void) => () => void;
   /** Nome tecnico da pagina ativa, ou null se o relatorio ainda nao carregou */
@@ -241,11 +242,16 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
         return true;
       });
     },
-    getVisualMeasures: async (visualName: string): Promise<VisualMeasure[]> => {
+    getVisualMeasures: async (clicked: ClickedVisual): Promise<VisualMeasure[]> => {
       const report = embeddedRef.current;
       if (!report) throw new Error("Relatorio nao carregado ainda.");
       const visuals = await (await report.getActivePage()).getVisuals();
-      const visual = visuals.find((v) => v.name === visualName);
+      // Pelo nome tecnico; sem ele, pelo titulo, e so se for um unico visual (dois com o mesmo titulo nao se distinguem)
+      let visual = clicked.name ? visuals.find((v) => v.name === clicked.name) : undefined;
+      if (!visual && clicked.title) {
+        const sameTitle = visuals.filter((v) => v.title === clicked.title);
+        if (sameTitle.length === 1) visual = sameTitle[0];
+      }
       return visual ? readVisualMeasures(visual) : [];
     },
     onVisualClick: (listener) => {
@@ -438,8 +444,8 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
 
         embeddedReport.on("visualClicked", (event) => {
           const visual = (event.detail as { visual?: { name?: string; title?: string } } | undefined)?.visual;
-          if (!visual?.name) return;
-          for (const listener of visualClickListenersRef.current) listener({ name: visual.name, title: visual.title ?? "" });
+          if (!visual?.name && !visual?.title) return;
+          for (const listener of visualClickListenersRef.current) listener({ name: visual.name ?? "", title: visual.title ?? "" });
         });
 
         embeddedReport.on("rendered", () => {

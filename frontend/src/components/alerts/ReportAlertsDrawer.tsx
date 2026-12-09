@@ -156,7 +156,7 @@ export default function ReportAlertsDrawer({
       const turn = ++latest;
       setClickMessage(null);
       embed
-        .getVisualMeasures(visual.name)
+        .getVisualMeasures(visual)
         .then((found) => {
           if (turn !== latest) return;
           if (found.length === 0) {
