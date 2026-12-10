@@ -12,6 +12,12 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.62.5 - 2026-12-10 - Alertas: numeração dos visuais e destaque conferidos no relatório real
+
+- **Numeração igual à do Power BI Service:** conferido no relatório de cobrança, "cardVisual 1, 2, 3…" seguem a ordem alfabética do nome interno de cada visual (por tipo), e não a posição na tela. O portal passa a numerar do mesmo jeito.
+- **Cartões "Cartão":** o Power BI devolve "Cartão" como título de cartão que não tem título. O Power BI Service os trata como sem título (aparecem como "card 1", "cardVisual 1"…), e agora o portal também.
+- **Destaque do visual:** a API do Power BI não informa em que grupo cada visual está, e a posição de um visual dentro de um grupo vem relativa ao canto do grupo. Era essa a causa do destaque cair num canto. Quando o visual se sobrepõe a outro visual de dados (sinal de posição relativa a um grupo), o portal não desenha o destaque, em vez de desenhar no lugar errado. Visuais fora de grupos continuam destacados.
+
 ## 1.62.4 - 2026-12-10 - Alertas: mais filtros do relatório vão junto
 
 - **Datas relativas** ("últimos 7 dias", "este mês", "próximos 3 meses", em dias, semanas, meses, anos e as unidades de calendário) agora vão com o alerta. O período é recalculado pelo servidor a cada verificação, a partir de hoje, então o alerta acompanha o tempo como o relatório. A data de hoje é a do servidor (UTC no serviço do Power BI).

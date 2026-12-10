@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageDimensions, spotlightRect } from "./spotlightGeometry";
+import { pageDimensions, placementIsReliable, spotlightRect } from "./spotlightGeometry";
 
 describe("pageDimensions", () => {
   it("usa largura e altura quando vêm", () => {
@@ -43,3 +43,32 @@ describe("spotlightRect", () => {
     expect(spotlightRect(page, visual, { width: 0, height: 0 }, 0)).toBeNull();
   });
 });
+
+describe("placementIsReliable", () => {
+  const box = (name: string, type: string, x: number, y: number, width: number, height: number) => ({ name, type, layout: { x, y, width, height } });
+  // Parte do relatorio de cobranca: cartoes e grafico dentro de grupos vem com posicao relativa ao grupo
+  const pagina = [
+    box("grafico", "lineChart", 0, 0, 1000, 230),
+    box("card-a", "cardVisual", 0, 0, 329, 98),
+    box("card-b", "cardVisual", 671, 108, 329, 98),
+    box("barras", "lineClusteredColumnComboChart", 256, 791, 1000, 279),
+    box("fundo", "shape", 0, 0, 1000, 214),
+    box("titulo", "textbox", 256, 752, 1000, 36),
+  ];
+  const alvo = (name: string) => {
+    const v = pagina.find((p) => p.name === name)!;
+    return { name, ...v.layout };
+  };
+
+  it("visual que se sobrepoe a outro visual de dados tem posicao relativa a grupo: nao confiavel", () => {
+    expect(placementIsReliable(alvo("card-a"), pagina)).toBe(false);
+    expect(placementIsReliable(alvo("card-b"), pagina)).toBe(false);
+    expect(placementIsReliable(alvo("grafico"), pagina)).toBe(false);
+  });
+
+  it("visual sozinho na sua area e confiavel, mesmo com formas e textos por perto", () => {
+    expect(placementIsReliable(alvo("barras"), pagina)).toBe(true);
+    expect(placementIsReliable({ name: "x", x: 0, y: 0, width: 100, height: 100 }, [box("fundo", "shape", 0, 0, 1000, 214)])).toBe(true);
+  });
+});
+

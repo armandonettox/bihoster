@@ -31,6 +31,36 @@ export function pageDimensions(size: PageSizeInfo | undefined | null): { width: 
   return null;
 }
 
+export interface LayoutBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+// Enfeites que podem ficar atras ou na frente de um visual de dados sem indicar nada
+const DECORATIVE_TYPES = ["shape", "basicShape", "image", "textbox", "actionButton"];
+
+function overlapRatio(a: LayoutBox, b: LayoutBox): number {
+  const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  if (width <= 0 || height <= 0) return 0;
+  return (width * height) / Math.min(a.width * a.height, b.width * b.height);
+}
+
+/** A API de visuais do Power BI nao informa o grupo de cada visual, e a posicao de quem esta num grupo vem relativa ao canto
+ * do grupo (nao da pagina). Dois visuais de dados nunca ficam um sobre o outro numa pagina normal: se ficarem, as coordenadas
+ * sao relativas a grupos e a posicao na pagina e desconhecida. Nesse caso e melhor nao destacar que destacar no lugar errado. */
+export function placementIsReliable(target: { name: string } & LayoutBox, visuals: { name: string; type: string; layout?: Partial<LayoutBox> }[]): boolean {
+  for (const other of visuals) {
+    const l = other.layout;
+    if (other.name === target.name || DECORATIVE_TYPES.includes(other.type)) continue;
+    if (l?.x == null || l.y == null || !l.width || !l.height) continue;
+    if (overlapRatio(target, { x: l.x, y: l.y, width: l.width, height: l.height }) > 0.1) return false;
+  }
+  return true;
+}
+
 export function spotlightRect(
   page: { width: number; height: number },
   visual: { x: number; y: number; width: number; height: number },

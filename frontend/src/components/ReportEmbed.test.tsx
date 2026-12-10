@@ -540,6 +540,28 @@ describe("ReportEmbed - visuais para os alertas", () => {
     mocks.embedded.getActivePage.mockReset();
   });
 
+  it("numera por tipo na ordem alfabetica do nome do visual e trata 'Cartao' como sem titulo", async () => {
+    const ref = await abrir();
+    // Como no relatorio de cobranca: a ordem do Power BI Service e a dos nomes (digito antes de letra), nao a da lista
+    mocks.embedded.getActivePage.mockResolvedValue({
+      name: "P",
+      displayName: "P",
+      getVisuals: vi.fn().mockResolvedValue([
+        v("card-valor-recuperado", "cardVisual", "Cartão"),
+        v("card-beneficiarios-cobrados", "cardVisual", "Cartão"),
+        v("93cecde6fd57d25acdff", "cardVisual", "Cartão"),
+        v("card-taxa-recuperacao", "cardVisual", "Cartão"),
+        v("vg-faixa-exibindo", "card", "Cartão"),
+      ]),
+    });
+
+    const lista = await ref.current!.listPageVisuals();
+
+    expect(lista.map((x) => x.label)).toEqual(["card 1", "cardVisual 1", "cardVisual 2", "cardVisual 3", "cardVisual 4"]);
+    expect(lista.map((x) => x.name)).toEqual(["vg-faixa-exibindo", "93cecde6fd57d25acdff", "card-beneficiarios-cobrados", "card-taxa-recuperacao", "card-valor-recuperado"]);
+    mocks.embedded.getActivePage.mockReset();
+  });
+
   it("com o relatorio ainda carregando, listar os visuais avisa com erro", async () => {
     getEmbedConfig.mockReturnValue(new Promise(() => {}));
     const ref = createRef<ReportEmbedHandle>();
@@ -601,6 +623,29 @@ describe("ReportEmbed - visuais para os alertas", () => {
     expect(caixa.style.left).toBe("64px");
     expect(caixa.style.top).toBe("36px");
     expect(caixa.style.width).toBe("128px");
+    mocks.embedded.getActivePage.mockReset();
+  });
+
+  it("visuais em grupos (posicao relativa ao grupo, um sobre o outro) nao recebem destaque", async () => {
+    const ref = await abrir({ show_page_nav: false });
+    mocks.embedded.getActivePage.mockResolvedValue({
+      name: "P",
+      displayName: "P",
+      defaultSize: { width: 1000, height: 500 },
+      getVisuals: vi.fn().mockResolvedValue([
+        v("grafico", "lineChart", "Evolução", { x: 0, y: 0, width: 400, height: 200 }),
+        v("cartao", "cardVisual", "", { x: 0, y: 0, width: 200, height: 100 }),
+      ]),
+    });
+    const frame = document.querySelector(".report-embed-frame") as HTMLElement;
+    Object.defineProperty(frame, "clientWidth", { configurable: true, value: 500 });
+    Object.defineProperty(frame, "clientHeight", { configurable: true, value: 250 });
+
+    await act(async () => {
+      await ref.current!.spotlightVisual("cartao");
+    });
+
+    expect(document.querySelector(".report-spotlight")).toBeNull();
     mocks.embedded.getActivePage.mockReset();
   });
 

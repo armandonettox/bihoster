@@ -4,7 +4,7 @@ import * as reportsApi from "../api/reports";
 import type { PageVisualInfo } from "../api/aiChat";
 import type { AlertFilter } from "../api/alerts";
 import { MAX_ALERT_FILTERS, SLICER_TYPES, toAlertFilter } from "../utils/alertFilters";
-import { pageDimensions, spotlightRect } from "../utils/spotlightGeometry";
+import { pageDimensions, placementIsReliable, spotlightRect } from "../utils/spotlightGeometry";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { csvHeaders } from "../utils/csvHeaders";
 import { parseCsv } from "../utils/csvParse";
@@ -127,6 +127,8 @@ const TABLE_VISUAL_TYPES = ["tableEx", "pivotTable"];
 // Visuais sem dados (texto, imagem, formas e botoes): nao ha campo para ler
 const NO_DATA_VISUAL_TYPES = ["textbox", "image", "shape", "basicShape", "actionButton"];
 // Segmentacoes escolhem valores, nao tem um numero para acompanhar
+const CARD_TYPES = ["card", "cardVisual"];
+const GENERIC_CARD_TITLES = ["cartão", "cartao", "card"];
 const NO_ALERT_VISUAL_TYPES = [...NO_DATA_VISUAL_TYPES, "slicer", "advancedSlicerVisual", "pageNavigator", "bookmarkNavigator"];
 const MAX_CONTEXT_VISUALS = 40;
 
@@ -313,17 +315,23 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
       const visuals = (await (await report.getActivePage()).getVisuals()).filter(
         (v) => !NO_ALERT_VISUAL_TYPES.includes(v.type) && v.layout?.displayState?.mode !== pbi.models.VisualContainerDisplayMode.Hidden,
       );
-      // Visual sem titulo: "tipo N", contando por tipo
-      const counters = new Map<string, number>();
-      const list = visuals.map((v) => {
-        let label = v.title?.trim() || "";
-        if (!label) {
-          const n = (counters.get(v.type) ?? 0) + 1;
-          counters.set(v.type, n);
-          label = `${v.type} ${n}`;
-        }
-        return { name: v.name, title: v.title || "", type: v.type, label };
-      });
+      // Visual sem titulo: "tipo N". O Power BI Service numera por tipo na ordem alfabetica do nome interno do visual (conferido
+      // no relatorio de cobranca: cardVisual 1 a 6 seguem a ordem dos nomes, nao a da tela nem a das camadas)
+      const labelOf = (v: (typeof visuals)[number]) => {
+        const title = v.title?.trim() || "";
+        // O embed devolve o nome do tipo ("Cartao") como titulo de cartao sem titulo; o Power BI Service o trata como sem titulo
+        return GENERIC_CARD_TITLES.includes(title.toLowerCase()) && CARD_TYPES.includes(v.type) ? "" : title;
+      };
+      const numbers = new Map<string, number>();
+      const byType = new Map<string, string[]>();
+      for (const v of visuals) {
+        if (labelOf(v)) continue;
+        byType.set(v.type, [...(byType.get(v.type) ?? []), v.name]);
+      }
+      for (const names of byType.values()) {
+        names.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).forEach((name, i) => numbers.set(name, i + 1));
+      }
+      const list = visuals.map((v) => ({ name: v.name, title: v.title || "", type: v.type, label: labelOf(v) || `${v.type} ${numbers.get(v.name)}` }));
       return list.sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0));
     },
     getAlertFilters: async (visualName: string): Promise<AlertFilters> => {
@@ -384,7 +392,8 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
         } else {
           // Tamanho e modo de exibicao da pagina como salvos no relatorio; sem o tamanho nao ha como saber onde o visual cai
           const dims = pageDimensions(page.defaultSize);
-          spotGeomRef.current = dims
+          const reliable = placementIsReliable({ name: visual.name, x: layout.x, y: layout.y, width: layout.width, height: layout.height }, visuals);
+          spotGeomRef.current = dims && reliable
             ? { pageWidth: dims.width, pageHeight: dims.height, displayOption: page.defaultDisplayOption, x: layout.x, y: layout.y, width: layout.width, height: layout.height }
             : null;
         }
