@@ -7025,6 +7025,16 @@ table.table tr:last-child td {
 .alr-value-row-top .alr-value-label { padding-top: 10px; }
 .alr-value-label { font-size: 13px; }
 .alr-value-field { min-width: 0; }
+/* O campo de destinatarios tem minimos grandes (digitacao 160 px, etiqueta 260 px): sem isto a coluna 1fr estoura a gaveta */
+.alr-value-row > * { min-width: 0; }
+/* Os e-mails sao compridos: o rotulo "Enviar para" fica em cima e o campo usa a largura toda da gaveta */
+.alr-notify .alr-value-row-top { grid-template-columns: 1fr; gap: 4px; }
+.alr-notify .alr-value-row-top .alr-value-label { padding-top: 0; }
+.alr-notify .sub-recipients { min-width: 0; max-width: 100%; }
+.alr-notify .sub-chips { min-width: 0; }
+.alr-notify .sub-chips-input { min-width: 90px; }
+.alr-notify .sub-chip { min-width: 0; }
+.alr-notify .sub-chip-text { max-width: none; min-width: 0; }
 .alr-value-line { display: flex; align-items: center; gap: 10px; }
 .alr-value-line .input { flex: 1; min-width: 0; }
 .alr-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
