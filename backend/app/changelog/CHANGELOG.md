@@ -12,6 +12,13 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.61.3 - 2026-12-09 - Alertas: campo de e-mail corrigido, erros legíveis e nomes de medida mais tolerantes
+
+- **Campo "Enviar para":** o endereço de e-mail estourava o campo no cartão do alerta e o botão de remover ficava cortado. Agora o rótulo fica acima do campo, que usa a largura toda da gaveta, e e-mails muito compridos terminam em reticências.
+- **Erro da verificação:** o cartão mostrava o texto bruto do Power BI. Agora mostra uma frase curta ("Não foi possível consultar a medida no Power BI. Confira se o nome da medida é o do modelo.") e deixa o texto original em **Detalhes**.
+- **Nome da medida:** alguns cartões mostram um rótulo diferente do nome real da medida (por exemplo "Vidas ativas" para `vidas_ativas`), e o alerta criado com o rótulo falhava. Agora a lista casa o rótulo com a medida do modelo ignorando maiúsculas, acentos, espaços e sublinhado.
+- Alertas que já falham por causa do nome continuam com o nome gravado: exclua e crie de novo clicando no visual.
+
 ## 1.61.2 - 2026-12-09 - Alertas: a lista mostra só medidas, sem colunas nem campos de texto
 
 - **Lista de visuais e clique no visual:** antes a lista trazia também colunas, eixos e campos de texto do relatório (por exemplo atendente, prioridade, "Exibindo"), que não servem para alerta. Agora só entram as medidas de verdade do modelo.
