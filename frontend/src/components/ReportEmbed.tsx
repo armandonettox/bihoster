@@ -4,6 +4,7 @@ import * as reportsApi from "../api/reports";
 import type { PageVisualInfo } from "../api/aiChat";
 import type { AlertFilter } from "../api/alerts";
 import { MAX_ALERT_FILTERS, SLICER_TYPES, toAlertFilter } from "../utils/alertFilters";
+import { pageDimensions, spotlightRect } from "../utils/spotlightGeometry";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { csvHeaders } from "../utils/csvHeaders";
 import { parseCsv } from "../utils/csvParse";
@@ -222,7 +223,7 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
   const [spotlight, setSpotlight] = useState<SpotlightBox | null>(null);
   // Destaque do visual escolhido nos alertas: o relatorio fica escurecido e so ele aparece, como no Power BI Service
   const spotlightNameRef = useRef<string | null>(null);
-  const spotGeomRef = useRef<{ pageWidth: number; pageHeight: number; x: number; y: number; width: number; height: number } | null>(null);
+  const spotGeomRef = useRef<{ pageWidth: number; pageHeight: number; displayOption?: number; x: number; y: number; width: number; height: number } | null>(null);
   // Com painel de paginas ou de filtros ao lado a pagina ocupa so parte da area e a conta nao fecha: nao desenha
   const canSpotlightRef = useRef(false);
 
@@ -235,14 +236,9 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
     }
     const width = frame.clientWidth;
     const height = frame.clientHeight;
-    // A pagina cabe inteira na area (ajustar a pagina) e fica centralizada
-    const scale = Math.min(width / geom.pageWidth, height / geom.pageHeight);
-    const offsetX = (width - geom.pageWidth * scale) / 2;
-    const offsetY = (height - geom.pageHeight * scale) / 2;
-    const box = { left: offsetX + geom.x * scale, top: offsetY + geom.y * scale, width: geom.width * scale, height: geom.height * scale };
-    // Um visual que cai fora da area mostra que a conta nao fechou (outro ajuste de pagina): melhor sem destaque que no lugar errado
-    const outside = box.left < -2 || box.top < -2 || box.left + box.width > width + 2 || box.top + box.height > height + 2;
-    setSpotlight(outside ? null : { frame: { left: frame.offsetLeft, top: frame.offsetTop, width, height }, box });
+    // Visual fora da area ou modo de exibicao que nao da para calcular: melhor sem destaque que no lugar errado
+    const box = spotlightRect({ width: geom.pageWidth, height: geom.pageHeight }, geom, { width, height }, geom.displayOption);
+    setSpotlight(box ? { frame: { left: frame.offsetLeft, top: frame.offsetTop, width, height }, box } : null);
   }
 
   // Redesenha o destaque quando a area do relatorio muda de tamanho
@@ -386,11 +382,11 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
         if (!visual || layout?.x == null || layout.y == null || !layout.width || !layout.height) {
           spotGeomRef.current = null;
         } else {
-          // Tamanho da pagina como salvo no relatorio; se faltar, o fim do ultimo visual
-          const size = page.defaultSize;
-          const pageWidth = size?.width || Math.max(...visuals.map((v) => (v.layout?.x ?? 0) + (v.layout?.width ?? 0)));
-          const pageHeight = size?.height || Math.max(...visuals.map((v) => (v.layout?.y ?? 0) + (v.layout?.height ?? 0)));
-          spotGeomRef.current = pageWidth > 0 && pageHeight > 0 ? { pageWidth, pageHeight, x: layout.x, y: layout.y, width: layout.width, height: layout.height } : null;
+          // Tamanho e modo de exibicao da pagina como salvos no relatorio; sem o tamanho nao ha como saber onde o visual cai
+          const dims = pageDimensions(page.defaultSize);
+          spotGeomRef.current = dims
+            ? { pageWidth: dims.width, pageHeight: dims.height, displayOption: page.defaultDisplayOption, x: layout.x, y: layout.y, width: layout.width, height: layout.height }
+            : null;
         }
       } catch {
         spotGeomRef.current = null;

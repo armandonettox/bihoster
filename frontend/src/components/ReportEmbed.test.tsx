@@ -579,6 +579,50 @@ describe("ReportEmbed - visuais para os alertas", () => {
     mocks.embedded.getActivePage.mockReset();
   });
 
+  it("pagina de tamanho predefinido (16:9) usa 1280 x 720 em vez de adivinhar pelos visuais", async () => {
+    const ref = await abrir({ show_page_nav: false });
+    mocks.embedded.getActivePage.mockResolvedValue({
+      name: "P",
+      displayName: "P",
+      defaultSize: { type: 0 },
+      defaultDisplayOption: 0,
+      // O ultimo visual termina bem antes da borda da pagina: a conta antiga erraria a escala
+      getVisuals: vi.fn().mockResolvedValue([v("a", "card", "", { x: 128, y: 72, width: 256, height: 144 })]),
+    });
+    const frame = document.querySelector(".report-embed-frame") as HTMLElement;
+    Object.defineProperty(frame, "clientWidth", { configurable: true, value: 640 });
+    Object.defineProperty(frame, "clientHeight", { configurable: true, value: 360 });
+
+    await act(async () => {
+      await ref.current!.spotlightVisual("a");
+    });
+
+    const caixa = document.querySelector(".report-spotlight-box") as HTMLElement;
+    expect(caixa.style.left).toBe("64px");
+    expect(caixa.style.top).toBe("36px");
+    expect(caixa.style.width).toBe("128px");
+    mocks.embedded.getActivePage.mockReset();
+  });
+
+  it("sem o tamanho da pagina nao desenha o destaque", async () => {
+    const ref = await abrir({ show_page_nav: false });
+    mocks.embedded.getActivePage.mockResolvedValue({
+      name: "P",
+      displayName: "P",
+      getVisuals: vi.fn().mockResolvedValue([v("a", "card", "", { x: 10, y: 10, width: 100, height: 50 })]),
+    });
+    const frame = document.querySelector(".report-embed-frame") as HTMLElement;
+    Object.defineProperty(frame, "clientWidth", { configurable: true, value: 500 });
+    Object.defineProperty(frame, "clientHeight", { configurable: true, value: 500 });
+
+    await act(async () => {
+      await ref.current!.spotlightVisual("a");
+    });
+
+    expect(document.querySelector(".report-spotlight")).toBeNull();
+    mocks.embedded.getActivePage.mockReset();
+  });
+
   it("com o painel de paginas visivel nao desenha o destaque (a conta nao fecharia)", async () => {
     const ref = await abrir({ show_page_nav: true });
     mocks.embedded.getActivePage.mockResolvedValue({

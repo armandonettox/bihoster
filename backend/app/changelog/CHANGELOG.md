@@ -12,6 +12,11 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.62.3 - 2026-12-10 - Alertas: destaque do visual no lugar certo
+
+- **Corrigido:** em relatórios reais, ao clicar num cartão o destaque podia aparecer num canto sem relação com o cartão. Páginas com tamanho predefinido (16:9, 4:3, Carta) não informam a largura e a altura, e o portal estimava o tamanho da página pelo fim do último visual, o que errava a escala. Agora ele usa as medidas padrão desses tamanhos.
+- O destaque também respeita o modo de exibição salvo na página: "Ajustar à página" (centralizado) e "Ajustar à largura" (a partir do topo). Em "Tamanho real", ou quando o tamanho da página não é conhecido, o portal não desenha o destaque em vez de desenhar no lugar errado.
+
 ## 1.62.2 - 2026-12-10 - Alertas: ajuda e menu do rodapé
 
 - **Ícone de ajuda** no topo da gaveta de alertas e **menu "..." no rodapé** com "Saiba mais", como no Power BI Service. Os dois abrem uma explicação curta de como o alerta funciona (visual, filtros do relatório, gerenciar).
