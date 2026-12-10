@@ -52,6 +52,21 @@ async function readVisualMeasures(visual: pbi.VisualDescriptor): Promise<VisualM
   return measures;
 }
 
+/** Um visual da pagina que pode ter alerta: o nome do Power BI e o rotulo da lista "Selecione um visual..." (o titulo, ou
+ * "tipo N" quando o visual nao tem titulo, como no Power BI Service) */
+export interface PageVisual {
+  name: string;
+  title: string;
+  type: string;
+  label: string;
+}
+
+/** Onde desenhar o escurecimento ao redor do visual escolhido: a area do relatorio e o retangulo do visual, em pixels */
+interface SpotlightBox {
+  frame: { left: number; top: number; width: number; height: number };
+  box: { left: number; top: number; width: number; height: number };
+}
+
 export interface VisualMeasure {
   measure_name: string;
   table_name: string;
@@ -80,6 +95,10 @@ export interface ReportEmbedHandle {
   /** Baixa os dados de uma ou mais tabelas da pagina ativa (ou de todas, sem `visualNames`) no formato pedido (padrao: csv) */
   exportTableData: (visualNames?: string | string[], format?: TableExportFormat) => Promise<void>;
   getPageMeasures: () => Promise<VisualMeasure[]>;
+  /** Os visuais da pagina ativa que podem ter alerta (sem texto, imagem, forma, botao e segmentacao), em ordem alfabetica do rotulo */
+  listPageVisuals: () => Promise<PageVisual[]>;
+  /** Escurece o relatorio e deixa so o visual indicado em destaque (null desliga); nao faz nada se nao der para posicionar com certeza */
+  spotlightVisual: (name: string | null) => Promise<void>;
   /** As medidas de UM visual da pagina ativa (uma leitura so, bem mais leve que a pagina inteira); vazio se o visual nao tem valor */
   getVisualMeasures: (visual: ClickedVisual) => Promise<VisualMeasure[]>;
   /** Avisa quando a pessoa clica num visual do relatorio; devolve a funcao que desliga o aviso */
@@ -95,6 +114,8 @@ export interface ReportEmbedHandle {
 const TABLE_VISUAL_TYPES = ["tableEx", "pivotTable"];
 // Visuais sem dados (texto, imagem, formas e botoes): nao ha campo para ler
 const NO_DATA_VISUAL_TYPES = ["textbox", "image", "shape", "basicShape", "actionButton"];
+// Segmentacoes escolhem valores, nao tem um numero para acompanhar
+const NO_ALERT_VISUAL_TYPES = [...NO_DATA_VISUAL_TYPES, "slicer", "advancedSlicerVisual", "pageNavigator", "bookmarkNavigator"];
 const MAX_CONTEXT_VISUALS = 40;
 
 // O backend so entrega um token novo depois que o do cache vence (5 min antes da expiracao real),
@@ -187,6 +208,42 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
     return load;
   }
 
+  // Destaque do visual escolhido nos alertas: o relatorio fica escurecido e so ele aparece, como no Power BI Service
+  const spotlightNameRef = useRef<string | null>(null);
+  const spotGeomRef = useRef<{ pageWidth: number; pageHeight: number; x: number; y: number; width: number; height: number } | null>(null);
+  // Com painel de paginas ou de filtros ao lado a pagina ocupa so parte da area e a conta nao fecha: nao desenha
+  const canSpotlightRef = useRef(false);
+
+  function placeSpotlight() {
+    const geom = spotGeomRef.current;
+    const frame = containerRef.current;
+    if (!geom || !frame || frame.clientWidth === 0 || frame.clientHeight === 0) {
+      setSpotlight(null);
+      return;
+    }
+    const width = frame.clientWidth;
+    const height = frame.clientHeight;
+    // A pagina cabe inteira na area (ajustar a pagina) e fica centralizada
+    const scale = Math.min(width / geom.pageWidth, height / geom.pageHeight);
+    const offsetX = (width - geom.pageWidth * scale) / 2;
+    const offsetY = (height - geom.pageHeight * scale) / 2;
+    setSpotlight({
+      frame: { left: frame.offsetLeft, top: frame.offsetTop, width, height },
+      box: { left: offsetX + geom.x * scale, top: offsetY + geom.y * scale, width: geom.width * scale, height: geom.height * scale },
+    });
+  }
+
+  // Redesenha o destaque quando a area do relatorio muda de tamanho
+  useEffect(() => {
+    const frame = containerRef.current;
+    if (!frame || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (spotGeomRef.current) placeSpotlight();
+    });
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, []);
+
   useImperativeHandle(ref, () => ({
     refreshData: async () => {
       const report = embeddedRef.current;
@@ -241,6 +298,54 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
         seen.add(key);
         return true;
       });
+    },
+    listPageVisuals: async (): Promise<PageVisual[]> => {
+      const report = embeddedRef.current;
+      if (!report) throw new Error("Relatorio nao carregado ainda.");
+      const visuals = (await (await report.getActivePage()).getVisuals()).filter(
+        (v) => !NO_ALERT_VISUAL_TYPES.includes(v.type) && v.layout?.displayState?.mode !== pbi.models.VisualContainerDisplayMode.Hidden,
+      );
+      // Visual sem titulo: "tipo N", contando por tipo
+      const counters = new Map<string, number>();
+      const list = visuals.map((v) => {
+        let label = v.title?.trim() || "";
+        if (!label) {
+          const n = (counters.get(v.type) ?? 0) + 1;
+          counters.set(v.type, n);
+          label = `${v.type} ${n}`;
+        }
+        return { name: v.name, title: v.title || "", type: v.type, label };
+      });
+      return list.sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0));
+    },
+    spotlightVisual: async (name: string | null) => {
+      spotlightNameRef.current = name;
+      const report = embeddedRef.current;
+      if (!name || !report || zoomRef.current !== 1 || !canSpotlightRef.current) {
+        spotGeomRef.current = null;
+        placeSpotlight();
+        return;
+      }
+      try {
+        const page = await report.getActivePage();
+        const visuals = await page.getVisuals();
+        // A pessoa pode ter escolhido outro visual enquanto este era lido
+        if (spotlightNameRef.current !== name) return;
+        const visual = visuals.find((v) => v.name === name);
+        const layout = visual?.layout;
+        if (!visual || layout?.x == null || layout.y == null || !layout.width || !layout.height) {
+          spotGeomRef.current = null;
+        } else {
+          // Tamanho da pagina como salvo no relatorio; se faltar, o fim do ultimo visual
+          const size = page.defaultSize;
+          const pageWidth = size?.width || Math.max(...visuals.map((v) => (v.layout?.x ?? 0) + (v.layout?.width ?? 0)));
+          const pageHeight = size?.height || Math.max(...visuals.map((v) => (v.layout?.y ?? 0) + (v.layout?.height ?? 0)));
+          spotGeomRef.current = pageWidth > 0 && pageHeight > 0 ? { pageWidth, pageHeight, x: layout.x, y: layout.y, width: layout.width, height: layout.height } : null;
+        }
+      } catch {
+        spotGeomRef.current = null;
+      }
+      placeSpotlight();
     },
     getVisualMeasures: async (clicked: ClickedVisual): Promise<VisualMeasure[]> => {
       const report = embeddedRef.current;
@@ -343,6 +448,7 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
   }));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [spotlight, setSpotlight] = useState<SpotlightBox | null>(null);
   // Barra de abas propria: so existe quando mais de uma aba foi escolhida pro relatorio
   const [tabs, setTabs] = useState<PageTab[]>([]);
   const [activePage, setActivePage] = useState<string | null>(null);
@@ -430,6 +536,7 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
           },
         }) as pbi.Report;
         embeddedRef.current = embeddedReport;
+        canSpotlightRef.current = !firstForced && !(config.show_filter_pane ?? false) && !(config.show_page_nav ?? selectedPages.length === 0);
 
         scheduleRenewal(embeddedReport, config.expires_at);
 
@@ -440,6 +547,10 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
           tablePageGenRef.current += 1;
           tableCacheRef.current = null;
           tableLoadRef.current = null;
+          // O visual em destaque era da pagina anterior
+          spotlightNameRef.current = null;
+          spotGeomRef.current = null;
+          placeSpotlight();
         });
 
         embeddedReport.on("visualClicked", (event) => {
@@ -509,6 +620,9 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
     return () => {
       cancelled = true;
       embeddedRef.current = null;
+      spotlightNameRef.current = null;
+      spotGeomRef.current = null;
+      canSpotlightRef.current = false;
       tablePageGenRef.current += 1;
       tableCacheRef.current = null;
       tableLoadRef.current = null;
@@ -586,6 +700,11 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
         className="report-embed-frame"
         style={{ height, flex: height === "100%" ? 1 : undefined }}
       />
+      {spotlight && (
+        <div className="report-spotlight" aria-hidden="true" style={spotlight.frame}>
+          <div className="report-spotlight-box" style={spotlight.box} />
+        </div>
+      )}
     </div>
   );
 });

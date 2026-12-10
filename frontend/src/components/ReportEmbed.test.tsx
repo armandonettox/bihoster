@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("powerbi-client", () => ({
-  models: { TokenType: { Embed: 1 }, BackgroundType: { Transparent: 0 }, ExportDataType: { Summarized: 1 } },
+  models: { TokenType: { Embed: 1 }, BackgroundType: { Transparent: 0 }, ExportDataType: { Summarized: 1 }, VisualContainerDisplayMode: { Visible: 0, Hidden: 1 } },
 }));
 vi.mock("../utils/powerbiService", () => ({
   getPowerBiService: () => mocks.service,
@@ -500,5 +500,100 @@ describe("ReportEmbed - paginas e tabelas escolhidas para o Exportar", () => {
     expect(metas.exportData).not.toHaveBeenCalled();
     expect(baixar).toHaveBeenCalledTimes(1);
     expect(baixar.mock.calls[0][1]).toBe("Carteira.xlsx");
+  });
+});
+
+describe("ReportEmbed - visuais para os alertas", () => {
+  async function abrir(config: Partial<EmbedConfig> = {}) {
+    getEmbedConfig.mockResolvedValue({ ...CONFIG, ...config });
+    const ref = createRef<ReportEmbedHandle>();
+    render(<ReportEmbed ref={ref} reportId={34} />);
+    await waitFor(() => expect(mocks.service.embed).toHaveBeenCalled());
+    return ref;
+  }
+
+  const v = (name: string, type: string, title = "", layout: object = { x: 0, y: 0, width: 10, height: 10 }) => ({ name, type, title, layout });
+
+  it("lista so os visuais com valor, com o titulo ou 'tipo N' e em ordem alfabetica", async () => {
+    const ref = await abrir();
+    mocks.embedded.getActivePage.mockResolvedValue({
+      name: "P",
+      displayName: "P",
+      getVisuals: vi.fn().mockResolvedValue([
+        v("a", "card"),
+        v("b", "lineChart", "Evolução"),
+        v("c", "textbox"),
+        v("d", "slicer", "Filtro"),
+        v("e", "card"),
+        v("f", "image"),
+        v("g", "card", "Dados atualizados em"),
+        v("h", "card", "Oculto", { displayState: { mode: 1 } }),
+      ]),
+    });
+
+    const lista = await ref.current!.listPageVisuals();
+
+    expect(lista.map((x) => x.label)).toEqual(["Dados atualizados em", "Evolução", "card 1", "card 2"]);
+    expect(lista.map((x) => x.name)).toEqual(["g", "b", "a", "e"]);
+    mocks.embedded.getActivePage.mockReset();
+  });
+
+  it("com o relatorio ainda carregando, listar os visuais avisa com erro", async () => {
+    getEmbedConfig.mockReturnValue(new Promise(() => {}));
+    const ref = createRef<ReportEmbedHandle>();
+    render(<ReportEmbed ref={ref} reportId={34} />);
+
+    await expect(ref.current!.listPageVisuals()).rejects.toThrow();
+  });
+
+  it("destaca o visual: escurece a area e deixa so o retangulo dele, na escala da pagina", async () => {
+    const ref = await abrir({ show_page_nav: false });
+    mocks.embedded.getActivePage.mockResolvedValue({
+      name: "P",
+      displayName: "P",
+      defaultSize: { width: 1000, height: 500 },
+      getVisuals: vi.fn().mockResolvedValue([v("a", "card", "", { x: 100, y: 50, width: 200, height: 100 })]),
+    });
+    // O jsdom nao mede nada: a area do relatorio tem 500 x 500, entao a pagina cabe na largura (escala 0,5) e fica no meio
+    const frame = document.querySelector(".report-embed-frame") as HTMLElement;
+    Object.defineProperty(frame, "clientWidth", { configurable: true, value: 500 });
+    Object.defineProperty(frame, "clientHeight", { configurable: true, value: 500 });
+
+    await act(async () => {
+      await ref.current!.spotlightVisual("a");
+    });
+
+    const caixa = document.querySelector(".report-spotlight-box") as HTMLElement;
+    expect(caixa).toBeTruthy();
+    expect(caixa.style.left).toBe("50px");
+    expect(caixa.style.top).toBe("150px");
+    expect(caixa.style.width).toBe("100px");
+    expect(caixa.style.height).toBe("50px");
+
+    await act(async () => {
+      await ref.current!.spotlightVisual(null);
+    });
+    expect(document.querySelector(".report-spotlight")).toBeNull();
+    mocks.embedded.getActivePage.mockReset();
+  });
+
+  it("com o painel de paginas visivel nao desenha o destaque (a conta nao fecharia)", async () => {
+    const ref = await abrir({ show_page_nav: true });
+    mocks.embedded.getActivePage.mockResolvedValue({
+      name: "P",
+      displayName: "P",
+      defaultSize: { width: 1000, height: 500 },
+      getVisuals: vi.fn().mockResolvedValue([v("a", "card")]),
+    });
+    const frame = document.querySelector(".report-embed-frame") as HTMLElement;
+    Object.defineProperty(frame, "clientWidth", { configurable: true, value: 500 });
+    Object.defineProperty(frame, "clientHeight", { configurable: true, value: 500 });
+
+    await act(async () => {
+      await ref.current!.spotlightVisual("a");
+    });
+
+    expect(document.querySelector(".report-spotlight")).toBeNull();
+    mocks.embedded.getActivePage.mockReset();
   });
 });

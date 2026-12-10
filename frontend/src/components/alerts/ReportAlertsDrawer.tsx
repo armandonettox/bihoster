@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { extractErrorMessage } from "../../api/client";
 import * as alertsApi from "../../api/alerts";
 import type { Alert, Measure } from "../../api/alerts";
@@ -11,7 +11,7 @@ import { alertTitle, describeAlert } from "../../utils/alertDraft";
 import { formatPersonName } from "../../utils/personName";
 import ConfirmDialog from "../ConfirmDialog";
 import Modal from "../Modal";
-import type { ReportEmbedHandle, VisualMeasure } from "../ReportEmbed";
+import type { ClickedVisual, ReportEmbedHandle, VisualMeasure } from "../ReportEmbed";
 import AlertCard from "./AlertCard";
 
 /** O que a pessoa pode fazer aqui; sem isso, tudo (quem vê a gaveta já passou pelas permissões) */
@@ -27,13 +27,25 @@ const STATUS_LABEL: Record<string, string> = { ok: "Sem disparo", triggered: "Di
 
 type Tab = "create" | "manage";
 
-/** Uma medida que dá para acompanhar: o que aparece na lista "Selecione um visual..." */
+/** Uma medida que dá para acompanhar: cada uma ganha a sua linha "Criar" no visual escolhido */
 interface Option {
   key: string;
   label: string;
   title: string;
   measure: Measure;
 }
+
+/** Um item da lista "Selecione um visual...": um visual da página (rótulo = título, ou "tipo N" sem título, como no Power BI
+ * Service). Sem como ler os visuais, a lista usa as medidas do modelo e cada uma já traz a sua medida em `measures`. */
+interface VisualOption {
+  key: string;
+  label: string;
+  name: string;
+  title: string;
+  measures?: Option[];
+}
+
+const NO_VALUE_MESSAGE = "Este visual não tem um valor para acompanhar.";
 
 const optionKey = (m: Measure) => `${m.table_name}\u0001${m.measure_name}`;
 
@@ -55,6 +67,7 @@ function optionFromVisual(m: VisualMeasure): Option {
 /** Ler os visuais da página abre uma exportação por visual; num relatório pesado (ou que não responde) isso demora, e a lista
  * do modelo atende no lugar. */
 const PAGE_MEASURES_TIMEOUT_MS = 10_000;
+const MODEL_FALLBACK_PREFIX = "medida:";
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -86,15 +99,14 @@ export default function ReportAlertsDrawer({
   const [tabChosen, setTabChosen] = useState(false);
   const [items, setItems] = useState<Alert[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [options, setOptions] = useState<Option[]>([]);
+  const [visuals, setVisuals] = useState<VisualOption[]>([]);
   const [loadingOptions, setLoadingOptions] = useState(true);
   const [optionsError, setOptionsError] = useState<string | null>(null);
-  const [selectedKey, setSelectedKey] = useState("");
-  // Clique num visual do relatório: as medidas dele (se tem mais de uma, a lista mostra só elas) e o aviso quando não dá
-  const [candidates, setCandidates] = useState<Option[] | null>(null);
-  const [pickedByClick, setPickedByClick] = useState(false);
+  // O visual escolhido (na lista ou clicando no relatório), as medidas dele (null enquanto lê) e o aviso quando não dá
+  const [selected, setSelected] = useState<VisualOption | null>(null);
+  const [measures, setMeasures] = useState<Option[] | null>(null);
   const [clickMessage, setClickMessage] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [creatingKey, setCreatingKey] = useState<string | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const [dirty, setDirty] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -142,12 +154,12 @@ export default function ReportAlertsDrawer({
     return result;
   }
 
-  // As medidas dos visuais da página aberta; sem nenhuma (página sem visuais), as medidas do modelo
+  // Os visuais da página aberta; sem nenhum (página sem visuais, ou que não responde), as medidas do modelo
   useEffect(() => {
     let cancelled = false;
     async function loadOptions() {
       const [pageResult, modelResult] = await Promise.allSettled([
-        embedRef.current ? withTimeout(embedRef.current.getPageMeasures(), PAGE_MEASURES_TIMEOUT_MS) : Promise.resolve([] as VisualMeasure[]),
+        embedRef.current ? withTimeout(embedRef.current.listPageVisuals(), PAGE_MEASURES_TIMEOUT_MS) : Promise.resolve([]),
         withTimeout(alertsApi.listReportMeasures(workspaceId, report.id), PAGE_MEASURES_TIMEOUT_MS),
       ]);
       if (cancelled) return;
@@ -156,10 +168,17 @@ export default function ReportAlertsDrawer({
         modelMeasures.current = new Map(model.map((m) => [m.measure_name, m]));
         modelMeasuresLoose.current = new Map(model.map((m) => [looseName(m.measure_name), m]));
       }
-      const fromPage = pageResult.status === "fulfilled" ? toOptions(pageResult.value) : [];
-      if (fromPage.length > 0) return setOptions(fromPage);
+      const fromPage = pageResult.status === "fulfilled" ? pageResult.value : [];
+      if (fromPage.length > 0) {
+        return setVisuals(fromPage.map((v) => ({ key: v.name, label: v.label, name: v.name, title: v.title })));
+      }
       if (model.length > 0) {
-        return setOptions(model.map((m) => ({ key: optionKey(m), label: m.measure_name, title: m.measure_name, measure: m })));
+        return setVisuals(
+          model.map((m) => {
+            const option = optionFromVisual({ ...m, visual_title: "" });
+            return { key: `${MODEL_FALLBACK_PREFIX}${option.key}`, label: m.measure_name, name: "", title: "", measures: [option] };
+          }),
+        );
       }
       if (modelResult.status === "rejected") setOptionsError("Não foi possível listar os visuais e medidas deste relatório.");
     }
@@ -171,45 +190,74 @@ export default function ReportAlertsDrawer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Na aba "Criar alerta" o relatório continua clicável: clicar num visual escolhe a medida dele, como no Power BI Service
+  // Quem escolheu por último vale: uma leitura lenta de um visual não pode desfazer a escolha seguinte
+  const turnRef = useRef(0);
+
+  /** Escolhe um visual: lê as medidas dele, escurece o resto do relatório e mostra "Criar um alerta para" */
+  function selectVisual(visual: VisualOption) {
+    const turn = ++turnRef.current;
+    const embed = embedRef.current;
+    setSelected(visual);
+    setClickMessage(null);
+    embed?.spotlightVisual(visual.name || null).catch(() => {});
+    if (visual.measures) {
+      setMeasures(visual.measures);
+      return;
+    }
+    setMeasures(null);
+    if (!embed) {
+      setMeasures([]);
+      setClickMessage("Não foi possível ler este visual. Escolha na lista.");
+      return;
+    }
+    embed
+      .getVisualMeasures({ name: visual.name, title: visual.title })
+      .then((found) => {
+        if (turn !== turnRef.current) return;
+        const mapped = toOptions(found);
+        setMeasures(mapped);
+        if (mapped.length === 0) setClickMessage(NO_VALUE_MESSAGE);
+      })
+      .catch(() => {
+        if (turn !== turnRef.current) return;
+        setMeasures([]);
+        setClickMessage("Não foi possível ler este visual. Escolha na lista.");
+      });
+  }
+
+  const visualsRef = useRef(visuals);
+  visualsRef.current = visuals;
+  const selectVisualRef = useRef(selectVisual);
+  selectVisualRef.current = selectVisual;
+
+  // Na aba "Criar alerta" o relatório continua clicável: clicar num visual escolhe esse visual, como no Power BI Service
   useEffect(() => {
     const embed = embedRef.current;
     if (tab !== "create" || !can.create || !embed) return;
-    let latest = 0;
-    const stop = embed.onVisualClick((visual) => {
-      const turn = ++latest;
-      setClickMessage(null);
-      embed
-        .getVisualMeasures(visual)
-        .then((found) => {
-          if (turn !== latest) return;
-          const mapped = toOptions(found);
-          if (mapped.length === 0) {
-            setCandidates(null);
-            setSelectedKey("");
-            setPickedByClick(false);
-            setClickMessage("Este visual não tem um valor para acompanhar.");
-            return;
-          }
-          // A medida de um visual pode não estar na lista da página (ex.: a lista veio do modelo): entra junto
-          setOptions((previous) => [...previous, ...mapped.filter((m) => !previous.some((o) => o.key === m.key))]);
-          setCandidates(mapped.length > 1 ? mapped : null);
-          setSelectedKey(mapped.length === 1 ? mapped[0].key : "");
-          setPickedByClick(true);
-        })
-        .catch(() => {
-          if (turn === latest) setClickMessage("Não foi possível ler este visual. Escolha na lista.");
-        });
+    return embed.onVisualClick((clicked: ClickedVisual) => {
+      const known =
+        visualsRef.current.find((v) => v.name && v.name === clicked.name) ??
+        (clicked.title ? visualsRef.current.find((v) => v.title === clicked.title) : undefined);
+      // Visual que a lista não traz (a lista veio do modelo, ou ele não tem valor): tenta ler assim mesmo
+      selectVisualRef.current(known ?? { key: `clique:${clicked.name || clicked.title}`, label: clicked.title || clicked.name, name: clicked.name, title: clicked.title });
     });
-    return stop;
   }, [tab, can.create, embedRef]);
 
   function clearSelection() {
-    setSelectedKey("");
-    setCandidates(null);
-    setPickedByClick(false);
+    turnRef.current += 1;
+    setSelected(null);
+    setMeasures(null);
     setClickMessage(null);
+    embedRef.current?.spotlightVisual(null).catch(() => {});
   }
+
+  // O destaque some ao sair da aba ou fechar a gaveta
+  useEffect(() => {
+    const embed = embedRef.current;
+    return () => {
+      embed?.spotlightVisual(null).catch(() => {});
+    };
+  }, [embedRef]);
 
   /** Só segue direto se não há nada por salvar; senão pergunta antes de descartar. */
   function guard(then: () => void) {
@@ -231,22 +279,20 @@ export default function ReportAlertsDrawer({
     });
   }
 
-  const selected = useMemo(() => options.find((o) => o.key === selectedKey) ?? null, [options, selectedKey]);
-
-  async function handleCreate() {
-    if (!selected || creating) return;
+  async function handleCreate(selectedOption: Option) {
+    if (creatingKey) return;
     if (!user?.email) {
       setActionError("Seu usuário não tem e-mail cadastrado para receber o alerta.");
       return;
     }
-    setCreating(true);
+    setCreatingKey(selectedOption.key);
     setActionError(null);
     try {
       // Como no Power BI: o botão Criar já grava o alerta, com a regra "Alterações" e o envio para quem criou
       const created = await alertsApi.createAlert(workspaceId, report.id, {
-        name: `${selected.title} Alerta`,
-        measure_name: selected.measure.measure_name,
-        table_name: selected.measure.table_name || null,
+        name: `${selectedOption.title} Alerta`,
+        measure_name: selectedOption.measure.measure_name,
+        table_name: selectedOption.measure.table_name || null,
         condition: "changes",
         threshold: null,
         recipients: [user.email.toLowerCase()],
@@ -260,7 +306,7 @@ export default function ReportAlertsDrawer({
     } catch (err) {
       setActionError(extractErrorMessage(err) || "Não foi possível criar o alerta.");
     } finally {
-      setCreating(false);
+      setCreatingKey(null);
     }
   }
 
@@ -287,10 +333,7 @@ export default function ReportAlertsDrawer({
       {/* Painel ao lado do relatório, sem fundo escurecido: o relatório segue clicável para escolher o visual */}
       <aside className="rpt-drawer sub-drawer alr-drawer alr-docked" role="complementary" aria-label={`Alertas de ${report.name}`}>
         <header>
-          <div>
-            <h2>Alertas</h2>
-            <div className="rpt-sub">{report.name}</div>
-          </div>
+          <h2>Alertas</h2>
           <button type="button" className="btn btn-ghost btn-sm" onClick={close} aria-label="Fechar">
             <span className="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
@@ -314,46 +357,70 @@ export default function ReportAlertsDrawer({
 
           {tab === "create" ? (
             <div className="alr-create">
-              <p className="field-hint">
-                Receba um e-mail quando o valor de um visual mudar ou atingir o que você definir. O servidor confere o valor e avisa.
-              </p>
               {!can.create ? (
                 <p className="field-hint">Você não tem permissão para criar alertas neste relatório.</p>
               ) : (
                 <>
+                  {!selected && (
+                    <div className="alr-intro">
+                      <span className="alr-intro-icon" aria-hidden="true">
+                        <span className="material-symbols-outlined">notifications</span>
+                      </span>
+                      <h3>Nunca perca uma alteração importante</h3>
+                      <p>
+                        Os alertas monitoram seus dados e avisam você por e-mail quando há uma alteração importante: uma meta é atingida, um
+                        número cai ou um valor aumenta repentinamente.
+                      </p>
+                    </div>
+                  )}
                   <p className="alr-pick-hint" role="status">
-                    {pickedByClick
-                      ? candidates
-                        ? "Este visual tem mais de uma medida. Escolha uma abaixo ou clique em outro visual."
-                        : "Visual selecionado. Clique em outro visual para alternar."
-                      : "Clique em um visual no relatório ou escolha na lista."}
+                    {selected ? "Visual selecionado. Clique em outro visual para alternar." : "Clique em um visual no relatório"}
                   </p>
-                  {clickMessage && <p className="sub-field-error" role="alert">{clickMessage}</p>}
+                  {!selected && (
+                    <div className="alr-or" aria-hidden="true">
+                      <span>Ou</span>
+                    </div>
+                  )}
                   <div className="sub-field">
-                    <label htmlFor="alr-visual" className="sub-label">{pickedByClick ? "Visual selecionado" : "Selecione um visual"}</label>
-                    <select id="alr-visual" className="input" value={selectedKey} disabled={loadingOptions || options.length === 0} onChange={(e) => setSelectedKey(e.target.value)}>
-                      <option value="">{loadingOptions ? "Carregando visuais..." : candidates ? "Selecione uma medida..." : "Selecione um visual..."}</option>
-                      {(candidates ?? options).map((o) => (
-                        <option key={o.key} value={o.key}>{o.label}</option>
+                    <label htmlFor="alr-visual" className="sub-label">{selected ? "Visual selecionado" : "Escolha na lista"}</label>
+                    <select
+                      id="alr-visual"
+                      className="input"
+                      value={selected?.key ?? ""}
+                      disabled={loadingOptions || visuals.length === 0}
+                      onChange={(e) => {
+                        const next = visuals.find((v) => v.key === e.target.value);
+                        if (next) selectVisual(next);
+                        else clearSelection();
+                      }}
+                    >
+                      <option value="">{loadingOptions ? "Carregando visuais..." : "Selecione um visual..."}</option>
+                      {selected && !visuals.some((v) => v.key === selected.key) && <option value={selected.key}>{selected.label}</option>}
+                      {visuals.map((v) => (
+                        <option key={v.key} value={v.key}>{v.label}</option>
                       ))}
                     </select>
                     {optionsError && <p className="sub-field-error" role="alert">{optionsError}</p>}
-                    {!loadingOptions && !optionsError && options.length === 0 && (
-                      <p className="field-hint">Nenhum visual com medida na página aberta. Vá a uma página com cartões ou gráficos e abra os alertas de novo.</p>
+                    {!loadingOptions && !optionsError && visuals.length === 0 && (
+                      <p className="field-hint">Nenhum visual com valor na página aberta. Vá a uma página com cartões ou gráficos e abra os alertas de novo.</p>
                     )}
                   </div>
                   {selected && (
                     <div className="alr-create-box">
-                      <p className="alr-create-label">Criar um alerta para:</p>
-                      <div className="alr-create-row">
-                        <span className="alr-create-target" title={selected.label}>
-                          <span className="material-symbols-outlined" aria-hidden="true">numbers</span>
-                          {selected.label}
-                        </span>
-                        <button type="button" className="btn btn-primary btn-sm" disabled={creating} onClick={handleCreate}>
-                          {creating ? "Criando..." : "Criar"}
-                        </button>
-                      </div>
+                      <p className="alr-create-label">Criar um alerta para</p>
+                      {measures === null && <p className="field-hint" role="status">Lendo o visual...</p>}
+                      {clickMessage && <p className="sub-field-error" role="alert">{clickMessage}</p>}
+                      {measures?.map((option) => (
+                        <div className="alr-create-row" key={option.key}>
+                          <span className="alr-create-target" title={option.label}>
+                            <span className="material-symbols-outlined" aria-hidden="true">calculate</span>
+                            {option.label}
+                          </span>
+                          <button type="button" className="btn btn-primary btn-sm" disabled={creatingKey !== null} onClick={() => handleCreate(option)}>
+                            {creatingKey === option.key ? "Criando..." : "Criar"}
+                          </button>
+                        </div>
+                      ))}
                       <button type="button" className="btn btn-secondary btn-sm alr-create-cancel" onClick={clearSelection}>
                         Cancelar
                       </button>
@@ -371,16 +438,7 @@ export default function ReportAlertsDrawer({
                   <div className="rpt-skel" />
                 </div>
               )}
-              {items !== null && items.length === 0 && (
-                <div className="sub-empty">
-                  <span className="sub-empty-icon" aria-hidden="true">
-                    <span className="material-symbols-outlined">notifications</span>
-                  </span>
-                  <h3>Ainda não há alertas</h3>
-                  <p>Receba um e-mail quando um valor deste relatório mudar ou atingir o que você definir.</p>
-                </div>
-              )}
-              {items !== null && items.length > 0 && <p className="field-hint">Selecione um alerta para modificar ou remover:</p>}
+              {items !== null && <p className="field-hint">Selecione um alerta para modificar ou remover:</p>}
               {items?.map((alert) => (
                 <AlertCard
                   key={alert.id}
@@ -398,7 +456,7 @@ export default function ReportAlertsDrawer({
                 />
               ))}
               {can.create && (
-                <button type="button" className="btn btn-secondary alr-new" onClick={() => chooseTab("create")}>
+                <button type="button" className="btn btn-primary alr-new" onClick={() => chooseTab("create")}>
                   <span className="material-symbols-outlined" aria-hidden="true">add</span>
                   Novo alerta
                 </button>
