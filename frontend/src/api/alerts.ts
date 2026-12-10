@@ -50,7 +50,35 @@ export interface AdvancedAlertFilter {
   conditions: { operator: string; value: FilterValue }[];
 }
 
-export type AlertFilter = BasicAlertFilter | AdvancedAlertFilter;
+/** Datas relativas (ultimos 7 dias, este mes...): o servidor calcula o periodo a cada verificacao */
+export interface RelativeDateAlertFilter {
+  kind: "relative_date";
+  table: string;
+  column: string;
+  operator: "InLast" | "InThis" | "InNext";
+  count: number;
+  unit: "Days" | "Weeks" | "CalendarWeeks" | "Months" | "CalendarMonths" | "Years" | "CalendarYears";
+  include_today: boolean;
+}
+
+/** Os N primeiros (ou ultimos) valores de uma coluna, pela ordem de uma medida */
+export interface TopNAlertFilter {
+  kind: "topn";
+  table: string;
+  column: string;
+  operator: "Top" | "Bottom";
+  count: number;
+  order_by: { table: string; measure: string };
+}
+
+/** Combinacoes de valores de varias colunas (hierarquia ou filtro de varias colunas) */
+export interface TupleAlertFilter {
+  kind: "tuple";
+  targets: { table: string; column: string }[];
+  values: FilterValue[][];
+}
+
+export type AlertFilter = BasicAlertFilter | AdvancedAlertFilter | RelativeDateAlertFilter | TopNAlertFilter | TupleAlertFilter;
 
 export interface Measure {
   measure_name: string;

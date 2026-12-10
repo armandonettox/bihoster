@@ -186,3 +186,17 @@ describe("describeFilter", () => {
     expect(describeFilter({ kind: "advanced", table: "T", column: "x", logical: "And", conditions: [{ operator: "IsNotBlank", value: null }] })).toBe("x não está em branco");
   });
 });
+
+describe("describeFilter - datas relativas, N primeiros e combinacoes", () => {
+  it("data relativa", () => {
+    expect(describeFilter({ kind: "relative_date", table: "C", column: "data", operator: "InLast", count: 7, unit: "Days", include_today: true })).toBe("data nos últimos 7 dias (com hoje)");
+    expect(describeFilter({ kind: "relative_date", table: "C", column: "data", operator: "InNext", count: 1, unit: "Months", include_today: false })).toBe("data nos próximos 1 mês");
+    expect(describeFilter({ kind: "relative_date", table: "C", column: "data", operator: "InThis", count: 1, unit: "CalendarMonths", include_today: false })).toBe("data neste mês do calendário");
+  });
+
+  it("N primeiros e combinacao de colunas", () => {
+    expect(describeFilter({ kind: "topn", table: "H", column: "hub", operator: "Top", count: 5, order_by: { table: "M", measure: "Total" } })).toBe("hub: os 5 por Total");
+    expect(describeFilter({ kind: "tuple", targets: [{ table: "G", column: "uf" }, { table: "G", column: "cidade" }], values: [["ES", "Vitoria"], ["CE", null]] })).toBe("uf / cidade em ES / Vitoria; CE / (em branco)");
+  });
+});
+

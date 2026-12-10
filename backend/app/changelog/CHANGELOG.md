@@ -12,6 +12,13 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.62.4 - 2026-12-10 - Alertas: mais filtros do relatório vão junto
+
+- **Datas relativas** ("últimos 7 dias", "este mês", "próximos 3 meses", em dias, semanas, meses, anos e as unidades de calendário) agora vão com o alerta. O período é recalculado pelo servidor a cada verificação, a partir de hoje, então o alerta acompanha o tempo como o relatório. A data de hoje é a do servidor (UTC no serviço do Power BI).
+- **Os N primeiros (ou últimos)** por uma medida e **filtros de várias colunas** (combinações de valores) também vão. O N primeiros é calculado já com os outros filtros aplicados, como no Power BI.
+- **Continuam de fora:** filtros de hierarquia, filtros sobre uma medida e os N primeiros ordenados por coluna. O aviso depois de criar diz quantos ficaram de fora.
+- "Exibir detalhes" descreve cada um dos novos filtros.
+
 ## 1.62.3 - 2026-12-10 - Alertas: destaque do visual no lugar certo
 
 - **Corrigido:** em relatórios reais, ao clicar num cartão o destaque podia aparecer num canto sem relação com o cartão. Páginas com tamanho predefinido (16:9, 4:3, Carta) não informam a largura e a altura, e o portal estimava o tamanho da página pelo fim do último visual, o que errava a escala. Agora ele usa as medidas padrão desses tamanhos.

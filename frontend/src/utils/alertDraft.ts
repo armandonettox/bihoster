@@ -241,7 +241,32 @@ const FILTER_OPERATOR_LABELS: Record<string, string> = {
 const showFilterValue = (value: string | number | boolean | null) => (value === null ? "(em branco)" : String(value));
 
 /** Um filtro do relatório guardado no alerta, em uma linha: "hub em ES, CE" ou "valor menor que 10 ou maior que 100" */
+const RELATIVE_UNIT_LABELS: Record<string, [string, string]> = {
+  Days: ["dia", "dias"],
+  Weeks: ["semana", "semanas"],
+  CalendarWeeks: ["semana do calendário", "semanas do calendário"],
+  Months: ["mês", "meses"],
+  CalendarMonths: ["mês do calendário", "meses do calendário"],
+  Years: ["ano", "anos"],
+  CalendarYears: ["ano do calendário", "anos do calendário"],
+};
+
 export function describeFilter(filter: AlertFilter): string {
+  if (filter.kind === "relative_date") {
+    const [one, many] = RELATIVE_UNIT_LABELS[filter.unit] ?? [filter.unit, filter.unit];
+    const unit = filter.count === 1 ? one : many;
+    const today = filter.include_today ? " (com hoje)" : "";
+    if (filter.operator === "InThis") return `${filter.column} neste ${one}`;
+    return `${filter.column} nos ${filter.operator === "InLast" ? "últimos" : "próximos"} ${filter.count} ${unit}${today}`;
+  }
+  if (filter.kind === "topn") {
+    return `${filter.column}: ${filter.operator === "Top" ? "os" : "os últimos"} ${filter.count} por ${filter.order_by.measure}`;
+  }
+  if (filter.kind === "tuple") {
+    const shown = filter.values.slice(0, 3).map((row) => row.map(showFilterValue).join(" / ")).join("; ");
+    const more = filter.values.length > 3 ? ` e mais ${filter.values.length - 3}` : "";
+    return `${filter.targets.map((t) => t.column).join(" / ")} em ${shown}${more}`;
+  }
   if (filter.kind === "basic") {
     const shown = filter.values.slice(0, 5).map(showFilterValue).join(", ");
     const more = filter.values.length > 5 ? ` e mais ${filter.values.length - 5}` : "";

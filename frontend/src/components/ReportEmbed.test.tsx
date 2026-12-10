@@ -25,7 +25,7 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("powerbi-client", () => ({
-  models: { TokenType: { Embed: 1 }, BackgroundType: { Transparent: 0 }, ExportDataType: { Summarized: 1 }, VisualContainerDisplayMode: { Visible: 0, Hidden: 1 }, FilterType: { Advanced: 0, Basic: 1, IncludeExclude: 3 } },
+  models: { TokenType: { Embed: 1 }, BackgroundType: { Transparent: 0 }, ExportDataType: { Summarized: 1 }, VisualContainerDisplayMode: { Visible: 0, Hidden: 1 }, FilterType: { Advanced: 0, Basic: 1, IncludeExclude: 3, RelativeDate: 4, TopN: 5, Tuple: 6 } },
 }));
 vi.mock("../utils/powerbiService", () => ({
   getPowerBiService: () => mocks.service,
@@ -663,6 +663,32 @@ describe("ReportEmbed - filtros para os alertas", () => {
     expect(toAlertFilter({ filterType: 0, target: alvo, logicalOperator: "And", conditions: [{ operator: "Banana", value: 1 }] })).toBe("skip");
   });
 
+  it("converte data relativa, os N primeiros e filtro de varias colunas", () => {
+    // O servico manda o operador e a unidade como numero do enum ou como nome
+    expect(toAlertFilter({ filterType: 4, target: alvo, operator: 0, timeUnitsCount: 7, timeUnitType: 0, includeToday: true })).toEqual({
+      kind: "relative_date", table: "Carteira", column: "hub", operator: "InLast", count: 7, unit: "Days", include_today: true,
+    });
+    expect(toAlertFilter({ filterType: 4, target: alvo, operator: "InThis", timeUnitsCount: 1, timeUnitType: "CalendarMonths" })).toMatchObject({
+      operator: "InThis", unit: "CalendarMonths", include_today: false,
+    });
+    // "Neste mes" que corre, minutos e contagem invalida nao vao
+    expect(toAlertFilter({ filterType: 4, target: alvo, operator: "InThis", timeUnitType: "Months" })).toBe("skip");
+    expect(toAlertFilter({ filterType: 4, target: alvo, operator: 0, timeUnitsCount: 5, timeUnitType: 7 })).toBe("skip");
+    expect(toAlertFilter({ filterType: 4, target: alvo, operator: 0, timeUnitsCount: 0, timeUnitType: 0 })).toBe("skip");
+
+    expect(toAlertFilter({ filterType: 5, target: alvo, operator: "Top", itemCount: 5, orderBy: { table: "M", measure: "Total" } })).toEqual({
+      kind: "topn", table: "Carteira", column: "hub", operator: "Top", count: 5, order_by: { table: "M", measure: "Total" },
+    });
+    // Ordenar por coluna nao tem conversao
+    expect(toAlertFilter({ filterType: 5, target: alvo, operator: "Top", itemCount: 5, orderBy: { table: "M", column: "x" } })).toBe("skip");
+
+    const alvos = [{ table: "G", column: "uf" }, { table: "G", column: "cidade" }];
+    expect(toAlertFilter({ filterType: 6, target: alvos, operator: "In", values: [[{ value: "ES" }, { value: "Vitoria" }]] })).toEqual({
+      kind: "tuple", targets: alvos, values: [["ES", "Vitoria"]],
+    });
+    expect(toAlertFilter({ filterType: 6, target: alvos, operator: "In", values: [[{ value: "ES" }]] })).toBe("skip");
+  });
+
   it("junta filtros do relatorio, da pagina, do visual e das segmentacoes, sem repetir", async () => {
     getEmbedConfig.mockResolvedValue({ ...CONFIG, show_page_nav: false });
     const ref = createRef<ReportEmbedHandle>();
@@ -684,7 +710,7 @@ describe("ReportEmbed - filtros para os alertas", () => {
 
     const lidos = await ref.current!.getAlertFilters("card");
 
-    expect(lidos.filters.map((f) => f.column)).toEqual(["hub", "ano"]);
+    expect(lidos.filters.map((f) => ("column" in f ? f.column : ""))).toEqual(["hub", "ano"]);
     // Um de data relativa e uma segmentacao que nao respondeu
     expect(lidos.skipped).toBe(2);
     mocks.embedded.getActivePage.mockReset();

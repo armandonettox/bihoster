@@ -183,3 +183,82 @@ class TestRunner:
             alert_runner.check_alert(alerta_id, lambda: db_session)
 
         assert consultas == ["[Total]"]
+
+
+def _rel(operator, unit, count=1, include_today=False):
+    return {"kind": "relative_date", "table": "Cal", "column": "data", "operator": operator, "count": count, "unit": unit, "include_today": include_today}
+
+
+class TestDataRelativa:
+    def test_ultimos_dias_terminam_ontem_ou_hoje(self):
+        (sem_hoje,) = build_filter_args([_rel("InLast", "Days", 7)])
+        assert sem_hoje == "FILTER(ALL('Cal'[data]), 'Cal'[data] >= ((TODAY() - 1) - 6) && 'Cal'[data] < (TODAY() - 1) + 1)"
+        (com_hoje,) = build_filter_args([_rel("InLast", "Days", 7, include_today=True)])
+        assert "'Cal'[data] >= ((TODAY() - 0) - 6) && 'Cal'[data] < (TODAY() - 0) + 1" in com_hoje
+
+    def test_proximos_dias_e_este_dia(self):
+        (proximos,) = build_filter_args([_rel("InNext", "Days", 3)])
+        assert ">= (TODAY() + 1) &&" in proximos and "< ((TODAY() + 1) + 2) + 1" in proximos
+        (hoje,) = build_filter_args([_rel("InThis", "Days")])
+        assert ">= TODAY() && 'Cal'[data] < TODAY() + 1" in hoje
+
+    def test_semanas_correm_sao_sete_dias_cada(self):
+        (f,) = build_filter_args([_rel("InLast", "Weeks", 2)])
+        assert "- 13)" in f
+
+    def test_meses_e_anos_correm(self):
+        (meses,) = build_filter_args([_rel("InLast", "Months", 3)])
+        assert "EDATE(TODAY(), -3)" in meses
+        (anos,) = build_filter_args([_rel("InLast", "Years", 1)])
+        assert "EDATE(TODAY(), -12)" in anos
+
+    def test_unidades_de_calendario(self):
+        (mes,) = build_filter_args([_rel("InThis", "CalendarMonths")])
+        assert "DATE(YEAR(TODAY()), MONTH(TODAY()), 1)" in mes and "EOMONTH(TODAY(), 0)" in mes
+        (mes_passado,) = build_filter_args([_rel("InLast", "CalendarMonths", 1)])
+        assert "EDATE(DATE(YEAR(TODAY()), MONTH(TODAY()), 1), -1)" in mes_passado
+        (ano,) = build_filter_args([_rel("InThis", "CalendarYears")])
+        assert "DATE(YEAR(TODAY()), 1, 1)" in ano and "DATE(YEAR(TODAY()), 12, 31)" in ano
+        (semana,) = build_filter_args([_rel("InThis", "CalendarWeeks")])
+        assert "WEEKDAY(TODAY(), 1)" in semana
+
+    def test_este_periodo_nao_vale_para_meses_que_correm(self):
+        # Um filtro assim guardado fora do formato e ignorado, nao derruba a verificacao
+        assert build_filter_args([_rel("InThis", "Months")]) == []
+        with pytest.raises(ValidationError):
+            _parse_relative = {"kind": "relative_date", "table": "T", "column": "c", "operator": "InThis", "unit": "Months"}
+            from app.core.alert_filters import RelativeDateFilter
+
+            RelativeDateFilter.model_validate(_parse_relative)
+
+
+class TestNPrimeiros:
+    def test_top_ordena_pela_medida_em_ordem_decrescente(self):
+        (arg,) = build_filter_args([{"kind": "topn", "table": "Hub", "column": "hub", "operator": "Top", "count": 5, "order_by": {"table": "M", "measure": "Total"}}])
+        assert arg == "TOPN(5, ALL('Hub'[hub]), 'M'[Total], DESC)"
+
+    def test_bottom_e_com_outros_filtros_calcula_dentro_deles(self):
+        top = {"kind": "topn", "table": "Hub", "column": "hub", "operator": "Bottom", "count": 3, "order_by": {"table": "M", "measure": "Total"}}
+        basic = {"kind": "basic", "table": "Cal", "column": "ano", "operator": "In", "values": [2026]}
+        # O N primeiros vem por ultimo, mesmo guardado antes
+        args = build_filter_args([top, basic])
+        assert args[0] == "TREATAS({2026}, 'Cal'[ano])"
+        assert args[1] == "CALCULATETABLE(TOPN(3, ALL('Hub'[hub]), 'M'[Total], ASC), TREATAS({2026}, 'Cal'[ano]))"
+
+    def test_contagem_fora_do_limite_e_ignorada(self):
+        assert build_filter_args([{"kind": "topn", "table": "H", "column": "h", "operator": "Top", "count": 0, "order_by": {"table": "M", "measure": "T"}}]) == []
+
+
+class TestTupla:
+    def test_combinacoes_viram_treatas_com_varias_colunas(self):
+        (arg,) = build_filter_args(
+            [{"kind": "tuple", "targets": [{"table": "G", "column": "uf"}, {"table": "G", "column": "cidade"}], "values": [["ES", "Vitoria"], ["CE", None]]}]
+        )
+        assert arg == "TREATAS({(\"ES\", \"Vitoria\"), (\"CE\", BLANK())}, 'G'[uf], 'G'[cidade])"
+
+    def test_linha_com_tamanho_diferente_das_colunas_e_ignorada(self):
+        assert build_filter_args([{"kind": "tuple", "targets": [{"table": "G", "column": "a"}, {"table": "G", "column": "b"}], "values": [["x"]]}]) == []
+
+    def test_nome_com_caractere_de_controle_nao_passa(self):
+        assert build_filter_args([{"kind": "tuple", "targets": [{"table": "G", "column": "a"}, {"table": "G", "column": "b"}], "values": [["x", "y"]]}]) == []
+
