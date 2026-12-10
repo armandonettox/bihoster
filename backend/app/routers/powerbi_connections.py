@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core import powerbi
+from app.core import powerbi, report_layout
 from app.core.database import get_db
 from app.core.access_deps import require_global_permission
 from sqlalchemy import func
@@ -27,6 +27,7 @@ def _invalidate_connection_caches(db: Session, connection_id: int) -> None:
     """Limpa todos os caches derivados de uma conta: token do Azure AD, catalogo do Power BI e,
     pros relatorios que usam a conta, embed token e info de atualizacao."""
     powerbi.invalidate_token_cache(connection_id)
+    report_layout.invalidate_connection(connection_id)
     invalidate_catalog_cache(connection_id)
     embed_router.invalidate_refresh_info_for_connection(connection_id)
     for report in db.query(Report).filter(Report.powerbi_connection_id == connection_id).all():

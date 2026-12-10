@@ -12,6 +12,14 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.62.6 - 2026-12-10 - Alertas: destaque também em visuais agrupados e mais filtros
+
+- **Destaque de visuais dentro de grupos:** o servidor lê a definição do relatório pela API do Fabric (`getDefinition`), descobre o grupo de cada visual e soma a posição dos grupos. Com isso o destaque cai no lugar exato também nos cartões e gráficos agrupados, sem depender da heurística de sobreposição. Precisa que a conta do Power BI tenha acesso de leitura ao relatório na API do Fabric; sem acesso, nada muda: vale a regra da 1.62.5 (sem destaque quando a posição é ambígua). O resultado fica guardado por 30 minutos (5 em caso de falha).
+- **Mais filtros vão com o alerta:** filtros sobre o valor de uma medida (o valor do alerta só vale quando a condição é verdadeira, como no cartão), os N primeiros ordenados por coluna (com soma, média, mínimo, máximo ou contagem) e filtros de hierarquia (ano e mês, por exemplo). O nível da hierarquia é tratado como o nome da coluna do modelo, que é o padrão do Power BI; seleção que mistura níveis ou que exclui itens continua de fora, e o aviso depois de criar diz quantos ficaram de fora.
+- **Ajuda dos alertas** com link para a documentação da Microsoft.
+
+![Ajuda dos alertas com o link da documentação (dados fictícios)](img/alerta-ajuda.jpg)
+
 ## 1.62.5 - 2026-12-10 - Alertas: numeração dos visuais e destaque conferidos no relatório real
 
 - **Numeração igual à do Power BI Service:** conferido no relatório de cobrança, "cardVisual 1, 2, 3…" seguem a ordem alfabética do nome interno de cada visual (por tipo), e não a posição na tela. O portal passa a numerar do mesmo jeito.

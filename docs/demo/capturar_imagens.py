@@ -522,6 +522,13 @@ def shot_alert_footer_menu(page):
     page.wait_for_timeout(300)
 
 
+def shot_alert_help(page):
+    shot_alert_beside_report(page)
+    page.get_by_role("button", name="Ajuda sobre alertas").click()
+    page.wait_for_selector(".alr-help")
+    page.wait_for_timeout(300)
+
+
 def shot_alert_manage(page):
     _open_alerts_drawer(page)
     _alert_create_tab(page)
@@ -603,6 +610,7 @@ SHOTS = [
     ("alerta-escolher-visual", "1.62.0", (1480, 734), shot_alert_beside_report),
     ("alerta-visual-selecionado", "1.62.0", (1480, 734), shot_alert_create),
     ("alerta-menu-rodape", "1.62.2", (1480, 734), shot_alert_footer_menu),
+    ("alerta-ajuda", "1.62.6", (1480, 734), shot_alert_help),
 ]
 
 

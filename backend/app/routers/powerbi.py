@@ -7,7 +7,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.core import dataset_security, powerbi, report_stats
+from app.core import dataset_security, powerbi, report_layout, report_stats
 from app.core.audit import log_view_once
 from app.core.database import get_db
 from app.core.report_lookup import find_report
@@ -340,6 +340,20 @@ def refresh_info(
 
     connection = _get_connection_or_error(db, report)
     return _get_dataset_refresh_info(connection, report.pbi_workspace_id, report.pbi_dataset_id)
+
+
+@router.get("/reports/{report_id}/visual-offsets")
+def visual_offsets(
+    workspace_id: int,
+    report_id: int,
+    db: Session = Depends(get_db),
+    _=Depends(require_report_permission("relatorio.ver")),
+):
+    """Deslocamento dos visuais que estao dentro de grupos, por pagina, lido da definicao do relatorio no Fabric. Serve so para
+    o destaque do visual no modo Alertas: sem acesso ao Fabric devolve `available: false` (nunca erro) e o portal usa a heuristica."""
+    report = _get_report_or_404(db, workspace_id, report_id)
+    connection = _get_connection_or_error(db, report)
+    return report_layout.get_visual_offsets(_connection_snapshot(connection), report.pbi_workspace_id, report.pbi_report_id).to_dict()
 
 
 def _connection_snapshot(connection: PowerBIConnection) -> SimpleNamespace:

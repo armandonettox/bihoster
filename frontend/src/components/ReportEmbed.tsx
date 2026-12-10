@@ -228,6 +228,15 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
   const spotGeomRef = useRef<{ pageWidth: number; pageHeight: number; displayOption?: number; x: number; y: number; width: number; height: number } | null>(null);
   // Com painel de paginas ou de filtros ao lado a pagina ocupa so parte da area e a conta nao fecha: nao desenha
   const canSpotlightRef = useRef(false);
+  // Deslocamento dos visuais dentro de grupos (lido no servidor), pedido uma vez por relatorio
+  const offsetsRef = useRef<{ reportId: number; load: Promise<reportsApi.VisualOffsets | null> } | null>(null);
+  function loadVisualOffsets(): Promise<reportsApi.VisualOffsets | null> {
+    if (effectiveWorkspaceId == null) return Promise.resolve(null);
+    if (offsetsRef.current?.reportId !== reportId) {
+      offsetsRef.current = { reportId, load: Promise.resolve().then(() => reportsApi.getVisualOffsets(effectiveWorkspaceId, reportId)).catch(() => null) };
+    }
+    return offsetsRef.current.load;
+  }
 
   function placeSpotlight() {
     const geom = spotGeomRef.current;
@@ -382,7 +391,7 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
       }
       try {
         const page = await report.getActivePage();
-        const visuals = await page.getVisuals();
+        const [visuals, offsets] = await Promise.all([page.getVisuals(), loadVisualOffsets()]);
         // A pessoa pode ter escolhido outro visual enquanto este era lido
         if (spotlightNameRef.current !== name) return;
         const visual = visuals.find((v) => v.name === name);
@@ -392,9 +401,15 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
         } else {
           // Tamanho e modo de exibicao da pagina como salvos no relatorio; sem o tamanho nao ha como saber onde o visual cai
           const dims = pageDimensions(page.defaultSize);
-          const reliable = placementIsReliable({ name: visual.name, x: layout.x, y: layout.y, width: layout.width, height: layout.height }, visuals);
+          // Com a definicao do relatorio, a posicao de quem esta num grupo e a do grupo mais a do visual: exata, sem heuristica
+          const shift = offsets?.available ? offsets.pages[page.name]?.[visual.name] : undefined;
+          const x = layout.x + (shift?.dx ?? 0);
+          const y = layout.y + (shift?.dy ?? 0);
+          const reliable = offsets?.available
+            ? true
+            : placementIsReliable({ name: visual.name, x: layout.x, y: layout.y, width: layout.width, height: layout.height }, visuals);
           spotGeomRef.current = dims && reliable
-            ? { pageWidth: dims.width, pageHeight: dims.height, displayOption: page.defaultDisplayOption, x: layout.x, y: layout.y, width: layout.width, height: layout.height }
+            ? { pageWidth: dims.width, pageHeight: dims.height, displayOption: page.defaultDisplayOption, x, y, width: layout.width, height: layout.height }
             : null;
         }
       } catch {

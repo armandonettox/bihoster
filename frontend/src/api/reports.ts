@@ -97,6 +97,19 @@ export async function getCollectionRefreshInfo(workspaceId: number): Promise<Rec
   return data;
 }
 
+export interface VisualOffsets {
+  /** false quando o servidor nao conseguiu ler a definicao do relatorio (sem permissao no Fabric, por exemplo) */
+  available: boolean;
+  /** nome tecnico da pagina -> nome do visual -> deslocamento do grupo (so visuais dentro de grupos) */
+  pages: Record<string, Record<string, { dx: number; dy: number }>>;
+}
+
+/** Deslocamento dos visuais dentro de grupos, para o destaque do visual cair no lugar certo. */
+export async function getVisualOffsets(workspaceId: number, reportId: number): Promise<VisualOffsets> {
+  const { data } = await api.get(`/workspaces/${workspaceId}/powerbi/reports/${reportId}/visual-offsets`);
+  return data;
+}
+
 export async function getReportPages(workspaceId: number, reportId: number): Promise<ReportPage[]> {
   const { data } = await api.get(`/workspaces/${workspaceId}/reports/${reportId}/pages`);
   return data;

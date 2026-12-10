@@ -523,6 +523,10 @@ export default function ReportAlertsDrawer({
               <li>O servidor confere o valor com os filtros que o relatório mostrava ao criar o alerta, e envia o aviso aos destinatários.</li>
               <li>Em Gerenciar alertas você muda a condição, a frequência e os destinatários, pausa ou exclui o alerta.</li>
             </ul>
+            <p>
+              Para saber como os alertas funcionam no Power BI, veja{" "}
+              <a href="https://learn.microsoft.com/pt-br/power-bi/create-reports/service-set-data-alerts" target="_blank" rel="noopener noreferrer">a documentação da Microsoft</a>.
+            </p>
           </div>
         </Modal>
       )}

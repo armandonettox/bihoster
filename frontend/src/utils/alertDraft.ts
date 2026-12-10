@@ -260,7 +260,14 @@ export function describeFilter(filter: AlertFilter): string {
     return `${filter.column} nos ${filter.operator === "InLast" ? "últimos" : "próximos"} ${filter.count} ${unit}${today}`;
   }
   if (filter.kind === "topn") {
-    return `${filter.column}: ${filter.operator === "Top" ? "os" : "os últimos"} ${filter.count} por ${filter.order_by.measure}`;
+    return `${filter.column}: ${filter.operator === "Top" ? "os" : "os últimos"} ${filter.count} por ${filter.order_by.measure ?? filter.order_by.column}`;
+  }
+  if (filter.kind === "measure") {
+    const parts = filter.conditions.map((c) => {
+      const label = FILTER_OPERATOR_LABELS[c.operator] ?? c.operator;
+      return c.operator === "IsBlank" || c.operator === "IsNotBlank" ? label : `${label} ${showFilterValue(c.value)}`;
+    });
+    return `${filter.measure} ${parts.join(filter.logical === "Or" ? " ou " : " e ")}`;
   }
   if (filter.kind === "tuple") {
     const shown = filter.values.slice(0, 3).map((row) => row.map(showFilterValue).join(" / ")).join("; ");

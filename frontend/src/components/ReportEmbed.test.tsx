@@ -25,17 +25,18 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("powerbi-client", () => ({
-  models: { TokenType: { Embed: 1 }, BackgroundType: { Transparent: 0 }, ExportDataType: { Summarized: 1 }, VisualContainerDisplayMode: { Visible: 0, Hidden: 1 }, FilterType: { Advanced: 0, Basic: 1, IncludeExclude: 3, RelativeDate: 4, TopN: 5, Tuple: 6 } },
+  models: { TokenType: { Embed: 1 }, BackgroundType: { Transparent: 0 }, ExportDataType: { Summarized: 1 }, VisualContainerDisplayMode: { Visible: 0, Hidden: 1 }, FilterType: { Advanced: 0, Basic: 1, IncludeExclude: 3, RelativeDate: 4, TopN: 5, Tuple: 6, Hierarchy: 9 } },
 }));
 vi.mock("../utils/powerbiService", () => ({
   getPowerBiService: () => mocks.service,
   isPreloadStarted: () => true,
 }));
 vi.mock("../context/WorkspaceContext", () => ({ useWorkspace: () => ({ currentWorkspace: { id: 3 } }) }));
-vi.mock("../api/reports", () => ({ getEmbedConfig: vi.fn() }));
+vi.mock("../api/reports", () => ({ getEmbedConfig: vi.fn(), getVisualOffsets: vi.fn() }));
 vi.mock("../utils/download", () => ({ downloadBlob: vi.fn() }));
 
 const getEmbedConfig = vi.mocked(reportsApi.getEmbedConfig);
+const getVisualOffsets = vi.mocked(reportsApi.getVisualOffsets);
 
 const CONFIG: EmbedConfig = {
   report_id: "pbi-rel",
@@ -649,6 +650,36 @@ describe("ReportEmbed - visuais para os alertas", () => {
     mocks.embedded.getActivePage.mockReset();
   });
 
+  it("com a definicao do relatorio, o visual dentro de grupo e destacado no lugar exato", async () => {
+    getVisualOffsets.mockResolvedValue({ available: true, pages: { P: { cartao: { dx: 300, dy: 100 } } } });
+    const ref = await abrir({ show_page_nav: false });
+    mocks.embedded.getActivePage.mockResolvedValue({
+      name: "P",
+      displayName: "P",
+      defaultSize: { width: 1000, height: 500 },
+      getVisuals: vi.fn().mockResolvedValue([
+        v("grafico", "lineChart", "Evolução", { x: 0, y: 0, width: 400, height: 200 }),
+        v("cartao", "cardVisual", "", { x: 0, y: 0, width: 200, height: 100 }),
+      ]),
+    });
+    const frame = document.querySelector(".report-embed-frame") as HTMLElement;
+    Object.defineProperty(frame, "clientWidth", { configurable: true, value: 500 });
+    Object.defineProperty(frame, "clientHeight", { configurable: true, value: 250 });
+
+    await act(async () => {
+      await ref.current!.spotlightVisual("cartao");
+    });
+
+    // Escala 0,5: x = (0 + 300) * 0,5 e y = (0 + 100) * 0,5
+    const caixa = document.querySelector(".report-spotlight-box") as HTMLElement;
+    expect(caixa).toBeTruthy();
+    expect(caixa.style.left).toBe("150px");
+    expect(caixa.style.top).toBe("50px");
+    expect(caixa.style.width).toBe("100px");
+    getVisualOffsets.mockReset();
+    mocks.embedded.getActivePage.mockReset();
+  });
+
   it("sem o tamanho da pagina nao desenha o destaque", async () => {
     const ref = await abrir({ show_page_nav: false });
     mocks.embedded.getActivePage.mockResolvedValue({
@@ -724,8 +755,39 @@ describe("ReportEmbed - filtros para os alertas", () => {
     expect(toAlertFilter({ filterType: 5, target: alvo, operator: "Top", itemCount: 5, orderBy: { table: "M", measure: "Total" } })).toEqual({
       kind: "topn", table: "Carteira", column: "hub", operator: "Top", count: 5, order_by: { table: "M", measure: "Total" },
     });
-    // Ordenar por coluna nao tem conversao
-    expect(toAlertFilter({ filterType: 5, target: alvo, operator: "Top", itemCount: 5, orderBy: { table: "M", column: "x" } })).toBe("skip");
+    // Ordenar por coluna: com agregacao (numero ou nome) ou pelo proprio valor
+    expect(toAlertFilter({ filterType: 5, target: alvo, operator: "Top", itemCount: 5, orderBy: { table: "V", column: "valor", aggregationFunction: 0 } })).toEqual({
+      kind: "topn", table: "Carteira", column: "hub", operator: "Top", count: 5, order_by: { table: "V", column: "valor", aggregation: "Sum" },
+    });
+    expect(toAlertFilter({ filterType: 5, target: alvo, operator: "Bottom", itemCount: 2, orderBy: { table: "V", column: "data" } })).toMatchObject({
+      order_by: { table: "V", column: "data" },
+    });
+    expect(toAlertFilter({ filterType: 5, target: alvo, operator: "Top", itemCount: 5, orderBy: { table: "V", column: "valor", aggregationFunction: "Mediana" } })).toBe("skip");
+
+    // Filtro de medida (so condicoes numericas)
+    const medida = { table: "Medidas", measure: "Total" };
+    expect(toAlertFilter({ filterType: 0, target: medida, logicalOperator: "And", conditions: [{ operator: "GreaterThan", value: 100 }] })).toEqual({
+      kind: "measure", table: "Medidas", measure: "Total", logical: "And", conditions: [{ operator: "GreaterThan", value: 100 }],
+    });
+    expect(toAlertFilter({ filterType: 0, target: medida, conditions: [{ operator: "IsBlank" }] })).toMatchObject({ conditions: [{ operator: "IsBlank", value: null }] });
+    expect(toAlertFilter({ filterType: 0, target: medida, conditions: [{ operator: "Contains", value: "x" }] })).toBe("skip");
+    expect(toAlertFilter({ filterType: 0, target: medida, conditions: [{ operator: "Is", value: "texto" }] })).toBe("skip");
+    expect(toAlertFilter({ filterType: 1, target: medida, operator: "In", values: [1] })).toBe("skip");
+
+    // Hierarquia: caminhos no mesmo nivel viram combinacoes; um nivel so vira filtro simples
+    const niveis = [{ table: "Cal", hierarchy: "Data", hierarchyLevel: "ano" }, { table: "Cal", hierarchy: "Data", hierarchyLevel: "mes" }];
+    expect(toAlertFilter({
+      filterType: 9, target: niveis,
+      hierarchyData: [{ value: 2026, children: [{ value: "jan", operator: "Selected" }, { value: "fev", operator: "Selected" }] }],
+    })).toEqual({ kind: "tuple", targets: [{ table: "Cal", column: "ano" }, { table: "Cal", column: "mes" }], values: [[2026, "jan"], [2026, "fev"]] });
+    expect(toAlertFilter({ filterType: 9, target: niveis, hierarchyData: [{ value: 2026 }, { value: 2025 }] })).toEqual({
+      kind: "basic", table: "Cal", column: "ano", operator: "In", values: [2026, 2025],
+    });
+    // Niveis misturados, exclusao e mais caminho que niveis nao vao
+    expect(toAlertFilter({ filterType: 9, target: niveis, hierarchyData: [{ value: 2026, children: [{ value: "jan" }] }, { value: 2025 }] })).toBe("skip");
+    expect(toAlertFilter({ filterType: 9, target: niveis, hierarchyData: [{ value: 2026, operator: "NotSelected" }] })).toBe("skip");
+    expect(toAlertFilter({ filterType: 9, target: niveis, hierarchyData: [{ value: 1, children: [{ value: 2, children: [{ value: 3 }] }] }] })).toBe("skip");
+    expect(toAlertFilter({ filterType: 9, target: niveis, hierarchyData: [] })).toBe("skip");
 
     const alvos = [{ table: "G", column: "uf" }, { table: "G", column: "cidade" }];
     expect(toAlertFilter({ filterType: 6, target: alvos, operator: "In", values: [[{ value: "ES" }, { value: "Vitoria" }]] })).toEqual({

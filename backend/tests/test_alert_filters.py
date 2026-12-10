@@ -262,3 +262,53 @@ class TestTupla:
     def test_nome_com_caractere_de_controle_nao_passa(self):
         assert build_filter_args([{"kind": "tuple", "targets": [{"table": "G", "column": "a"}, {"table": "G", "column": "b"}], "values": [["x", "y"]]}]) == []
 
+
+
+class TestNPrimeirosPorColuna:
+    def _top(self, order_by):
+        return build_filter_args([{"kind": "topn", "table": "Hub", "column": "hub", "operator": "Top", "count": 3, "order_by": order_by}])[0]
+
+    def test_coluna_com_soma(self):
+        arg = self._top({"table": "Vendas", "column": "valor", "aggregation": "Sum"})
+        assert arg == "TOPN(3, ALL('Hub'[hub]), CALCULATE(SUM('Vendas'[valor])), DESC)"
+
+    def test_contagem_distinta_e_nao_nulos(self):
+        assert "DISTINCTCOUNT('V'[c])" in self._top({"table": "V", "column": "c", "aggregation": "Count"})
+        assert "COUNTA('V'[c])" in self._top({"table": "V", "column": "c", "aggregation": "CountNonNull"})
+
+    def test_coluna_sem_agregacao_ordena_pelo_proprio_valor(self):
+        assert self._top({"table": "Hub", "column": "data"}) == "TOPN(3, ALL('Hub'[hub]), 'Hub'[data], DESC)"
+
+    def test_medida_continua_igual(self):
+        assert self._top({"table": "M", "measure": "Total"}) == "TOPN(3, ALL('Hub'[hub]), 'M'[Total], DESC)"
+
+    def test_medida_e_coluna_juntas_ou_nenhuma_sao_recusadas(self):
+        assert build_filter_args([{"kind": "topn", "table": "H", "column": "h", "operator": "Top", "count": 3, "order_by": {"table": "M", "measure": "T", "column": "c"}}]) == []
+        assert build_filter_args([{"kind": "topn", "table": "H", "column": "h", "operator": "Top", "count": 3, "order_by": {"table": "M"}}]) == []
+
+
+class TestFiltroDeMedida:
+    def _f(self, **extra):
+        return {"kind": "measure", "table": "Medidas", "measure": "Total", "conditions": [{"operator": "GreaterThan", "value": 100}], **extra}
+
+    def test_envolve_a_medida_em_um_if(self):
+        assert with_filters("[Soma]", [self._f()]) == "IF((('Medidas'[Total] > 100)), [Soma], BLANK())"
+
+    def test_junto_com_outros_filtros_fica_dentro_do_calculate(self):
+        basico = {"kind": "basic", "table": "T", "column": "c", "operator": "In", "values": ["a"]}
+        dax = with_filters("[Soma]", [basico, self._f()])
+        assert dax == "CALCULATE(IF((('Medidas'[Total] > 100)), [Soma], BLANK()), TREATAS({\"a\"}, 'T'[c]))"
+
+    def test_duas_condicoes_com_ou(self):
+        f = self._f(logical="Or", conditions=[{"operator": "LessThan", "value": 1}, {"operator": "IsBlank"}])
+        assert "('Medidas'[Total] < 1) || (ISBLANK('Medidas'[Total]))" in with_filters("[Soma]", [f])
+
+    def test_valor_nao_numerico_e_recusado(self):
+        assert with_filters("[Soma]", [self._f(conditions=[{"operator": "Is", "value": "texto"}])]) == "[Soma]"
+
+    def test_operador_de_texto_e_recusado(self):
+        assert with_filters("[Soma]", [self._f(conditions=[{"operator": "Contains", "value": 1}])]) == "[Soma]"
+
+    def test_valor_vazio_vira_teste_de_branco(self):
+        f = self._f(conditions=[{"operator": "IsNot"}])
+        assert "NOT(ISBLANK('Medidas'[Total]))" in with_filters("[Soma]", [f])

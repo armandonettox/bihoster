@@ -111,23 +111,67 @@ class RelativeDateFilter(_Target):
         return self
 
 
-class OrderTarget(BaseModel):
-    table: str
-    measure: str
+AGGREGATIONS = ("Sum", "Avg", "Min", "Max", "Count", "CountNonNull")
 
-    @field_validator("table", "measure")
+
+class OrderTarget(BaseModel):
+    """O que ordena os N primeiros: uma medida, ou uma coluna (com a agregacao que o relatorio usa; sem agregacao, o proprio valor da coluna)."""
+
+    table: str
+    measure: Optional[str] = None
+    column: Optional[str] = None
+    aggregation: Optional[Literal[AGGREGATIONS]] = None  # type: ignore[valid-type]
+
+    @field_validator("table", "measure", "column")
     @classmethod
-    def _names(cls, value: str) -> str:
-        return _clean_name(value)
+    def _names(cls, value: Optional[str]) -> Optional[str]:
+        return None if value is None else _clean_name(value)
+
+    @model_validator(mode="after")
+    def _one_target(self):
+        if (self.measure is None) == (self.column is None):
+            raise ValueError("Informe a medida ou a coluna que ordena.")
+        if self.measure is not None and self.aggregation is not None:
+            raise ValueError("Medida nao tem agregacao.")
+        return self
 
 
 class TopNFilter(_Target):
-    """Os N primeiros (ou ultimos) valores da coluna, pela ordem de uma medida."""
+    """Os N primeiros (ou ultimos) valores da coluna, pela ordem de uma medida ou de uma coluna."""
 
     kind: Literal["topn"]
     operator: Literal["Top", "Bottom"]
     count: int = Field(ge=1, le=1000)
     order_by: OrderTarget
+
+
+MEASURE_OPERATORS = ("LessThan", "LessThanOrEqual", "GreaterThan", "GreaterThanOrEqual", "Is", "IsNot", "IsBlank", "IsNotBlank")
+
+
+class MeasureCondition(BaseModel):
+    operator: Literal[MEASURE_OPERATORS]  # type: ignore[valid-type]
+    value: Union[int, float, None] = None
+
+    @field_validator("value")
+    @classmethod
+    def _value(cls, value):
+        return _clean_scalar(value)
+
+
+class MeasureFilter(BaseModel):
+    """Filtro sobre o valor de uma medida (ex: "valor maior que 100"). Num cartao ele decide se o numero aparece: a medida do
+    alerta so vale quando a condicao e verdadeira, senao fica em branco."""
+
+    kind: Literal["measure"]
+    table: str
+    measure: str
+    logical: Literal["And", "Or"] = "And"
+    conditions: list[MeasureCondition] = Field(min_length=1, max_length=2)
+
+    @field_validator("table", "measure")
+    @classmethod
+    def _names(cls, value: str) -> str:
+        return _clean_name(value)
 
 
 class TupleFilter(BaseModel):
@@ -147,7 +191,7 @@ class TupleFilter(BaseModel):
         return self
 
 
-AlertFilter = Annotated[Union[BasicFilter, AdvancedFilter, RelativeDateFilter, TopNFilter, TupleFilter], Field(discriminator="kind")]
+AlertFilter = Annotated[Union[BasicFilter, AdvancedFilter, RelativeDateFilter, TopNFilter, TupleFilter, MeasureFilter], Field(discriminator="kind")]
 _FILTER_ADAPTER = TypeAdapter(AlertFilter)
 
 
@@ -239,6 +283,29 @@ def _relative_range(item: RelativeDateFilter) -> tuple[str, str]:
     return f"DATE({year} + 1, 1, 1)", f"DATE({year} + {n}, 12, 31)"
 
 
+def _order_expression(order: OrderTarget) -> str:
+    ref = column_ref(order.table, order.measure or order.column or "")
+    if order.measure is not None:
+        return ref
+    functions = {"Sum": "SUM", "Avg": "AVERAGE", "Min": "MIN", "Max": "MAX", "Count": "DISTINCTCOUNT", "CountNonNull": "COUNTA"}
+    if order.aggregation is None:
+        return ref
+    # Dentro do TOPN a coluna esta em contexto de linha: o CALCULATE a transforma em filtro para agregar so aquele valor
+    return f"CALCULATE({functions[order.aggregation]}({ref}))"
+
+
+def _measure_condition(measure: str, condition: MeasureCondition) -> str:
+    op = condition.operator
+    if op == "IsBlank":
+        return f"ISBLANK({measure})"
+    if op == "IsNotBlank":
+        return f"NOT(ISBLANK({measure}))"
+    comparison = {"Is": "=", "IsNot": "<>", "GreaterThan": ">", "GreaterThanOrEqual": ">=", "LessThan": "<", "LessThanOrEqual": "<="}
+    if condition.value is None:
+        return f"ISBLANK({measure})" if op == "Is" else f"NOT(ISBLANK({measure}))"
+    return f"{measure} {comparison[op]} {dax_literal(condition.value)}"
+
+
 def _parse(raw: dict):
     return _FILTER_ADAPTER.validate_python({"kind": "basic", **raw})
 
@@ -255,6 +322,8 @@ def build_filter_args(filters: list[dict]) -> list[str]:
             item = _parse(raw)
         except Exception:  # noqa: BLE001 - dado guardado fora do formato: nao derruba a checagem do alerta
             continue
+        if isinstance(item, MeasureFilter):
+            continue  # entra em with_filters, em volta da medida
         if isinstance(item, TopNFilter):
             top_filters.append(item)
             continue
@@ -282,15 +351,35 @@ def build_filter_args(filters: list[dict]) -> list[str]:
             args.append(f"FILTER(ALL({column}), {expr})")
     for item in top_filters:
         column = column_ref(item.table, item.column)
-        measure = column_ref(item.order_by.table, item.order_by.measure)
         order = "DESC" if item.operator == "Top" else "ASC"
-        top = f"TOPN({item.count}, ALL({column}), {measure}, {order})"
+        top = f"TOPN({item.count}, ALL({column}), {_order_expression(item.order_by)}, {order})"
         args.append(f"CALCULATETABLE({top}, {', '.join(args)})" if args else top)
     return args
 
 
+def _measure_filter_conditions(filters: list[dict]) -> list[str]:
+    conditions: list[str] = []
+    for raw in filters[:MAX_FILTERS]:
+        try:
+            item = _parse(raw)
+        except Exception:  # noqa: BLE001
+            continue
+        if not isinstance(item, MeasureFilter):
+            continue
+        measure = column_ref(item.table, item.measure)
+        joiner = " && " if item.logical == "And" else " || "
+        conditions.append("(" + joiner.join(f"({_measure_condition(measure, c)})" for c in item.conditions) + ")")
+    return conditions
+
+
 def with_filters(measure_expression: str, filters: Optional[list[dict]]) -> str:
+    """A medida do alerta com os filtros do relatorio. Filtro de medida entra por dentro: o valor so aparece se a condicao
+    for verdadeira (como no cartao do relatorio), calculada com os mesmos filtros da medida."""
     args = build_filter_args(filters or [])
+    conditions = _measure_filter_conditions(filters or [])
+    expression = measure_expression
+    if conditions:
+        expression = f"IF({' && '.join(conditions)}, {measure_expression}, BLANK())"
     if not args:
-        return measure_expression
-    return f"CALCULATE({measure_expression}, {', '.join(args)})"
+        return expression
+    return f"CALCULATE({expression}, {', '.join(args)})"

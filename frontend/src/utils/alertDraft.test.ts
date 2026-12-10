@@ -196,6 +196,8 @@ describe("describeFilter - datas relativas, N primeiros e combinacoes", () => {
 
   it("N primeiros e combinacao de colunas", () => {
     expect(describeFilter({ kind: "topn", table: "H", column: "hub", operator: "Top", count: 5, order_by: { table: "M", measure: "Total" } })).toBe("hub: os 5 por Total");
+    expect(describeFilter({ kind: "topn", table: "H", column: "hub", operator: "Bottom", count: 3, order_by: { table: "V", column: "valor", aggregation: "Sum" } })).toBe("hub: os últimos 3 por valor");
+    expect(describeFilter({ kind: "measure", table: "M", measure: "Total", logical: "And", conditions: [{ operator: "GreaterThan", value: 100 }, { operator: "LessThan", value: 500 }] })).toBe("Total maior que 100 e menor que 500");
     expect(describeFilter({ kind: "tuple", targets: [{ table: "G", column: "uf" }, { table: "G", column: "cidade" }], values: [["ES", "Vitoria"], ["CE", null]] })).toBe("uf / cidade em ES / Vitoria; CE / (em branco)");
   });
 });

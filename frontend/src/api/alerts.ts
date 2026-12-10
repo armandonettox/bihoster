@@ -61,14 +61,23 @@ export interface RelativeDateAlertFilter {
   include_today: boolean;
 }
 
-/** Os N primeiros (ou ultimos) valores de uma coluna, pela ordem de uma medida */
+/** Os N primeiros (ou ultimos) valores de uma coluna, pela ordem de uma medida ou de uma coluna (com a agregacao do relatorio) */
 export interface TopNAlertFilter {
   kind: "topn";
   table: string;
   column: string;
   operator: "Top" | "Bottom";
   count: number;
-  order_by: { table: string; measure: string };
+  order_by: { table: string; measure?: string; column?: string; aggregation?: "Sum" | "Avg" | "Min" | "Max" | "Count" | "CountNonNull" };
+}
+
+/** Filtro sobre o valor de uma medida: a medida do alerta so vale quando a condicao for verdadeira */
+export interface MeasureAlertFilter {
+  kind: "measure";
+  table: string;
+  measure: string;
+  logical: "And" | "Or";
+  conditions: { operator: string; value: number | null }[];
 }
 
 /** Combinacoes de valores de varias colunas (hierarquia ou filtro de varias colunas) */
@@ -78,7 +87,7 @@ export interface TupleAlertFilter {
   values: FilterValue[][];
 }
 
-export type AlertFilter = BasicAlertFilter | AdvancedAlertFilter | RelativeDateAlertFilter | TopNAlertFilter | TupleAlertFilter;
+export type AlertFilter = BasicAlertFilter | AdvancedAlertFilter | RelativeDateAlertFilter | TopNAlertFilter | TupleAlertFilter | MeasureAlertFilter;
 
 export interface Measure {
   measure_name: string;
