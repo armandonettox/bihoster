@@ -12,6 +12,20 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.62.0 - 2026-12-09 - Alertas: escolher o visual como no Power BI Service
+
+Conferido lado a lado com o Power BI Service: a lista de escolha agora é de **visuais**, e as medidas aparecem depois de escolher o visual.
+
+- **Lista "Selecione um visual...":** mostra os visuais da página pelo título (ou "card 1", "cardVisual 2" quando o visual não tem título), em ordem alfabética. Antes ela mostrava medidas soltas e demorava mais de 10 segundos em páginas com muitos visuais; agora abre na hora e só lê as medidas do visual escolhido.
+- **Criar um alerta para:** o visual escolhido mostra cada medida dele numa linha própria, com o seu botão **Criar** (um visual com duas medidas, como o gráfico de linhas, cria um alerta para cada uma) e **Cancelar** abaixo.
+- **Visual em destaque:** ao escolher um visual (na lista ou clicando nele), o resto do relatório escurece e só ele fica à mostra. O clique continua passando para o relatório, então dá para trocar de visual clicando em outro. O destaque só aparece quando o relatório está sem painel de páginas nem de filtros ao lado, onde a posição do visual é exata.
+- **Tela inicial da aba Criar alerta:** sino, "Nunca perca uma alteração importante", a faixa amarela "Clique em um visual no relatório", o "Ou" e "Escolha na lista", como no Power BI.
+- **Gerenciar alertas:** "Selecione um alerta para modificar ou remover:" e o botão **Novo alerta** aparecem mesmo sem alertas, e o título da gaveta não repete mais o nome do relatório.
+
+![Aba Criar alerta: sino, faixa amarela e lista de visuais (dados fictícios)](img/alerta-escolher-visual.jpg)
+
+![Visual selecionado com a linha Criar de cada medida (dados fictícios)](img/alerta-visual-selecionado.jpg)
+
 ## 1.61.3 - 2026-12-09 - Alertas: campo de e-mail corrigido, erros legíveis e nomes de medida mais tolerantes
 
 - **Campo "Enviar para":** o endereço de e-mail estourava o campo no cartão do alerta e o botão de remover ficava cortado. Agora o rótulo fica acima do campo, que usa a largura toda da gaveta, e e-mails muito compridos terminam em reticências.

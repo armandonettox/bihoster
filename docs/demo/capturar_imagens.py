@@ -594,6 +594,8 @@ SHOTS = [
     ("alerta-intervalo", "1.60.0", (1280, 900), shot_alert_manage),
     ("alerta-aumenta-em", "1.60.0", (1280, 900), shot_alert_change),
     ("alerta-ao-lado-do-relatorio", "1.61.0", (1280, 760), shot_alert_beside_report),
+    ("alerta-escolher-visual", "1.62.0", (1480, 734), shot_alert_beside_report),
+    ("alerta-visual-selecionado", "1.62.0", (1480, 734), shot_alert_create),
 ]
 
 
