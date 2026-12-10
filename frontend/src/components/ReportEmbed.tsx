@@ -239,10 +239,10 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
     const scale = Math.min(width / geom.pageWidth, height / geom.pageHeight);
     const offsetX = (width - geom.pageWidth * scale) / 2;
     const offsetY = (height - geom.pageHeight * scale) / 2;
-    setSpotlight({
-      frame: { left: frame.offsetLeft, top: frame.offsetTop, width, height },
-      box: { left: offsetX + geom.x * scale, top: offsetY + geom.y * scale, width: geom.width * scale, height: geom.height * scale },
-    });
+    const box = { left: offsetX + geom.x * scale, top: offsetY + geom.y * scale, width: geom.width * scale, height: geom.height * scale };
+    // Um visual que cai fora da area mostra que a conta nao fechou (outro ajuste de pagina): melhor sem destaque que no lugar errado
+    const outside = box.left < -2 || box.top < -2 || box.left + box.width > width + 2 || box.top + box.height > height + 2;
+    setSpotlight(outside ? null : { frame: { left: frame.offsetLeft, top: frame.offsetTop, width, height }, box });
   }
 
   // Redesenha o destaque quando a area do relatorio muda de tamanho
