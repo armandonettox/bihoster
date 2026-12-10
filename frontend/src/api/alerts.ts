@@ -31,6 +31,27 @@ export const CONDITION_LABELS: Record<AlertCondition, string> = {
   decreases_by: "diminui em",
 };
 
+export type FilterValue = string | number | boolean | null;
+
+/** Um filtro do relatorio guardado no alerta: o servidor consulta a medida com ele, como o relatorio mostrava */
+export interface BasicAlertFilter {
+  kind: "basic";
+  table: string;
+  column: string;
+  operator: "In" | "NotIn";
+  values: FilterValue[];
+}
+
+export interface AdvancedAlertFilter {
+  kind: "advanced";
+  table: string;
+  column: string;
+  logical: "And" | "Or";
+  conditions: { operator: string; value: FilterValue }[];
+}
+
+export type AlertFilter = BasicAlertFilter | AdvancedAlertFilter;
+
 export interface Measure {
   measure_name: string;
   table_name: string;
@@ -59,6 +80,8 @@ export interface Alert {
   /** O "Por" das regras de mudanca esta em porcentagem */
   value_is_percent?: boolean;
   recipients: string[];
+  /** Filtros do relatorio na hora da criacao (v1.62.1; pode faltar num servidor antigo) */
+  filters?: AlertFilter[];
   subject: string | null;
   message: string | null;
   check_interval_minutes: number;
@@ -84,6 +107,7 @@ export interface AlertInput {
   include_max?: boolean;
   value_is_percent?: boolean;
   recipients: string[];
+  filters?: AlertFilter[];
   subject?: string | null;
   message?: string | null;
   check_interval_minutes?: number;

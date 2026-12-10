@@ -1,4 +1,4 @@
-import type { Alert, AlertCondition, AlertInput } from "../api/alerts";
+import type { Alert, AlertCondition, AlertFilter, AlertInput } from "../api/alerts";
 import { MAX_RECIPIENTS, isEmail } from "./subscriptionDraft";
 
 /** O rascunho de um alerta na tela, no estilo do Power BI Service: a regra é "Alterações" (mudança desde a checagem
@@ -223,6 +223,37 @@ export function describeAlert(alert: Alert): string {
 }
 
 /** O nome que aparece no cartão: o do alerta ou, sem nome, "<medida> Alerta" */
+const FILTER_OPERATOR_LABELS: Record<string, string> = {
+  LessThan: "menor que",
+  LessThanOrEqual: "menor ou igual a",
+  GreaterThan: "maior que",
+  GreaterThanOrEqual: "maior ou igual a",
+  Contains: "contém",
+  DoesNotContain: "não contém",
+  StartsWith: "começa com",
+  DoesNotStartWith: "não começa com",
+  Is: "é",
+  IsNot: "não é",
+  IsBlank: "está em branco",
+  IsNotBlank: "não está em branco",
+};
+
+const showFilterValue = (value: string | number | boolean | null) => (value === null ? "(em branco)" : String(value));
+
+/** Um filtro do relatório guardado no alerta, em uma linha: "hub em ES, CE" ou "valor menor que 10 ou maior que 100" */
+export function describeFilter(filter: AlertFilter): string {
+  if (filter.kind === "basic") {
+    const shown = filter.values.slice(0, 5).map(showFilterValue).join(", ");
+    const more = filter.values.length > 5 ? ` e mais ${filter.values.length - 5}` : "";
+    return `${filter.column} ${filter.operator === "In" ? "em" : "fora de"} ${shown}${more}`;
+  }
+  const parts = filter.conditions.map((c) => {
+    const label = FILTER_OPERATOR_LABELS[c.operator] ?? c.operator;
+    return c.operator === "IsBlank" || c.operator === "IsNotBlank" ? label : `${label} ${showFilterValue(c.value)}`;
+  });
+  return `${filter.column} ${parts.join(filter.logical === "Or" ? " ou " : " e ")}`;
+}
+
 /** A mensagem de uma verificação que falhou, em duas partes: uma frase curta e o texto original do servidor (que costuma ser um JSON do Power BI) */
 export function summarizeAlertError(message: string): { summary: string; detail: string } {
   const detail = message.trim();

@@ -54,12 +54,14 @@ type VisualDaPagina = { name: string; title: string; type: string; label: string
 let clicar: (visual: { name: string; title: string }) => void = () => {};
 const medidasPorVisual = vi.fn();
 const destacar = vi.fn().mockResolvedValue(undefined);
+const lerFiltros = vi.fn();
 
 function embed(visuais: VisualDaPagina[]) {
   return {
     current: {
       listPageVisuals: vi.fn().mockResolvedValue(visuais),
       spotlightVisual: destacar,
+      getAlertFilters: lerFiltros,
       getVisualMeasures: medidasPorVisual,
       onVisualClick: vi.fn((listener: typeof clicar) => {
         clicar = listener;
@@ -93,6 +95,7 @@ const botao = (nome: string | RegExp) => screen.queryByRole("button", { name: no
 beforeEach(() => {
   vi.resetAllMocks();
   destacar.mockResolvedValue(undefined);
+  lerFiltros.mockResolvedValue({ filters: [], skipped: 0 });
   medidasPorVisual.mockResolvedValue([]);
   listar.mockResolvedValue([]);
   medidasDoModelo.mockResolvedValue([]);
@@ -141,6 +144,36 @@ describe("ReportAlertsDrawer - criar alerta", () => {
     expect(await screen.findByRole("tab", { name: /Gerenciar alertas \(1\)/ })).toBeTruthy();
     expect(screen.getByRole("radio", { name: /Alterações/ })).toBeTruthy();
     expect(destacar).toHaveBeenLastCalledWith(null);
+  });
+
+  it("o alerta leva os filtros que o relatorio mostra agora", async () => {
+    const filtro = { kind: "basic", table: "Carteira", column: "hub", operator: "In", values: ["ES"] };
+    medidasPorVisual.mockResolvedValue([TOTAL]);
+    lerFiltros.mockResolvedValue({ filters: [filtro], skipped: 0 });
+    criar.mockResolvedValue(alerta({ id: 9 }));
+    abrir();
+    const select = await screen.findByLabelText("Escolha na lista");
+    await waitFor(() => expect(within(select).getAllByRole("option").length).toBe(4));
+    fireEvent.change(select, { target: { value: "v1" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Criar" }));
+
+    await waitFor(() => expect(criar).toHaveBeenCalledTimes(1));
+    expect(lerFiltros).toHaveBeenCalledWith("v1");
+    expect(criar.mock.calls[0][2]).toMatchObject({ filters: [filtro] });
+  });
+
+  it("avisa quando algum filtro do relatorio nao pode ir junto, e cria o alerta mesmo assim", async () => {
+    medidasPorVisual.mockResolvedValue([TOTAL]);
+    lerFiltros.mockResolvedValue({ filters: [], skipped: 2 });
+    criar.mockResolvedValue(alerta({ id: 9 }));
+    abrir();
+    const select = await screen.findByLabelText("Escolha na lista");
+    await waitFor(() => expect(within(select).getAllByRole("option").length).toBe(4));
+    fireEvent.change(select, { target: { value: "v1" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Criar" }));
+
+    expect(await screen.findByText(/2 filtro\(s\) do relatório não puderam ser aplicados/)).toBeTruthy();
+    expect(criar.mock.calls[0][2]).not.toHaveProperty("filters");
   });
 
   it("clicar num visual do relatorio escolhe esse visual", async () => {
@@ -384,6 +417,28 @@ describe("ReportAlertsDrawer - gerenciar alertas", () => {
     atualizar.mockResolvedValue(alerta());
     fireEvent.click(botao("Aplicar")!);
     await waitFor(() => expect(atualizar).toHaveBeenCalledWith(3, 5, expect.objectContaining({ subject: "Mudou" })));
+  });
+});
+
+describe("ReportAlertsDrawer - filtros nos detalhes", () => {
+  it("Exibir detalhes lista os filtros guardados no alerta", async () => {
+    listar.mockResolvedValue([alerta({ filters: [{ kind: "basic", table: "Carteira", column: "hub", operator: "In", values: ["ES", "CE"] }] })]);
+    abrir();
+    await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" });
+    fireEvent.click(screen.getByRole("button", { name: "Mais opções" }));
+    fireEvent.click(screen.getByRole("button", { name: "Exibir detalhes" }));
+
+    expect(await screen.findByText("hub em ES, CE")).toBeTruthy();
+  });
+
+  it("sem filtros, os detalhes dizem que vale o valor total da medida", async () => {
+    listar.mockResolvedValue([alerta()]);
+    abrir();
+    await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" });
+    fireEvent.click(screen.getByRole("button", { name: "Mais opções" }));
+    fireEvent.click(screen.getByRole("button", { name: "Exibir detalhes" }));
+
+    expect(await screen.findByText(/Nenhum: o alerta confere o valor total da medida/)).toBeTruthy();
   });
 });
 

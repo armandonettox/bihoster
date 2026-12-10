@@ -2,6 +2,8 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 import * as pbi from "powerbi-client";
 import * as reportsApi from "../api/reports";
 import type { PageVisualInfo } from "../api/aiChat";
+import type { AlertFilter } from "../api/alerts";
+import { MAX_ALERT_FILTERS, SLICER_TYPES, toAlertFilter } from "../utils/alertFilters";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { csvHeaders } from "../utils/csvHeaders";
 import { parseCsv } from "../utils/csvParse";
@@ -67,6 +69,13 @@ interface SpotlightBox {
   box: { left: number; top: number; width: number; height: number };
 }
 
+/** Os filtros do relatorio que valem para um visual (relatorio, pagina, visual e segmentacoes), no formato do alerta, e quantos
+ * nao puderam ser levados (filtro de data relativa, os N primeiros, hierarquia...) */
+export interface AlertFilters {
+  filters: AlertFilter[];
+  skipped: number;
+}
+
 export interface VisualMeasure {
   measure_name: string;
   table_name: string;
@@ -97,6 +106,8 @@ export interface ReportEmbedHandle {
   getPageMeasures: () => Promise<VisualMeasure[]>;
   /** Os visuais da pagina ativa que podem ter alerta (sem texto, imagem, forma, botao e segmentacao), em ordem alfabetica do rotulo */
   listPageVisuals: () => Promise<PageVisual[]>;
+  /** Os filtros que valem para o visual (ou so os do relatorio, da pagina e das segmentacoes, se `visualName` e vazio) */
+  getAlertFilters: (visualName: string) => Promise<AlertFilters>;
   /** Escurece o relatorio e deixa so o visual indicado em destaque (null desliga); nao faz nada se nao der para posicionar com certeza */
   spotlightVisual: (name: string | null) => Promise<void>;
   /** As medidas de UM visual da pagina ativa (uma leitura so, bem mais leve que a pagina inteira); vazio se o visual nao tem valor */
@@ -208,6 +219,7 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
     return load;
   }
 
+  const [spotlight, setSpotlight] = useState<SpotlightBox | null>(null);
   // Destaque do visual escolhido nos alertas: o relatorio fica escurecido e so ele aparece, como no Power BI Service
   const spotlightNameRef = useRef<string | null>(null);
   const spotGeomRef = useRef<{ pageWidth: number; pageHeight: number; x: number; y: number; width: number; height: number } | null>(null);
@@ -317,6 +329,44 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
         return { name: v.name, title: v.title || "", type: v.type, label };
       });
       return list.sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0));
+    },
+    getAlertFilters: async (visualName: string): Promise<AlertFilters> => {
+      const report = embeddedRef.current;
+      if (!report) throw new Error("Relatorio nao carregado ainda.");
+      const page = await report.getActivePage();
+      const visuals = await page.getVisuals();
+      const sources: Promise<unknown[]>[] = [report.getFilters(), page.getFilters()];
+      for (const visual of visuals) {
+        if (visualName && visual.name === visualName) sources.push(visual.getFilters());
+        if (SLICER_TYPES.includes(visual.type)) sources.push(visual.getSlicerState().then((state) => state.filters ?? []));
+      }
+      const settled = await Promise.allSettled(sources);
+      const filters: AlertFilter[] = [];
+      const seen = new Set<string>();
+      let skipped = 0;
+      for (const result of settled) {
+        if (result.status === "rejected") {
+          skipped += 1;
+          continue;
+        }
+        for (const raw of result.value) {
+          const converted = toAlertFilter(raw);
+          if (converted === null) continue;
+          if (converted === "skip") {
+            skipped += 1;
+            continue;
+          }
+          const key = JSON.stringify(converted);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          filters.push(converted);
+        }
+      }
+      if (filters.length > MAX_ALERT_FILTERS) {
+        skipped += filters.length - MAX_ALERT_FILTERS;
+        filters.length = MAX_ALERT_FILTERS;
+      }
+      return { filters, skipped };
     },
     spotlightVisual: async (name: string | null) => {
       spotlightNameRef.current = name;
@@ -448,7 +498,6 @@ const ReportEmbed = forwardRef<ReportEmbedHandle, {
   }));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [spotlight, setSpotlight] = useState<SpotlightBox | null>(null);
   // Barra de abas propria: so existe quando mais de uma aba foi escolhida pro relatorio
   const [tabs, setTabs] = useState<PageTab[]>([]);
   const [activePage, setActivePage] = useState<string | null>(null);

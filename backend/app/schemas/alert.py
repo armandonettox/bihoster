@@ -2,6 +2,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.core.alert_filters import MAX_FILTERS, AlertFilter
 from app.core.alert_rules import rule_error
 
 
@@ -17,6 +18,8 @@ class AlertCreate(BaseModel):
     include_max: Optional[bool] = None
     value_is_percent: Optional[bool] = None
     recipients: list[str] = Field(min_length=1)
+    # Filtros do relatorio no momento da criacao: a medida e consultada com eles
+    filters: list[AlertFilter] = Field(default_factory=list, max_length=MAX_FILTERS)
     subject: Optional[str] = Field(default=None, max_length=150)
     message: Optional[str] = Field(default=None, max_length=1000)
     check_interval_minutes: int = Field(default=60, ge=5, le=1440)
@@ -42,6 +45,8 @@ class AlertUpdate(BaseModel):
     include_max: Optional[bool] = None
     value_is_percent: Optional[bool] = None
     recipients: Optional[list[str]] = None
+    # Troca os filtros guardados (lista vazia tira todos)
+    filters: Optional[list[AlertFilter]] = Field(default=None, max_length=MAX_FILTERS)
     subject: Optional[str] = Field(default=None, max_length=150)
     message: Optional[str] = Field(default=None, max_length=1000)
     check_interval_minutes: Optional[int] = Field(default=None, ge=5, le=1440)
@@ -71,6 +76,7 @@ class AlertOut(BaseModel):
     include_max: bool = True
     value_is_percent: bool = False
     recipients: list[str]
+    filters: list[AlertFilter] = Field(default_factory=list)
     subject: Optional[str]
     message: Optional[str]
     check_interval_minutes: int

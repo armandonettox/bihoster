@@ -2,6 +2,7 @@ import json
 
 from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text, func
 
+from app.core.alert_filters import with_filters
 from app.core.database import Base
 
 COMPARISON_CONDITIONS = (">", "<", ">=", "<=", "=", "!=")
@@ -39,6 +40,8 @@ class ReportAlert(Base):
     value_is_percent = Column(Boolean, nullable=True)
 
     recipients_json = Column(Text, nullable=True)
+    # Coluna da v1.62.1 (nula): filtros do relatorio na hora de criar o alerta, em JSON (ver core/alert_filters.py)
+    filters_json = Column(Text, nullable=True)
     subject = Column(String, nullable=True)
     message = Column(Text, nullable=True)
 
@@ -66,8 +69,22 @@ class ReportAlert(Base):
         self.recipients_json = json.dumps(list(value))
 
     @property
+    def filters(self) -> list[dict]:
+        try:
+            value = json.loads(self.filters_json or "[]")
+        except ValueError:
+            return []
+        return value if isinstance(value, list) else []
+
+    @filters.setter
+    def filters(self, value: list[dict]) -> None:
+        self.filters_json = json.dumps(list(value)) if value else None
+
+    @property
     def dax_expression(self) -> str:
-        """Expressao DAX para consultar o valor atual desta medida."""
+        """Expressao DAX para consultar o valor atual desta medida, com os filtros do relatorio guardados no alerta."""
         if self.table_name:
-            return f"'{self.table_name}'[{self.measure_name}]"
-        return f"[{self.measure_name}]"
+            base = f"'{self.table_name}'[{self.measure_name}]"
+        else:
+            base = f"[{self.measure_name}]"
+        return with_filters(base, self.filters)

@@ -62,6 +62,7 @@ def _out(db: Session, alert: ReportAlert, viewer: User | None = None) -> AlertOu
         include_max=alert.include_max is not False,
         value_is_percent=bool(alert.value_is_percent),
         recipients=alert.recipients,
+        filters=alert.filters,
         subject=alert.subject,
         message=alert.message,
         check_interval_minutes=alert.check_interval_minutes,
@@ -155,6 +156,7 @@ def create_alert(
         enabled=data.enabled,
     )
     alert.recipients = data.recipients
+    alert.filters = [f.model_dump() for f in data.filters]
     db.add(alert)
     db.commit()
     db.refresh(alert)
@@ -195,6 +197,8 @@ def update_alert(
     _apply_rule_changes(alert, changes)
     if "recipients" in changes:
         alert.recipients = changes.pop("recipients")
+    if "filters" in changes:
+        alert.filters = changes.pop("filters") or []
     for field, value in changes.items():
         setattr(alert, field, value)
     db.commit()

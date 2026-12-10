@@ -3,6 +3,7 @@ import type { Alert } from "../api/alerts";
 import {
   alertTitle,
   describeAlert,
+  describeFilter,
   draftFromAlert,
   emptyAlertDraft,
   hasAlertErrors,
@@ -168,5 +169,20 @@ describe("summarizeAlertError", () => {
     const result = summarizeAlertError(longa);
     expect(result.summary.length).toBe(140);
     expect(result.detail).toBe(longa);
+  });
+});
+
+describe("describeFilter", () => {
+  it("filtro basico: em, fora de e o corte em 5 valores", () => {
+    expect(describeFilter({ kind: "basic", table: "T", column: "hub", operator: "In", values: ["ES", "CE"] })).toBe("hub em ES, CE");
+    expect(describeFilter({ kind: "basic", table: "T", column: "hub", operator: "NotIn", values: [null] })).toBe("hub fora de (em branco)");
+    expect(describeFilter({ kind: "basic", table: "T", column: "n", operator: "In", values: [1, 2, 3, 4, 5, 6, 7] })).toBe("n em 1, 2, 3, 4, 5 e mais 2");
+  });
+
+  it("filtro avancado: operadores em portugues e e/ou", () => {
+    expect(
+      describeFilter({ kind: "advanced", table: "T", column: "valor", logical: "Or", conditions: [{ operator: "LessThan", value: 10 }, { operator: "GreaterThan", value: 100 }] }),
+    ).toBe("valor menor que 10 ou maior que 100");
+    expect(describeFilter({ kind: "advanced", table: "T", column: "x", logical: "And", conditions: [{ operator: "IsNotBlank", value: null }] })).toBe("x não está em branco");
   });
 });

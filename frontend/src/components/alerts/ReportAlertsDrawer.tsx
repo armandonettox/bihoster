@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { extractErrorMessage } from "../../api/client";
 import * as alertsApi from "../../api/alerts";
-import type { Alert, Measure } from "../../api/alerts";
+import type { Alert, AlertFilter, Measure } from "../../api/alerts";
 import type { Report } from "../../api/reports";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { formatDateTime } from "../../utils/datetime";
-import { alertTitle, describeAlert } from "../../utils/alertDraft";
+import { alertTitle, describeAlert, describeFilter } from "../../utils/alertDraft";
 import { formatPersonName } from "../../utils/personName";
 import ConfirmDialog from "../ConfirmDialog";
 import Modal from "../Modal";
@@ -288,6 +288,18 @@ export default function ReportAlertsDrawer({
     setCreatingKey(selectedOption.key);
     setActionError(null);
     try {
+      // Os filtros que a pessoa vê agora no relatório vão com o alerta: o servidor consulta a medida com eles
+      let filters: AlertFilter[] = [];
+      let skipped = 0;
+      try {
+        const read = await embedRef.current?.getAlertFilters(selected?.name ?? "");
+        if (read) {
+          filters = read.filters;
+          skipped = read.skipped;
+        }
+      } catch {
+        skipped = 1;
+      }
       // Como no Power BI: o botão Criar já grava o alerta, com a regra "Alterações" e o envio para quem criou
       const created = await alertsApi.createAlert(workspaceId, report.id, {
         name: `${selectedOption.title} Alerta`,
@@ -296,13 +308,14 @@ export default function ReportAlertsDrawer({
         condition: "changes",
         threshold: null,
         recipients: [user.email.toLowerCase()],
+        ...(filters.length > 0 ? { filters } : {}),
       });
       await load();
       clearSelection();
       setTabChosen(true);
       setTab("manage");
       setOpenId(created.id);
-      showToast("Alerta criado.");
+      showToast(skipped > 0 ? `Alerta criado. ${skipped} filtro(s) do relatório não puderam ser aplicados ao alerta.` : "Alerta criado.");
     } catch (err) {
       setActionError(extractErrorMessage(err) || "Não foi possível criar o alerta.");
     } finally {
@@ -410,6 +423,9 @@ export default function ReportAlertsDrawer({
                       <p className="alr-create-label">Criar um alerta para</p>
                       {measures === null && <p className="field-hint" role="status">Lendo o visual...</p>}
                       {clickMessage && <p className="sub-field-error" role="alert">{clickMessage}</p>}
+                      {measures && measures.length > 0 && (
+                        <p className="field-hint">O alerta confere o valor com os filtros que o relatório está mostrando agora.</p>
+                      )}
                       {measures?.map((option) => (
                         <div className="alr-create-row" key={option.key}>
                           <span className="alr-create-target" title={option.label}>
@@ -521,6 +537,14 @@ export default function ReportAlertsDrawer({
             <div className="sub-read-row">
               <span className="sub-read-label">Enviar notificação por e-mail para</span>
               <span className="sub-read-value">{details.recipients.join(", ")}</span>
+            </div>
+            <div className="sub-read-row">
+              <span className="sub-read-label">Filtros do relatório</span>
+              <span className="sub-read-value">
+                {details.filters && details.filters.length > 0
+                  ? details.filters.map((f) => describeFilter(f)).join("; ")
+                  : "Nenhum: o alerta confere o valor total da medida."}
+              </span>
             </div>
             <div className="sub-read-row">
               <span className="sub-read-label">Verificação</span>

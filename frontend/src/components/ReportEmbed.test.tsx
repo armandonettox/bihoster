@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as reportsApi from "../api/reports";
 import type { EmbedConfig } from "../api/reports";
 import { downloadBlob } from "../utils/download";
+import { toAlertFilter } from "../utils/alertFilters";
 import ReportEmbed, { type ReportEmbedHandle } from "./ReportEmbed";
 
 const mocks = vi.hoisted(() => {
@@ -17,13 +18,14 @@ const mocks = vi.hoisted(() => {
     setAccessToken: vi.fn(),
     setPage: vi.fn(),
     getActivePage: vi.fn(),
+    getFilters: vi.fn(),
   };
   const service = { embed: vi.fn(() => embedded), reset: vi.fn() };
   return { handlers, embedded, service };
 });
 
 vi.mock("powerbi-client", () => ({
-  models: { TokenType: { Embed: 1 }, BackgroundType: { Transparent: 0 }, ExportDataType: { Summarized: 1 }, VisualContainerDisplayMode: { Visible: 0, Hidden: 1 } },
+  models: { TokenType: { Embed: 1 }, BackgroundType: { Transparent: 0 }, ExportDataType: { Summarized: 1 }, VisualContainerDisplayMode: { Visible: 0, Hidden: 1 }, FilterType: { Advanced: 0, Basic: 1, IncludeExclude: 3 } },
 }));
 vi.mock("../utils/powerbiService", () => ({
   getPowerBiService: () => mocks.service,
@@ -594,6 +596,53 @@ describe("ReportEmbed - visuais para os alertas", () => {
     });
 
     expect(document.querySelector(".report-spotlight")).toBeNull();
+    mocks.embedded.getActivePage.mockReset();
+  });
+});
+
+describe("ReportEmbed - filtros para os alertas", () => {
+  const alvo = { table: "Carteira", column: "hub" };
+
+  it("converte filtro basico, de incluir/excluir e avancado; 'todos' nao filtra e o resto fica de fora", () => {
+    expect(toAlertFilter({ filterType: 1, target: alvo, operator: "In", values: ["ES", 5, null] })).toEqual({
+      kind: "basic", table: "Carteira", column: "hub", operator: "In", values: ["ES", 5, null],
+    });
+    expect(toAlertFilter({ filterType: 1, target: alvo, operator: "NotIn", values: ["CE"] })).toMatchObject({ operator: "NotIn" });
+    expect(toAlertFilter({ filterType: 1, target: alvo, operator: "All", values: [] })).toBeNull();
+    expect(toAlertFilter({ filterType: 3, target: alvo, isExclude: true, values: ["x"] })).toMatchObject({ kind: "basic", operator: "NotIn" });
+    expect(
+      toAlertFilter({ filterType: 0, target: alvo, logicalOperator: "Or", conditions: [{ operator: "LessThan", value: 10 }, { operator: "GreaterThan", value: 100 }] }),
+    ).toEqual({ kind: "advanced", table: "Carteira", column: "hub", logical: "Or", conditions: [{ operator: "LessThan", value: 10 }, { operator: "GreaterThan", value: 100 }] });
+    // Data relativa, N primeiros, medida e operador desconhecido nao vao
+    expect(toAlertFilter({ filterType: 4, target: alvo })).toBe("skip");
+    expect(toAlertFilter({ filterType: 1, target: { table: "T", measure: "m" }, operator: "In", values: [] })).toBe("skip");
+    expect(toAlertFilter({ filterType: 0, target: alvo, logicalOperator: "And", conditions: [{ operator: "Banana", value: 1 }] })).toBe("skip");
+  });
+
+  it("junta filtros do relatorio, da pagina, do visual e das segmentacoes, sem repetir", async () => {
+    getEmbedConfig.mockResolvedValue({ ...CONFIG, show_page_nav: false });
+    const ref = createRef<ReportEmbedHandle>();
+    render(<ReportEmbed ref={ref} reportId={34} />);
+    await waitFor(() => expect(mocks.service.embed).toHaveBeenCalled());
+    const hub = { filterType: 1, target: alvo, operator: "In", values: ["ES"] };
+    mocks.embedded.getFilters.mockResolvedValue([hub]);
+    mocks.embedded.getActivePage.mockResolvedValue({
+      name: "P",
+      displayName: "P",
+      getFilters: vi.fn().mockResolvedValue([{ filterType: 4, target: alvo }]),
+      getVisuals: vi.fn().mockResolvedValue([
+        { name: "card", type: "card", getFilters: vi.fn().mockResolvedValue([{ filterType: 1, target: { table: "Carteira", column: "ano" }, operator: "In", values: [2026] }]) },
+        { name: "seg", type: "slicer", getFilters: vi.fn(), getSlicerState: vi.fn().mockResolvedValue({ filters: [hub] }) },
+        { name: "seg2", type: "slicer", getFilters: vi.fn(), getSlicerState: vi.fn().mockRejectedValue(new Error("sem estado")) },
+        { name: "outro", type: "card", getFilters: vi.fn().mockResolvedValue([{ filterType: 1, target: { table: "Carteira", column: "x" }, operator: "In", values: [1] }]) },
+      ]),
+    });
+
+    const lidos = await ref.current!.getAlertFilters("card");
+
+    expect(lidos.filters.map((f) => f.column)).toEqual(["hub", "ano"]);
+    // Um de data relativa e uma segmentacao que nao respondeu
+    expect(lidos.skipped).toBe(2);
     mocks.embedded.getActivePage.mockReset();
   });
 });
