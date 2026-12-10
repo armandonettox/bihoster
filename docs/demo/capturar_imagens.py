@@ -516,6 +516,12 @@ def shot_alert_beside_report(page):
     page.wait_for_timeout(400)
 
 
+def shot_alert_footer_menu(page):
+    shot_alert_beside_report(page)
+    page.get_by_role("button", name="Mais opções do rodapé").click()
+    page.wait_for_timeout(300)
+
+
 def shot_alert_manage(page):
     _open_alerts_drawer(page)
     _alert_create_tab(page)
@@ -596,6 +602,7 @@ SHOTS = [
     ("alerta-ao-lado-do-relatorio", "1.61.0", (1280, 760), shot_alert_beside_report),
     ("alerta-escolher-visual", "1.62.0", (1480, 734), shot_alert_beside_report),
     ("alerta-visual-selecionado", "1.62.0", (1480, 734), shot_alert_create),
+    ("alerta-menu-rodape", "1.62.2", (1480, 734), shot_alert_footer_menu),
 ]
 
 

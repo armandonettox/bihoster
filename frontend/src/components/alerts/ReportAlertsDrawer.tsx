@@ -112,6 +112,8 @@ export default function ReportAlertsDrawer({
   const [actionError, setActionError] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<Alert | null>(null);
   const [details, setDetails] = useState<Alert | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [footerMenu, setFooterMenu] = useState(false);
   const [discardThen, setDiscardThen] = useState<(() => void) | null>(null);
 
   const load = useCallback(async () => {
@@ -347,6 +349,9 @@ export default function ReportAlertsDrawer({
       <aside className="rpt-drawer sub-drawer alr-drawer alr-docked" role="complementary" aria-label={`Alertas de ${report.name}`}>
         <header>
           <h2>Alertas</h2>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHelpOpen(true)} aria-label="Ajuda sobre alertas">
+            <span className="material-symbols-outlined" aria-hidden="true">help</span>
+          </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={close} aria-label="Fechar">
             <span className="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
@@ -487,8 +492,40 @@ export default function ReportAlertsDrawer({
             <span className="material-symbols-outlined" aria-hidden="true">bolt</span>
             Alertas do BIHoster (verificados pelo servidor)
           </span>
+          <div className="alr-footer-more">
+            <button type="button" className="btn btn-ghost btn-sm" aria-label="Mais opções do rodapé" aria-expanded={footerMenu} onClick={() => setFooterMenu((v) => !v)}>
+              <span className="material-symbols-outlined" aria-hidden="true">more_horiz</span>
+            </button>
+            {footerMenu && (
+              <div className="alr-footer-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setFooterMenu(false);
+                    setHelpOpen(true);
+                  }}
+                >
+                  Saiba mais
+                </button>
+              </div>
+            )}
+          </div>
         </footer>
       </aside>
+
+      {helpOpen && (
+        <Modal title="Sobre os alertas" onClose={() => setHelpOpen(false)}>
+          <div className="alr-help">
+            <p>Os alertas avisam por e-mail quando o valor de uma medida de um cartão ou de outro visual do relatório muda ou atinge uma condição.</p>
+            <ul>
+              <li>Escolha o visual na lista ou clicando nele no relatório e use Criar na medida que quer acompanhar.</li>
+              <li>O servidor confere o valor com os filtros que o relatório mostrava ao criar o alerta, e envia o aviso aos destinatários.</li>
+              <li>Em Gerenciar alertas você muda a condição, a frequência e os destinatários, pausa ou exclui o alerta.</li>
+            </ul>
+          </div>
+        </Modal>
+      )}
 
       {toDelete && (
         <ConfirmDialog

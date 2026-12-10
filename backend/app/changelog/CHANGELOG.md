@@ -12,6 +12,12 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.62.2 - 2026-12-10 - Alertas: ajuda e menu do rodapé
+
+- **Ícone de ajuda** no topo da gaveta de alertas e **menu "..." no rodapé** com "Saiba mais", como no Power BI Service. Os dois abrem uma explicação curta de como o alerta funciona (visual, filtros do relatório, gerenciar).
+
+![Menu "..." no rodapé da gaveta de alertas (dados fictícios)](img/alerta-menu-rodape.jpg)
+
 ## 1.62.1 - 2026-12-09 - Alertas: o valor conferido leva os filtros do relatório
 
 - **Mesmos filtros do relatório:** ao criar o alerta, o portal guarda os filtros que valem para o visual naquele momento (filtros do relatório, da página e do visual, e o que está marcado nas segmentações). O servidor consulta a medida com esses filtros, então o valor que ele confere é o mesmo que o cartão mostra, e não o total da medida sem filtro.

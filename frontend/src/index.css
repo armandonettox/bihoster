@@ -7014,6 +7014,12 @@ table.table tr:last-child td {
 .alr-new { align-self: flex-end; display: inline-flex; align-items: center; gap: 4px; }
 .alr-new .material-symbols-outlined { font-size: 18px; }
 .alr-footer { margin-top: auto; padding: 10px 18px; border-top: 1px solid var(--color-border); background: var(--color-surface); display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.alr-footer { position: relative; }
+.alr-footer-more { position: absolute; right: 10px; top: 8px; }
+.alr-footer-menu { position: absolute; right: 0; bottom: 100%; min-width: 140px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); padding: 4px; z-index: 5; }
+.alr-footer-menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 6px 10px; border-radius: 4px; color: inherit; cursor: pointer; font: inherit; }
+.alr-footer-menu button:hover { background: var(--color-bg); }
+.alr-help ul { padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
 .alr-footer-title { font-weight: 600; }
 .alr-footer-text { display: inline-flex; align-items: center; gap: 6px; color: var(--color-primary-text); }
 .alr-footer-text .material-symbols-outlined { font-size: 18px; }

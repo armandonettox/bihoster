@@ -554,3 +554,21 @@ describe("ReportAlertsDrawer - alteracoes nao salvas", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("ReportAlertsDrawer - ajuda", () => {
+  it("o icone de ajuda e o Saiba mais do rodape abrem a explicacao", async () => {
+    listar.mockResolvedValue([]);
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Ajuda sobre alertas" }));
+    expect(await screen.findByText(/avisam por e-mail quando o valor de uma medida/)).toBeTruthy();
+
+  });
+
+  it("o menu do rodape tem Saiba mais", async () => {
+    listar.mockResolvedValue([]);
+    abrir();
+    fireEvent.click(await screen.findByRole("button", { name: "Mais opções do rodapé" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Saiba mais" }));
+    expect(await screen.findByText("Sobre os alertas")).toBeTruthy();
+  });
+});
