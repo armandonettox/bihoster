@@ -37,6 +37,14 @@ interface Option {
 
 const optionKey = (m: Measure) => `${m.table_name}\u0001${m.measure_name}`;
 
+/** Nome sem maiúsculas, acentos, espaços nem sublinhados: "Vidas ativas" e `vidas_ativas` ficam iguais */
+const looseName = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+
 /** Uma medida lida de um visual vira uma opção da lista. O rótulo é o nome da medida, não o título do visual: o título costuma ser
  * genérico ("Cartão") ou longo, e visuais diferentes com a mesma medida viram um alerta só (o Power BI também mostra a medida). */
 function optionFromVisual(m: VisualMeasure): Option {
@@ -114,13 +122,17 @@ export default function ReportAlertsDrawer({
 
   // As medidas reais do modelo (nome e tabela): os visuais também trazem colunas, eixos e campos de texto, que não servem para alerta
   const modelMeasures = useRef<Map<string, Measure> | null>(null);
+  // O mesmo por um nome "simplificado": o visual mostra "Vidas ativas" para a medida `vidas_ativas`
+  const modelMeasuresLoose = useRef<Map<string, Measure> | null>(null);
 
   /** Só medidas de verdade, sem repetir; sem a lista do modelo, aceita o que o visual trouxe */
   function toOptions(found: VisualMeasure[]): Option[] {
     const result: Option[] = [];
     const seen = new Set<string>();
     for (const m of found) {
-      const real = modelMeasures.current ? modelMeasures.current.get(m.measure_name) : { measure_name: m.measure_name, table_name: m.table_name };
+      const real = modelMeasures.current
+        ? (modelMeasures.current.get(m.measure_name) ?? modelMeasuresLoose.current?.get(looseName(m.measure_name)))
+        : { measure_name: m.measure_name, table_name: m.table_name };
       if (!real) continue;
       const option = optionFromVisual({ ...real, visual_title: m.visual_title });
       if (seen.has(option.key)) continue;
@@ -140,7 +152,10 @@ export default function ReportAlertsDrawer({
       ]);
       if (cancelled) return;
       const model = modelResult.status === "fulfilled" ? modelResult.value : [];
-      if (model.length > 0) modelMeasures.current = new Map(model.map((m) => [m.measure_name, m]));
+      if (model.length > 0) {
+        modelMeasures.current = new Map(model.map((m) => [m.measure_name, m]));
+        modelMeasuresLoose.current = new Map(model.map((m) => [looseName(m.measure_name), m]));
+      }
       const fromPage = pageResult.status === "fulfilled" ? toOptions(pageResult.value) : [];
       if (fromPage.length > 0) return setOptions(fromPage);
       if (model.length > 0) {

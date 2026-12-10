@@ -223,6 +223,18 @@ export function describeAlert(alert: Alert): string {
 }
 
 /** O nome que aparece no cartão: o do alerta ou, sem nome, "<medida> Alerta" */
+/** A mensagem de uma verificação que falhou, em duas partes: uma frase curta e o texto original do servidor (que costuma ser um JSON do Power BI) */
+export function summarizeAlertError(message: string): { summary: string; detail: string } {
+  const detail = message.trim();
+  if (/DAX|DatasetExecuteQueriesError|executeQueries/i.test(detail)) {
+    return { summary: "Não foi possível consultar a medida no Power BI. Confira se o nome da medida é o do modelo.", detail };
+  }
+  if (/timeout|tempo esgotado|timed out/i.test(detail)) {
+    return { summary: "O Power BI demorou demais para responder. O servidor tenta de novo na próxima verificação.", detail };
+  }
+  return { summary: detail.length > 140 ? `${detail.slice(0, 137)}...` : detail, detail: detail.length > 140 ? detail : "" };
+}
+
 export function alertTitle(alert: Pick<Alert, "name" | "measure_name">): string {
   return alert.name?.trim() || `${alert.measure_name} Alerta`;
 }

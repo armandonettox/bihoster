@@ -9,6 +9,7 @@ import {
   inputFromDraft,
   parseNumber,
   sameAlertDraft,
+  summarizeAlertError,
   validateAlertDraft,
   type AlertDraft,
 } from "./alertDraft";
@@ -146,5 +147,26 @@ describe("descricao", () => {
   it("o titulo sem nome e a medida mais Alerta", () => {
     expect(alertTitle({ name: null, measure_name: "Total" })).toBe("Total Alerta");
     expect(alertTitle({ name: "Meta", measure_name: "Total" })).toBe("Meta");
+  });
+});
+
+describe("summarizeAlertError", () => {
+  it("troca o erro do DAX por uma frase e guarda o original", () => {
+    const original = 'Falha ao executar query DAX: HTTP 400 -- {"error":{"code":"DatasetExecuteQueriesError"}}';
+    const result = summarizeAlertError(original);
+    expect(result.summary).toMatch(/Confira se o nome da medida é o do modelo/);
+    expect(result.detail).toBe(original);
+  });
+
+  it("explica a demora do Power BI", () => {
+    expect(summarizeAlertError("Request timed out").summary).toMatch(/demorou demais/);
+  });
+
+  it("mensagem curta fica como esta e sem detalhes; a longa e cortada", () => {
+    expect(summarizeAlertError("SMTP não configurado")).toEqual({ summary: "SMTP não configurado", detail: "" });
+    const longa = "x".repeat(300);
+    const result = summarizeAlertError(longa);
+    expect(result.summary.length).toBe(140);
+    expect(result.detail).toBe(longa);
   });
 });

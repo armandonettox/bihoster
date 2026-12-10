@@ -6981,6 +6981,10 @@ table.table tr:last-child td {
 .rpt-drawer.alr-docked { position: relative; inset: auto; width: 400px; max-width: 45vw; flex: none; z-index: auto; box-shadow: none; border-left: 1px solid var(--color-border); }
 .alr-pick-hint { margin: 0 0 var(--space-3, 12px); padding: 10px 12px; border-radius: 6px; background: var(--color-surface-alt, rgba(0,0,0,0.04)); font-size: 13px; }
 .alr-create-cancel { margin-top: 10px; }
+.alr-card-error p { margin: 0; }
+.alr-card-error details { margin-top: 4px; }
+.alr-card-error summary { cursor: pointer; color: var(--color-text-muted); }
+.alr-card-error pre { margin: 4px 0 0; max-height: 140px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; }
 .alr-tabs { display: flex; gap: 20px; padding: 0 18px; border-bottom: 1px solid var(--color-border); }
 .alr-tab { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 2px 8px; font: inherit; color: var(--color-text-muted); cursor: pointer; }
 .alr-tab:hover { color: var(--color-text); }

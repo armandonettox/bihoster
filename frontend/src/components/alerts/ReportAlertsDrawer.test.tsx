@@ -202,6 +202,23 @@ describe("ReportAlertsDrawer - criar alerta", () => {
     expect(await screen.findByText("Este visual não tem um valor para acompanhar.")).toBeTruthy();
   });
 
+  it("o rotulo do visual ('Vidas ativas') acha a medida do modelo (vidas_ativas)", async () => {
+    medidasDoModelo.mockResolvedValue([{ measure_name: "vidas_ativas", table_name: "Carteira" }]);
+    medidasPorVisual.mockResolvedValue([{ table_name: "", measure_name: "Vidas ativas", visual_title: "Cartão" }]);
+    criar.mockResolvedValue(alerta({ id: 9, measure_name: "vidas_ativas" }));
+    abrir({ embedRef: embed([{ table_name: "", measure_name: "Vidas ativas", visual_title: "Cartão" }]) });
+    const select = await screen.findByLabelText("Selecione um visual");
+    await waitFor(() => expect(within(select).getAllByRole("option").length).toBe(2));
+    expect(screen.getByRole("option", { name: "vidas_ativas" })).toBeTruthy();
+
+    clicar({ name: "card", title: "" });
+    await screen.findByText("Criar um alerta para:");
+    fireEvent.click(botao("Criar")!);
+
+    await waitFor(() => expect(criar).toHaveBeenCalledTimes(1));
+    expect(criar.mock.calls[0][2]).toMatchObject({ measure_name: "vidas_ativas", table_name: "Carteira" });
+  });
+
   it("sem visual na pagina, lista as medidas do modelo", async () => {
     medidasDoModelo.mockResolvedValue([{ measure_name: "Receita", table_name: "Vendas" }]);
     abrir({ embedRef: embed([]) });
@@ -350,6 +367,19 @@ describe("ReportAlertsDrawer - gerenciar alertas", () => {
     atualizar.mockResolvedValue(alerta());
     fireEvent.click(botao("Aplicar")!);
     await waitFor(() => expect(atualizar).toHaveBeenCalledWith(3, 5, expect.objectContaining({ subject: "Mudou" })));
+  });
+});
+
+describe("ReportAlertsDrawer - verificacao com erro", () => {
+  it("mostra uma frase curta e deixa o texto do servidor em Detalhes", async () => {
+    listar.mockResolvedValue([
+      alerta({ last_status: "error", last_message: 'Falha ao consultar medida: Falha ao executar query DAX: HTTP 400 -- {"error":{"code":"DatasetExecuteQueriesError"}}' }),
+    ]);
+    abrir();
+
+    expect(await screen.findByText(/Não foi possível consultar a medida no Power BI/)).toBeTruthy();
+    expect(screen.getByText("Detalhes")).toBeTruthy();
+    expect(screen.getByText(/DatasetExecuteQueriesError/)).toBeTruthy();
   });
 });
 

@@ -10,12 +10,29 @@ import {
   hasAlertErrors,
   inputFromDraft,
   sameAlertDraft,
+  summarizeAlertError,
   validateAlertDraft,
   type AlertDraft,
 } from "../../utils/alertDraft";
 import KebabMenu from "../KebabMenu";
 import MenuIcon from "../MenuIcon";
 import AlertRuleEditor from "./AlertRuleEditor";
+
+/** A última verificação que falhou: uma frase curta e, se há mais, o texto do servidor numa área que abre ao clicar */
+function AlertErrorNote({ message }: { message: string }) {
+  const { summary, detail } = summarizeAlertError(message);
+  return (
+    <div className="sub-field-error alr-card-error" role="status">
+      <p>Última verificação falhou: {summary}</p>
+      {detail && (
+        <details>
+          <summary>Detalhes</summary>
+          <pre>{detail}</pre>
+        </details>
+      )}
+    </div>
+  );
+}
 
 /** Um alerta na aba "Gerenciar alertas": o cartão do Power BI com sino, nome, lixeira e menu "...", e a regra editável
  * logo abaixo quando o cartão está selecionado. */
@@ -202,7 +219,7 @@ export default function AlertCard({
           {dirty && <span className="sub-pill sub-pill-warn">Alterações não salvas</span>}
         </div>
       )}
-      {alert.last_status === "error" && alert.last_message && <p className="sub-field-error alr-card-error">Última verificação falhou: {alert.last_message}</p>}
+      {alert.last_status === "error" && alert.last_message && <AlertErrorNote message={alert.last_message} />}
 
       {expanded && (
         <div className="alr-card-body">
