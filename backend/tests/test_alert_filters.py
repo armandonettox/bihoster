@@ -184,6 +184,38 @@ class TestRunner:
 
         assert consultas == ["[Total]"]
 
+    def test_erro_com_filtro_de_hierarquia_orienta_a_refazer_o_alerta(self, db_session, cenario):
+        alerta_id = _alerta(db_session, cenario.rel_a)
+        alerta = db_session.get(ReportAlert, alerta_id)
+        alerta.filters = [
+            {"kind": "tuple", "targets": [{"table": "Cal", "column": "ano"}, {"table": "Cal", "column": "mes"}], "values": [[2026, "dez"]]}
+        ]
+        db_session.commit()
+
+        with (
+            patch.object(alert_runner, "load_smtp_config", return_value=None),
+            patch.object(powerbi, "get_report_details", return_value={"datasetId": "ds"}),
+            patch.object(powerbi, "query_measure_value", side_effect=powerbi.PowerBIError("coluna nao existe")),
+        ):
+            alert_runner.check_alert(alerta_id, lambda: db_session)
+
+        alerta = db_session.get(ReportAlert, alerta_id)
+        assert alerta.last_status == "error"
+        assert "hierarquia" in alerta.last_message and len(alerta.last_message) <= 300
+
+    def test_erro_sem_filtro_de_hierarquia_nao_leva_a_dica(self, db_session, cenario):
+        alerta_id = _alerta(db_session, cenario.rel_a)
+
+        with (
+            patch.object(alert_runner, "load_smtp_config", return_value=None),
+            patch.object(powerbi, "get_report_details", return_value={"datasetId": "ds"}),
+            patch.object(powerbi, "query_measure_value", side_effect=powerbi.PowerBIError("falhou")),
+        ):
+            alert_runner.check_alert(alerta_id, lambda: db_session)
+
+        alerta = db_session.get(ReportAlert, alerta_id)
+        assert alerta.last_status == "error" and "hierarquia" not in alerta.last_message
+
 
 def _rel(operator, unit, count=1, include_today=False):
     return {"kind": "relative_date", "table": "Cal", "column": "data", "operator": operator, "count": count, "unit": unit, "include_today": include_today}

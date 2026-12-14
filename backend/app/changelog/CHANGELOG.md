@@ -12,7 +12,11 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
-## 1.62.6 - 2026-12-10 - Alertas: destaque também em visuais agrupados e mais filtros
+## 1.62.7 - 2026-12-14 - Alertas: escolher a medida quando o cartão não casa com o modelo
+
+- **Cartão sem medida encontrada:** quando o nome mostrado num cartão, KPI ou medidor não casa com nenhuma medida do modelo, a tela deixa de dizer só "este visual não tem um valor" e lista as medidas do modelo para a pessoa escolher a certa. Segmentações continuam com o aviso de antes.
+- **Filtro de hierarquia com nível renomeado:** se a verificação de um alerta com filtro de hierarquia ou de várias colunas falha, a mensagem de erro agora orienta a criar o alerta de novo. O filtro não é ignorado de propósito: sem ele o valor seria outro e poderia disparar um e-mail errado.
+
 
 - **Destaque de visuais dentro de grupos:** o servidor lê a definição do relatório pela API do Fabric (`getDefinition`), descobre o grupo de cada visual e soma a posição dos grupos. Com isso o destaque cai no lugar exato também nos cartões e gráficos agrupados, sem depender da heurística de sobreposição. Precisa que a conta do Power BI tenha acesso de leitura ao relatório na API do Fabric; sem acesso, nada muda: vale a regra da 1.62.5 (sem destaque quando a posição é ambígua). O resultado fica guardado por 30 minutos (5 em caso de falha).
 - **Mais filtros vão com o alerta:** filtros sobre o valor de uma medida (o valor do alerta só vale quando a condição é verdadeira, como no cartão), os N primeiros ordenados por coluna (com soma, média, mínimo, máximo ou contagem) e filtros de hierarquia (ano e mês, por exemplo). O nível da hierarquia é tratado como o nome da coluna do modelo, que é o padrão do Power BI; seleção que mistura níveis ou que exclui itens continua de fora, e o aviso depois de criar diz quantos ficaram de fora.

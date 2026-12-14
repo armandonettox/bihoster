@@ -261,6 +261,39 @@ describe("ReportAlertsDrawer - criar alerta", () => {
     expect(criar.mock.calls[0][2]).toMatchObject({ measure_name: "vidas_ativas", table_name: "Carteira" });
   });
 
+  it("cartao cujo nome nao casa com o modelo oferece as medidas do modelo para escolher", async () => {
+    medidasDoModelo.mockResolvedValue([
+      { measure_name: "mrr_ativo", table_name: "_Medidas" },
+      { measure_name: "vidas_ativas", table_name: "_Medidas" },
+    ]);
+    medidasPorVisual.mockResolvedValue([{ table_name: "", measure_name: "Receita mensal ativa", visual_title: "", visual_type: "card" }]);
+    criar.mockResolvedValue(alerta({ id: 9, measure_name: "mrr_ativo" }));
+    abrir();
+    const select = await screen.findByLabelText("Escolha na lista");
+    await waitFor(() => expect(within(select).getAllByRole("option").length).toBe(4));
+
+    clicar({ name: "v1", title: "" });
+
+    expect(await screen.findByText(/Não achei a medida "Receita mensal ativa"/)).toBeTruthy();
+    expect(await screen.findAllByRole("button", { name: "Criar" })).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("button", { name: "Criar" })[0]);
+    await waitFor(() => expect(criar).toHaveBeenCalledTimes(1));
+    expect(criar.mock.calls[0][2]).toMatchObject({ measure_name: "mrr_ativo", table_name: "_Medidas" });
+  });
+
+  it("segmentacao que nao casa com o modelo continua sem valor para acompanhar", async () => {
+    medidasDoModelo.mockResolvedValue([{ measure_name: "mrr_ativo", table_name: "_Medidas" }]);
+    medidasPorVisual.mockResolvedValue([{ table_name: "", measure_name: "Estado", visual_title: "", visual_type: "slicer" }]);
+    abrir();
+    const select = await screen.findByLabelText("Escolha na lista");
+    await waitFor(() => expect(within(select).getAllByRole("option").length).toBe(4));
+
+    clicar({ name: "v1", title: "" });
+
+    expect(await screen.findByText("Este visual não tem um valor para acompanhar.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Criar" })).toBeNull();
+  });
+
   it("sem visual na pagina, lista as medidas do modelo", async () => {
     medidasDoModelo.mockResolvedValue([{ measure_name: "Receita", table_name: "Vendas" }]);
     abrir({ embedRef: embed([]) });

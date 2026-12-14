@@ -47,6 +47,9 @@ interface VisualOption {
 
 const NO_VALUE_MESSAGE = "Este visual não tem um valor para acompanhar.";
 
+/** Visuais que mostram um valor só: se o nome do campo não casa com o modelo, vale oferecer as medidas do modelo (uma segmentação não) */
+const SINGLE_VALUE_VISUAL_TYPES = ["card", "cardVisual", "multiRowCard", "kpi", "gauge"];
+
 const optionKey = (m: Measure) => `${m.table_name}\u0001${m.measure_name}`;
 
 /** Nome sem maiúsculas, acentos, espaços nem sublinhados: "Vidas ativas" e `vidas_ativas` ficam iguais */
@@ -217,6 +220,13 @@ export default function ReportAlertsDrawer({
       .then((found) => {
         if (turn !== turnRef.current) return;
         const mapped = toOptions(found);
+        // Cartão cujo nome não casa com nenhuma medida do modelo: em vez de um beco sem saída, a pessoa escolhe a medida certa
+        const field = found[0]?.measure_name;
+        if (mapped.length === 0 && field && found.some((m) => m.visual_type && SINGLE_VALUE_VISUAL_TYPES.includes(m.visual_type)) && modelMeasures.current && modelMeasures.current.size > 0) {
+          setMeasures(Array.from(modelMeasures.current.values()).map((m) => optionFromVisual({ ...m, visual_title: "" })));
+          setClickMessage(`Não achei a medida "${field}" no modelo pelo nome. Escolha abaixo a medida certa.`);
+          return;
+        }
         setMeasures(mapped);
         if (mapped.length === 0) setClickMessage(NO_VALUE_MESSAGE);
       })

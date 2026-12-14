@@ -40,16 +40,17 @@ async function readVisualMeasures(visual: pbi.VisualDescriptor): Promise<VisualM
   const headers = firstLine.split(",").map((h) => h.trim().replace(/^"|"$/g, ""));
   // Sem titulo o nome tecnico seria um codigo sem sentido: quem usa mostra a propria medida no lugar
   const visualTitle = visual.title || "";
+  const visualType = visual.type;
   const measures: VisualMeasure[] = [];
   for (const header of headers) {
     if (!header) continue;
     const match = header.match(/^(.+)\[(.+)\]$/) ?? header.match(/^\[(.+)\]$/);
     if (match && match.length === 3) {
-      measures.push({ table_name: match[1], measure_name: match[2], visual_title: visualTitle });
+      measures.push({ table_name: match[1], measure_name: match[2], visual_title: visualTitle, visual_type: visualType });
     } else if (match && match.length === 2) {
-      measures.push({ table_name: "", measure_name: match[1], visual_title: visualTitle });
+      measures.push({ table_name: "", measure_name: match[1], visual_title: visualTitle, visual_type: visualType });
     } else {
-      measures.push({ table_name: "", measure_name: header, visual_title: visualTitle });
+      measures.push({ table_name: "", measure_name: header, visual_title: visualTitle, visual_type: visualType });
     }
   }
   return measures;
@@ -81,6 +82,8 @@ export interface VisualMeasure {
   measure_name: string;
   table_name: string;
   visual_title: string;
+  /** Tipo do visual no Power BI ("card", "kpi"...): so os visuais de valor unico recebem a lista de medidas do modelo quando o nome nao casa */
+  visual_type?: string;
 }
 
 /** A pagina ativa e os campos que cada grafico usa: vai para o chat de IA como pista dos nomes */

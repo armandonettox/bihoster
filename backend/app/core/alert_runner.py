@@ -158,9 +158,13 @@ def check_alert(alert_id: int, session_factory: Callable = SessionLocal) -> None
         try:
             value = powerbi.query_measure_value(conn_snap, report.pbi_workspace_id, dataset_id, alert.dax_expression)
         except powerbi.PowerBIError as exc:
+            hint = ""
+            if any(isinstance(f, dict) and f.get("kind") == "tuple" for f in alert.filters):
+                # Nivel de hierarquia renomeado no modelo: o nome guardado deixa de existir
+                hint = " O alerta usa filtro de hierarquia ou de varias colunas: se um nivel foi renomeado no modelo, crie o alerta de novo."
             alert.last_checked_at = now
             alert.last_status = "error"
-            alert.last_message = f"Falha ao consultar medida: {exc}"[:300]
+            alert.last_message = (f"Falha ao consultar medida: {exc}"[:200] + hint)[:300]
             db.commit()
             return
 
