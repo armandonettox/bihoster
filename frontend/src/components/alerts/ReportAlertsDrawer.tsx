@@ -9,6 +9,7 @@ import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { formatDateTime } from "../../utils/datetime";
 import { alertTitle, describeAlert, describeFilter } from "../../utils/alertDraft";
 import { formatPersonName } from "../../utils/personName";
+import { rankMeasuresByName } from "../../utils/measureRank";
 import ConfirmDialog from "../ConfirmDialog";
 import Modal from "../Modal";
 import type { ClickedVisual, ReportEmbedHandle, VisualMeasure } from "../ReportEmbed";
@@ -223,7 +224,9 @@ export default function ReportAlertsDrawer({
         // Cartão cujo nome não casa com nenhuma medida do modelo: em vez de um beco sem saída, a pessoa escolhe a medida certa
         const field = found[0]?.measure_name;
         if (mapped.length === 0 && field && found.some((m) => m.visual_type && SINGLE_VALUE_VISUAL_TYPES.includes(m.visual_type)) && modelMeasures.current && modelMeasures.current.size > 0) {
-          setMeasures(Array.from(modelMeasures.current.values()).map((m) => optionFromVisual({ ...m, visual_title: "" })));
+          // As que mais se parecem com o nome do cartão vêm primeiro: a lista do modelo passa de cem medidas
+          const ranked = rankMeasuresByName(Array.from(modelMeasures.current.values()), field);
+          setMeasures(ranked.map((m) => optionFromVisual({ ...m, visual_title: "" })));
           setClickMessage(`Não achei a medida "${field}" no modelo pelo nome. Escolha abaixo a medida certa.`);
           return;
         }

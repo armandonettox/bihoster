@@ -276,9 +276,31 @@ describe("ReportAlertsDrawer - criar alerta", () => {
 
     expect(await screen.findByText(/Não achei a medida "Receita mensal ativa"/)).toBeTruthy();
     expect(await screen.findAllByRole("button", { name: "Criar" })).toHaveLength(2);
-    fireEvent.click(screen.getAllByRole("button", { name: "Criar" })[0]);
+    // "ativa" casa com as duas, entao a ordem e a do empate (mais curta, depois alfabetica): clicar pela linha da medida certa
+    const linha = screen.getByText("mrr_ativo").closest(".alr-create-row") as HTMLElement;
+    fireEvent.click(within(linha).getByRole("button", { name: "Criar" }));
     await waitFor(() => expect(criar).toHaveBeenCalledTimes(1));
     expect(criar.mock.calls[0][2]).toMatchObject({ measure_name: "mrr_ativo", table_name: "_Medidas" });
+  });
+
+  it("na lista do modelo, a medida que mais se parece com o nome do cartao vem primeiro", async () => {
+    medidasDoModelo.mockResolvedValue([
+      { measure_name: "base_inicio_periodo", table_name: "_Medidas" },
+      { measure_name: "idade_media_ativos", table_name: "_Medidas" },
+      { measure_name: "receita_mensal_ativos", table_name: "_Medidas" },
+    ]);
+    medidasPorVisual.mockResolvedValue([{ table_name: "", measure_name: "Receita dos ativos", visual_title: "", visual_type: "cardVisual" }]);
+    criar.mockResolvedValue(alerta({ id: 9, measure_name: "receita_mensal_ativos" }));
+    abrir();
+    const select = await screen.findByLabelText("Escolha na lista");
+    await waitFor(() => expect(within(select).getAllByRole("option").length).toBe(4));
+
+    clicar({ name: "v1", title: "" });
+
+    expect(await screen.findByText(/Não achei a medida "Receita dos ativos"/)).toBeTruthy();
+    fireEvent.click((await screen.findAllByRole("button", { name: "Criar" }))[0]);
+    await waitFor(() => expect(criar).toHaveBeenCalledTimes(1));
+    expect(criar.mock.calls[0][2]).toMatchObject({ measure_name: "receita_mensal_ativos" });
   });
 
   it("segmentacao que nao casa com o modelo continua sem valor para acompanhar", async () => {

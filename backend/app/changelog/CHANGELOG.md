@@ -12,6 +12,10 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.62.8 - 2026-12-14 - Alertas: a medida mais parecida vem primeiro na lista do modelo
+
+- **Lista do modelo ordenada pelo nome do cartão:** quando o cartão não casa com nenhuma medida e a tela oferece as medidas do modelo (1.62.7), as que mais se parecem com o nome mostrado no cartão vêm primeiro. No relatório Carteira, o cartão que mostra "Receita dos ativos" agora leva `receita_mensal_ativos` ao topo, em vez de deixar a pessoa procurar numa lista alfabética de mais de cem medidas. Singular e plural casam (ativa e ativos), e acento e maiúsculas não contam.
+
 ## 1.62.7 - 2026-12-14 - Alertas: escolher a medida quando o cartão não casa com o modelo
 
 - **Cartão sem medida encontrada:** quando o nome mostrado num cartão, KPI ou medidor não casa com nenhuma medida do modelo, a tela deixa de dizer só "este visual não tem um valor" e lista as medidas do modelo para a pessoa escolher a certa. Segmentações continuam com o aviso de antes.
