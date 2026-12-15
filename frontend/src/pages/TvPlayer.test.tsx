@@ -444,6 +444,81 @@ describe("TvPlayer - tela acesa", () => {
 
     await waitFor(() => expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2));
   });
+
+  /** Abre o painel ja tocando, com o relogio falso, e devolve o video que segura a tela */
+  async function abrirTocando() {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    jsdomToca("toca");
+    savedTvToken.mockReturnValue("token-guardado");
+    fetchPlaylist.mockResolvedValue({ name: "Recepcao", items: [IMAGEM] });
+    abrir();
+    await waitFor(() => expect(imagem()).not.toBeNull());
+    return videoAcordado() as HTMLVideoElement;
+  }
+
+  const passar = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+
+  it("troca o video por um novo e avisa que esta bloqueado quando a TV da erro de decodificacao", async () => {
+    const antes = await abrirTocando();
+    Object.defineProperty(antes, "error", { configurable: true, value: { code: 3 } });
+
+    await passar(30_000 + 100);
+
+    expect(videoAcordado()).not.toBe(antes);
+    await waitFor(() => expect(sendHeartbeat).toHaveBeenCalledWith("token-guardado", IMAGEM.id, "blocked"));
+  });
+
+  it("troca o video quando ele diz que toca mas o tempo nao anda", async () => {
+    const antes = await abrirTocando();
+    Object.defineProperty(antes, "readyState", { configurable: true, value: 4 });
+
+    await passar(30_000 + 100);
+
+    expect(videoAcordado()).not.toBe(antes);
+    await waitFor(() => expect(sendHeartbeat).toHaveBeenCalledWith("token-guardado", IMAGEM.id, "blocked"));
+  });
+
+  it("volta a dizer que toca quando o tempo do video novo anda", async () => {
+    const antes = await abrirTocando();
+    Object.defineProperty(antes, "readyState", { configurable: true, value: 4 });
+    await passar(30_000 + 100);
+    const novo = videoAcordado() as HTMLVideoElement;
+    expect(novo).not.toBe(antes);
+    sendHeartbeat.mockClear();
+
+    Object.defineProperty(novo, "currentTime", { configurable: true, value: 1.5 });
+    fireEvent(novo, new Event("timeupdate"));
+
+    await waitFor(() => expect(sendHeartbeat).toHaveBeenCalledWith("token-guardado", IMAGEM.id, "playing"));
+  });
+
+  it("nao troca o video quando o tempo esta andando", async () => {
+    const antes = await abrirTocando();
+    Object.defineProperty(antes, "readyState", { configurable: true, value: 4 });
+    Object.defineProperty(antes, "currentTime", { configurable: true, value: 0.8 });
+    fireEvent(antes, new Event("timeupdate"));
+
+    await passar(30_000 + 100);
+
+    expect(videoAcordado()).toBe(antes);
+  });
+
+  it("com o decodificador quebrado, troca o video no maximo uma vez a cada 30 segundos", async () => {
+    const antes = await abrirTocando();
+    Object.defineProperty(antes, "error", { configurable: true, value: { code: 3 } });
+    await passar(30_000 + 100);
+    const segundo = videoAcordado() as HTMLVideoElement;
+    Object.defineProperty(segundo, "error", { configurable: true, value: { code: 3 } });
+
+    await passar(10_000);
+    expect(videoAcordado()).toBe(segundo);
+
+    await passar(20_000 + 100);
+    expect(videoAcordado()).not.toBe(segundo);
+  });
 });
 
 describe("TvPlayer - sinal de vida", () => {

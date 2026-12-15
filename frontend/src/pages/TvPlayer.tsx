@@ -165,6 +165,11 @@ function KeepAwake({ onStatus }: { onStatus: (state: KeepAwakeState) => void }) 
   const videoRef = useRef<HTMLVideoElement>(null);
   const onStatusRef = useRef(onStatus);
   onStatusRef.current = onStatus;
+  // Cada numero e um elemento de video novo. A TV pode perder o decodificador e deixar o video "tocando" parado, ou com
+  // erro de decodificacao (visto na LG em 2026-12-15, com o painel dentro do app); so um elemento novo volta a tocar
+  const [generation, setGeneration] = useState(0);
+  // O video diz que toca mas o tempo nao anda: vale para o elemento novo tambem, ate o tempo andar de verdade
+  const frozenRef = useRef(false);
 
   useEffect(() => {
     let lock: { release: () => Promise<void> } | null = null;
@@ -180,10 +185,26 @@ function KeepAwake({ onStatus }: { onStatus: (state: KeepAwakeState) => void }) 
       }
     }
 
-    // Diz ao portal se o video esta tocando de verdade: a TV pode recusar o play() sem avisar, e so assim da para saber
+    // Quantas vezes o tempo do video andou desde a ultima conferencia (so o tempo andando prova que toca de verdade)
+    let ticks = 0;
+    let lastTime = -1;
+    function onTimeUpdate() {
+      const video = videoRef.current;
+      if (!video || video.currentTime === lastTime) return;
+      lastTime = video.currentTime;
+      ticks += 1;
+      if (frozenRef.current) {
+        frozenRef.current = false;
+        report();
+      }
+    }
+
+    // Diz ao portal se o video esta tocando de verdade: a TV pode recusar o play() sem avisar, ou aceitar e nao tocar
+    // (paused falso, tempo parado, erro de decodificacao), e so assim da para saber
     function report() {
       const video = videoRef.current;
-      onStatusRef.current(video && !video.paused ? "playing" : "blocked");
+      const playing = !!video && !video.paused && !video.error && !frozenRef.current;
+      onStatusRef.current(playing ? "playing" : "blocked");
     }
 
     function playVideo() {
@@ -217,8 +238,21 @@ function KeepAwake({ onStatus }: { onStatus: (state: KeepAwakeState) => void }) 
     video?.addEventListener("pause", playVideo);
     video?.addEventListener("ended", playVideo);
     video?.addEventListener("playing", report);
-    // O sistema pode soltar o bloqueio ou pausar o video sozinho (rede caiu, outro app na frente): reafirma de tempos em tempos
+    video?.addEventListener("timeupdate", onTimeUpdate);
+    video?.addEventListener("error", report);
+    // O sistema pode soltar o bloqueio ou pausar o video sozinho (rede caiu, outro app na frente): reafirma de tempos em tempos.
+    // Se o video deu erro ou diz que toca com o tempo parado, troca por um elemento novo (no maximo um a cada 30 s, para nao
+    // girar sem parar numa TV que ficou sem decodificador)
     const timer = setInterval(() => {
+      const current = videoRef.current;
+      const stuck = !!current && !current.paused && current.readyState >= 2 && ticks === 0;
+      if (current && (current.error || stuck)) {
+        frozenRef.current = true;
+        onStatusRef.current("blocked");
+        setGeneration((n) => n + 1);
+        return;
+      }
+      ticks = 0;
       acquire();
       playVideo();
     }, 30 * 1000);
@@ -230,12 +264,15 @@ function KeepAwake({ onStatus }: { onStatus: (state: KeepAwakeState) => void }) 
       video?.removeEventListener("pause", playVideo);
       video?.removeEventListener("ended", playVideo);
       video?.removeEventListener("playing", report);
+      video?.removeEventListener("timeupdate", onTimeUpdate);
+      video?.removeEventListener("error", report);
       lock?.release().catch(() => {});
     };
-  }, []);
+  }, [generation]);
 
   return (
     <video
+      key={generation}
       ref={videoRef}
       className="tv-player-keep-awake"
       src={`${import.meta.env.BASE_URL}keep-awake.mp4`}
