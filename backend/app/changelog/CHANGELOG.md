@@ -12,6 +12,12 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.62.9 - 2026-12-15 - Modo TV: o portal diz a verdade sobre o vídeo que segura a tela acesa
+
+- **Estado de "Tela acesa" confiável:** o vídeo mudo que mantém a TV acordada podia ficar com erro de decodificação ou parado no primeiro quadro enquanto o portal mostrava "Tela acesa: ativa", porque só conferia se o vídeo estava pausado. Agora "ativa" só aparece quando o vídeo não deu erro e o tempo dele está andando; parado ou com erro, o aparelho informa o bloqueio em Aparelhos conectados.
+- **Vídeo novo quando a TV perde o decodificador:** se o vídeo der erro ou ficar parado, o painel troca o elemento por um novo, no máximo uma vez a cada 30 segundos, para a TV tentar tocar de novo sem girar sem parar.
+- Não muda nenhuma tela nem o banco: é só o painel da TV (`/painel`).
+
 ## 1.62.8 - 2026-12-14 - Alertas: a medida mais parecida vem primeiro na lista do modelo
 
 - **Lista do modelo ordenada pelo nome do cartão:** quando o cartão não casa com nenhuma medida e a tela oferece as medidas do modelo (1.62.7), as que mais se parecem com o nome mostrado no cartão vêm primeiro. No relatório Carteira, o cartão que mostra "Receita dos ativos" agora leva `receita_mensal_ativos` ao topo, em vez de deixar a pessoa procurar numa lista alfabética de mais de cem medidas. Singular e plural casam (ativa e ativos), e acento e maiúsculas não contam.
