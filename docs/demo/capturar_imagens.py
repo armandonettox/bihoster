@@ -542,6 +542,18 @@ def shot_alert_manage(page):
     page.wait_for_timeout(600)
 
 
+def shot_alert_check_now(page):
+    # Usa o alerta de exemplo que a demonstracao ja traz: criar um alerta aqui trava, porque o Power BI de mentira nao
+    # responde a leitura dos filtros do relatorio (getAlertFilters)
+    _open_alerts_drawer(page)
+    page.get_by_role("tab", name="Gerenciar alertas").click()
+    page.wait_for_selector(".alr-card")
+    page.wait_for_timeout(500)
+    page.get_by_role("button", name="Mais opções", exact=True).first.click()
+    page.get_by_role("button", name="Verificar agora").wait_for()
+    page.wait_for_timeout(300)
+
+
 def shot_alert_change(page):
     _open_alerts_drawer(page)
     _alert_create_tab(page)
@@ -611,6 +623,7 @@ SHOTS = [
     ("alerta-visual-selecionado", "1.62.0", (1480, 734), shot_alert_create),
     ("alerta-menu-rodape", "1.62.2", (1480, 734), shot_alert_footer_menu),
     ("alerta-ajuda", "1.62.6", (1480, 734), shot_alert_help),
+    ("alerta-verificar-agora", "1.62.10", (1480, 734), shot_alert_check_now),
 ]
 
 

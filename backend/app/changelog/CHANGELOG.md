@@ -12,6 +12,14 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.62.10 - 2026-12-17 - Alertas: Verificar agora
+
+- **Verificar agora:** no menu "..." de cada alerta, a nova opção confere o valor na hora, sem esperar o intervalo de verificação. A tela mostra o valor encontrado e se a regra foi satisfeita; se o Power BI falhar, mostra o motivo.
+- **É a verificação de verdade:** ela grava o último valor e, se a regra for satisfeita e o intervalo entre avisos já tiver passado, envia o e-mail como qualquer outra verificação. Vale também para alerta pausado.
+- **Quem pode usar:** quem pode editar aquele alerta. Dois cliques em seguida no mesmo alerta são barrados por 10 segundos, porque cada verificação é uma consulta ao Power BI.
+
+![Menu do alerta com a opção Verificar agora (dados fictícios)](img/alerta-verificar-agora.jpg)
+
 ## 1.62.9 - 2026-12-15 - Modo TV: o portal diz a verdade sobre o vídeo que segura a tela acesa
 
 - **Estado de "Tela acesa" confiável:** o vídeo mudo que mantém a TV acordada podia ficar com erro de decodificação ou parado no primeiro quadro enquanto o portal mostrava "Tela acesa: ativa", porque só conferia se o vídeo estava pausado. Agora "ativa" só aparece quando o vídeo não deu erro e o tempo dele está andando; parado ou com erro, o aparelho informa o bloqueio em Aparelhos conectados.
