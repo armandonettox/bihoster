@@ -7,9 +7,11 @@
 #   GATEWAY_SHARED_SECRET   o mesmo segredo do backend
 #   ACME_EMAIL              e-mail para os avisos do Let's Encrypt
 #   GATEWAY_BACKEND_URL     opcional, padrao http://backend:8000
+#   GATEWAY_ACME_CA         opcional, padrao o Let's Encrypt de producao (para testar: o endereco de staging)
 
 {
 	email {$ACME_EMAIL}
+	acme_ca {$GATEWAY_ACME_CA:https://acme-v02.api.letsencrypt.org/directory}
 
 	# Certificado sob demanda: o Caddy so emite para um nome depois de perguntar ao backend, que so aceita o dominio base
 	# e servicos cadastrados e ligados. Sem essa pergunta qualquer um forcaria a emissao de certificados para nomes inventados.
@@ -18,28 +20,4 @@
 	}
 }
 
-import rotas.caddy
-
-# Porta 80: so manda para https (o desafio do certificado e atendido pelo proprio Caddy antes disso)
-http:// {
-	redir https://{host}{uri} permanent
-}
-
-https:// {
-	tls {
-		on_demand
-	}
-
-	log {
-		output stdout
-		format filter {
-			wrap json
-			# O codigo de uso unico vai na URL do retorno do portal: nao grava no log
-			request>uri query {
-				replace code REDACTED
-			}
-		}
-	}
-
-	import gateway_rotas
-}
+import sites.caddy

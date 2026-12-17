@@ -9,14 +9,19 @@ services:
   caddy:
     image: caddy:2
     restart: unless-stopped
+    # Padrao: o Caddy ocupa as portas 80 e 443. Se um nginx ja usa essas portas, veja "Atras de um nginx" em gateway/README.md:
+    #   GATEWAY_HTTP_BIND=127.0.0.1:8080  GATEWAY_HTTPS_BIND=127.0.0.1:8443  GATEWAY_CADDYFILE=Caddyfile.atras-do-proxy
+    command: caddy run --config /etc/caddy/${GATEWAY_CADDYFILE:-Caddyfile} --adapter caddyfile
     ports:
-      - "80:80"
-      - "443:443"
+      - "${GATEWAY_HTTP_BIND:-80}:80"
+      - "${GATEWAY_HTTPS_BIND:-443}:443"
     environment:
       GATEWAY_BASE_DOMAIN: ${GATEWAY_BASE_DOMAIN:?defina GATEWAY_BASE_DOMAIN no .env}
       GATEWAY_PORTAL_URL: ${GATEWAY_PORTAL_URL:?defina GATEWAY_PORTAL_URL no .env}
       GATEWAY_SHARED_SECRET: ${GATEWAY_SHARED_SECRET:?defina GATEWAY_SHARED_SECRET no .env}
       ACME_EMAIL: ${ACME_EMAIL:?defina ACME_EMAIL no .env}
+      GATEWAY_ACME_CA: ${GATEWAY_ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
+      GATEWAY_PROXY_ALLOW: ${GATEWAY_PROXY_ALLOW:-172.16.0.0/12 192.168.0.0/16 127.0.0.1/32}
     volumes:
       - ./gateway:/etc/caddy:ro
       - caddy_data:/data

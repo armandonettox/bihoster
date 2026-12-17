@@ -1,0 +1,30 @@
+# Mesmo roteador do Caddyfile, para quando um nginx (ou outro) ja ocupa as portas 80 e 443 da maquina.
+# O nginx separa o trafego pelo nome do site (SNI) num bloco stream, sem abrir o TLS, e entrega ao Caddy
+# so os nomes do portao, usando o protocolo PROXY para o Caddy continuar vendo o IP real da pessoa.
+# Veja "Atras de um nginx" no README desta pasta.
+#
+# Variaveis extras:
+#   GATEWAY_PROXY_ALLOW   origens aceitas para o cabecalho PROXY, separadas por espaco.
+#                         Padrao: as redes privadas do Docker. A porta so e publicada em 127.0.0.1,
+#                         entao so processos da propria maquina chegam ate ela.
+
+{
+	email {$ACME_EMAIL}
+	acme_ca {$GATEWAY_ACME_CA:https://acme-v02.api.letsencrypt.org/directory}
+
+	on_demand_tls {
+		ask {$GATEWAY_BACKEND_URL:http://backend:8000}/gateway/ask
+	}
+
+	# Vale so para a porta 443. A porta 80 recebe http comum do nginx.
+	servers :443 {
+		listener_wrappers {
+			proxy_protocol {
+				allow {$GATEWAY_PROXY_ALLOW:172.16.0.0/12 192.168.0.0/16 127.0.0.1/32}
+			}
+			tls
+		}
+	}
+}
+
+import sites.caddy

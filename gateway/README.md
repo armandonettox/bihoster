@@ -36,6 +36,49 @@ O Caddy so repassa o que o backend liberou. Qualquer erro, falta de resposta ou 
 O primeiro acesso a um servico novo demora alguns segundos: e quando o Caddy pede o certificado dele.
 O Let's Encrypt limita a 50 certificados por semana por dominio registrado, folga de sobra para servicos internos.
 
+## Atras de um nginx que ja usa as portas 80 e 443
+
+Se a maquina ja tem um nginx nas portas 80 e 443 (com outros sites), o Caddy nao consegue ocupa-las. Em vez de migrar
+os outros sites, o nginx separa o trafego pelo nome do site, sem abrir o TLS, e entrega ao Caddy so o que e do portao:
+
+1. No `.env`, alem das variaveis acima, o Caddy sobe em portas internas e usa o arquivo com o protocolo PROXY:
+
+   ```
+   GATEWAY_HTTP_BIND=127.0.0.1:8080
+   GATEWAY_HTTPS_BIND=127.0.0.1:8443
+   GATEWAY_CADDYFILE=Caddyfile.atras-do-proxy
+   ```
+
+2. No nginx, um bloco `stream` no nivel de cima do `nginx.conf` (fora do `http`) fica com a porta 443:
+
+   ```nginx
+   stream {
+       map $ssl_preread_server_name $destino {
+           ~*^(.+\.)?app\.exemplo\.com$  caddy;
+           default                       nginx_http;
+       }
+       upstream caddy      { server 127.0.0.1:8443; }
+       upstream nginx_http { server 127.0.0.1:8444; }
+       server {
+           listen 443;
+           listen [::]:443;
+           ssl_preread on;
+           proxy_pass $destino;
+           proxy_protocol on;
+       }
+   }
+   ```
+
+3. Os sites que ja existiam trocam so a linha `listen 443 ssl;` por `listen 127.0.0.1:8444 ssl proxy_protocol;` e, no
+   `http`, entram `set_real_ip_from 127.0.0.1;` e `real_ip_header proxy_protocol;` para o nginx continuar vendo o IP real.
+4. Na porta 80, um `server` do nginx para `app.exemplo.com` e `*.app.exemplo.com` repassa para `http://127.0.0.1:8080`.
+
+O protocolo PROXY faz o Caddy ver o IP real de quem chegou, que o limite de tentativas e a auditoria usam. O Caddy so aceita
+o cabecalho de origens em `GATEWAY_PROXY_ALLOW` (padrao: redes privadas do Docker) e a porta so e publicada em `127.0.0.1`.
+Para testar a emissao sem gastar o limite do Let's Encrypt real, ponha no `.env`
+`GATEWAY_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory` (o navegador vai reclamar do certificado de teste)
+e tire a linha depois.
+
 ## Exemplo: n8n atras do portao
 
 ```yaml
