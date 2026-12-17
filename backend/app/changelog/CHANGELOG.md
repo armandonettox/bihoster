@@ -12,6 +12,11 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.62.11 - 2026-12-17 - Alertas: Criar não trava mais quando o relatório não responde
+
+- **Criar alerta sem travar:** ao criar um alerta o portal lê os filtros que estão aplicados no relatório. Se o relatório não respondia a essa leitura, o botão Criar ficava em "Criando..." para sempre. Agora a leitura tem limite de 8 segundos: passado o tempo, o alerta é criado sem os filtros e o aviso diz que 1 filtro não pôde ser aplicado.
+- Não muda nenhuma tela nem o banco.
+
 ## 1.62.10 - 2026-12-17 - Alertas: Verificar agora
 
 - **Verificar agora:** no menu "..." de cada alerta, a nova opção confere o valor na hora, sem esperar o intervalo de verificação. A tela mostra o valor encontrado e se a regra foi satisfeita; se o Power BI falhar, mostra o motivo.
