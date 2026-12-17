@@ -1,0 +1,78 @@
+# Roteador do portao de servicos
+
+Deixa servicos como n8n e Grafana abrirem pelo login do sistema, cada um no seu subdominio
+(`n8n.app.exemplo.com`), sem criar um registro de DNS por servico. O sistema so cadastra o servico; o
+Caddy faz o resto. Funciona com qualquer provedor de DNS: so precisa de um registro curinga.
+
+## Como um pedido e decidido
+
+1. O navegador abre `n8n.app.exemplo.com`. O Caddy pergunta ao backend (`/gateway/check`) se pode.
+2. Sem sessao, o backend manda a pessoa ao portal (`/gateway/authorize`), que ja esta logada, pede um
+   codigo de uso unico e volta ao servico em `/__gw/callback`.
+3. O backend troca o codigo por uma sessao so daquele servico (cookie `__Host-`, sem Domain).
+4. Dai em diante cada pedido e conferido de novo (conta bloqueada, senha trocada, horario, permissao) e so
+   entao repassado ao servico, com `X-BH-User-Id` e `X-BH-User-Email` (o servico pode confiar neles).
+
+O Caddy so repassa o que o backend liberou. Qualquer erro, falta de resposta ou endereco estranho resulta em recusa.
+
+## Subir (producao)
+
+1. DNS: dois registros A apontando para o servidor: `app` e `*.app` (ex.: `app.exemplo.com` e `*.app.exemplo.com`).
+2. No `.env` (o mesmo valor do segredo vale para o backend e para o Caddy):
+
+   ```
+   GATEWAY_BASE_DOMAIN=app.exemplo.com
+   GATEWAY_PORTAL_URL=https://bi.exemplo.com
+   GATEWAY_SHARED_SECRET=<python -c "import secrets; print(secrets.token_urlsafe(48))">
+   ACME_EMAIL=voce@exemplo.com
+   COMPOSE_FILE=docker-compose.yml:docker-compose.gateway.yml
+   ```
+
+   `GATEWAY_PORTAL_URL` sem barra no final. Em Windows o separador do `COMPOSE_FILE` e `;`.
+3. `docker compose up -d`. As portas 80 e 443 da maquina precisam estar livres.
+4. Suba o servico (exemplo abaixo), cadastre em Administracao > Servicos e de acesso pela permissao
+   "Acessar servicos".
+
+O primeiro acesso a um servico novo demora alguns segundos: e quando o Caddy pede o certificado dele.
+O Let's Encrypt limita a 50 certificados por semana por dominio registrado, folga de sobra para servicos internos.
+
+## Exemplo: n8n atras do portao
+
+```yaml
+services:
+  n8n:
+    image: n8nio/n8n
+    # Sem "ports:". O unico caminho ate o n8n e o Caddy.
+    environment:
+      N8N_HOST: n8n.app.exemplo.com
+      N8N_PROTOCOL: https
+      WEBHOOK_URL: https://n8n.app.exemplo.com/
+    networks: [bihoster-services]
+
+networks:
+  bihoster-services:
+    external: true
+```
+
+No cadastro: endereco `n8n`, endereco interno `http://n8n:5678`, e em caminhos publicos `/webhook` e
+`/webhook-test`, para as chamadas de fora nao pedirem login.
+
+## O que nunca pode acontecer
+
+- Servico com `ports:` publicado: ele ficaria alcancavel sem passar pelo portao. Confira com `docker ps`.
+- Os cabecalhos `X-BH-*` vindos do navegador: o Caddy apaga todos antes de perguntar ao backend.
+- Chamar `/gateway/check`, `/gateway/callback` ou `/gateway/ask` pela internet: o nginx do frontend responde 404
+  e o backend exige o segredo.
+
+## Teste local
+
+Com o backend rodando (`GATEWAY_*` no `.env`) e o binario do Caddy (versao 2):
+
+```
+caddy validate --config gateway/Caddyfile.local --adapter caddyfile
+caddy run --config gateway/Caddyfile.local --adapter caddyfile
+curl -k --resolve n8n.app.localhost:8443:127.0.0.1 https://n8n.app.localhost:8443/
+```
+
+Servico cadastrado e sem sessao deve responder `302` para o portal; servico desconhecido nao deve nem
+completar o certificado. Teste com navegador pede o Caddy na porta 443 (ver o topo de `Caddyfile.local`).

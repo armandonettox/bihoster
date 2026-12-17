@@ -1,0 +1,86 @@
+# Regras do portao de servicos, usadas pelo Caddyfile (producao) e pelo Caddyfile.local (teste).
+# Cada pedido a um servico passa por aqui: o backend decide (forward_auth) e so depois o Caddy repassa.
+# Tudo falha fechado: se o backend nao responder, recusar ou mandar um endereco estranho, o pedido nao chega ao servico.
+
+(gateway_rotas) {
+	# O que so o portao pode dizer nunca vem de fora: apaga qualquer cabecalho de identidade que o navegador mande.
+	# O Caddy so volta a preencher os X-BH-* a partir da resposta do backend (copy_headers mais abaixo).
+	request_header -X-BH-Upstream
+	request_header -X-BH-User-Id
+	request_header -X-BH-User-Email
+	request_header -X-Gateway-Secret
+
+	# A raiz do dominio dos servicos (sem nome de servico) leva ao catalogo, que mora no portal
+	@raiz host {$GATEWAY_BASE_DOMAIN}
+	redir @raiz {$GATEWAY_PORTAL_URL}/services 302
+
+	# Volta do portal: troca o codigo de uso unico pela sessao deste servico. Quem decide e o backend.
+	handle /__gw/callback {
+		rewrite * /gateway/callback
+		reverse_proxy {$GATEWAY_BACKEND_URL:http://backend:8000} {
+			header_up X-Gateway-Secret {$GATEWAY_SHARED_SECRET}
+			header_up X-Forwarded-Host {host}
+		}
+	}
+
+	# Todo o resto: pergunta ao backend se pode. 200 libera e diz para onde repassar; 302, 401, 403 e 404 voltam
+	# para a pessoa do jeito que o backend respondeu (inclusive o cookie do handshake).
+	handle {
+		forward_auth {$GATEWAY_BACKEND_URL:http://backend:8000} {
+			uri /gateway/check
+			header_up X-Gateway-Secret {$GATEWAY_SHARED_SECRET}
+			header_up X-Forwarded-Host {host}
+			copy_headers X-BH-Upstream X-BH-User-Id X-BH-User-Email
+		}
+
+		# O endereco interno vem do backend (X-BH-Upstream) e so e aceito no formato exato esquema://host[:porta].
+		# Depois de lido, o cabecalho e apagado: o servico nao precisa saber nem recebe o endereco interno.
+		@up_http header_regexp up X-BH-Upstream ^http://([a-zA-Z0-9.-]+:[0-9]{1,5})$
+		handle @up_http {
+			request_header -X-BH-Upstream
+			reverse_proxy {re.up.1} {
+				flush_interval -1
+			}
+		}
+
+		@up_http_sem_porta header_regexp up X-BH-Upstream ^http://([a-zA-Z0-9.-]+)$
+		handle @up_http_sem_porta {
+			request_header -X-BH-Upstream
+			reverse_proxy {re.up.1}:80 {
+				flush_interval -1
+			}
+		}
+
+		@up_https header_regexp up X-BH-Upstream ^https://([a-zA-Z0-9.-]+:[0-9]{1,5})$
+		handle @up_https {
+			request_header -X-BH-Upstream
+			reverse_proxy {re.up.1} {
+				flush_interval -1
+				transport http {
+					tls
+				}
+			}
+		}
+
+		@up_https_sem_porta header_regexp up X-BH-Upstream ^https://([a-zA-Z0-9.-]+)$
+		handle @up_https_sem_porta {
+			request_header -X-BH-Upstream
+			reverse_proxy {re.up.1}:443 {
+				flush_interval -1
+				transport http {
+					tls
+				}
+			}
+		}
+
+		# Chegou aqui sem endereco valido: nao repassa
+		handle {
+			respond "Servico indisponivel" 502
+		}
+	}
+
+	# So acrescenta se o servico nao mandou o seu proprio
+	header ?Strict-Transport-Security "max-age=31536000"
+	header ?X-Content-Type-Options nosniff
+	header -Server
+}

@@ -1,0 +1,31 @@
+# Teste local do portao de servicos: mesmas regras da producao (rotas.caddy), mas com certificado de teste do proprio
+# Caddy, portas altas e sem tentar instalar nada no sistema.
+#
+#   GATEWAY_BASE_DOMAIN=app.localhost  GATEWAY_PORTAL_URL=http://localhost:5173
+#   GATEWAY_SHARED_SECRET=<o mesmo do backend>  GATEWAY_BACKEND_URL=http://127.0.0.1:8000
+#   caddy run --config gateway/Caddyfile.local --adapter caddyfile
+#
+# Limite: o backend monta o endereco de retorno como https://servico.dominio/... sem porta. Com as portas altas daqui o
+# teste funciona com curl (--resolve e -k, ver gateway/README.md); para testar com navegador, suba o Caddy na porta 443
+# (GATEWAY_HTTPS_PORT=443, exige permissao de administrador no Windows).
+
+{
+	local_certs
+	skip_install_trust
+	http_port {$GATEWAY_HTTP_PORT:8080}
+	https_port {$GATEWAY_HTTPS_PORT:8443}
+
+	on_demand_tls {
+		ask {$GATEWAY_BACKEND_URL:http://127.0.0.1:8000}/gateway/ask
+	}
+}
+
+import rotas.caddy
+
+https:// {
+	tls {
+		on_demand
+	}
+
+	import gateway_rotas
+}
