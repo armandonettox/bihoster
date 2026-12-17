@@ -177,6 +177,28 @@ describe("ReportAlertsDrawer - criar alerta", () => {
     expect(criar.mock.calls[0][2]).not.toHaveProperty("filters");
   });
 
+  it("se o relatorio nao responde a leitura dos filtros, cria o alerta sem filtros e avisa", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      medidasPorVisual.mockResolvedValue([TOTAL]);
+      lerFiltros.mockReturnValue(new Promise(() => {}));
+      criar.mockResolvedValue(alerta({ id: 9 }));
+      abrir();
+      const select = await screen.findByLabelText("Escolha na lista");
+      await waitFor(() => expect(within(select).getAllByRole("option").length).toBe(4));
+      fireEvent.change(select, { target: { value: "v1" } });
+      fireEvent.click(await screen.findByRole("button", { name: "Criar" }));
+
+      await vi.advanceTimersByTimeAsync(8_500);
+
+      await waitFor(() => expect(criar).toHaveBeenCalledTimes(1));
+      expect(criar.mock.calls[0][2]).not.toHaveProperty("filters");
+      expect(await screen.findByText(/1 filtro\(s\) do relatório não puderam ser aplicados/)).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("clicar num visual do relatorio escolhe esse visual", async () => {
     medidasPorVisual.mockResolvedValue([TOTAL]);
     abrir();

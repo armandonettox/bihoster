@@ -71,6 +71,9 @@ function optionFromVisual(m: VisualMeasure): Option {
 /** Ler os visuais da página abre uma exportação por visual; num relatório pesado (ou que não responde) isso demora, e a lista
  * do modelo atende no lugar. */
 const PAGE_MEASURES_TIMEOUT_MS = 10_000;
+/** Ler os filtros do relatório depende do embed responder; se ele não responde, o alerta é criado sem filtros em vez de
+ * deixar o botão Criar travado. */
+const READ_FILTERS_TIMEOUT_MS = 8_000;
 const MODEL_FALLBACK_PREFIX = "medida:";
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
@@ -307,7 +310,8 @@ export default function ReportAlertsDrawer({
       let filters: AlertFilter[] = [];
       let skipped = 0;
       try {
-        const read = await embedRef.current?.getAlertFilters(selected?.name ?? "");
+        const reading = embedRef.current?.getAlertFilters(selected?.name ?? "");
+        const read = reading ? await withTimeout(reading, READ_FILTERS_TIMEOUT_MS) : undefined;
         if (read) {
           filters = read.filters;
           skipped = read.skipped;
