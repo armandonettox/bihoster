@@ -79,6 +79,42 @@ describe("SidebarModules", () => {
     expect(screen.queryByRole("link", { name: "Administração" })).toBeNull();
   });
 
+  it.each([["relatorio.catalogo"], ["modelo.catalogo"], ["membros.ver"], ["permissoes.editar"]])(
+    "quem tem %s ve Relatórios, o modulo unico, que leva ao catalogo",
+    (permissao) => {
+      renderModules([permissao]);
+      expect(link("Relatórios").getAttribute("href")).toBe("/catalog");
+    },
+  );
+
+  it("quem so recebeu um relatorio ou um modelo direto tambem ve Relatórios", () => {
+    const relatorio: MyAccess = { is_admin: false, global_permissions: [], workspace_permissions: {}, report_permissions: { "7": ["relatorio.ver"] } };
+    const { unmount } = render(
+      <MemoryRouter>
+        <AccessContext.Provider value={buildAccess(relatorio)}>
+          <SidebarModules />
+        </AccessContext.Provider>
+      </MemoryRouter>,
+    );
+    expect(link("Relatórios")).toBeTruthy();
+    unmount();
+
+    const modelo: MyAccess = { is_admin: false, global_permissions: [], workspace_permissions: {}, dataset_permissions: { "3": ["modelo.ver"] } };
+    render(
+      <MemoryRouter>
+        <AccessContext.Provider value={buildAccess(modelo)}>
+          <SidebarModules />
+        </AccessContext.Provider>
+      </MemoryRouter>,
+    );
+    expect(link("Relatórios")).toBeTruthy();
+  });
+
+  it("quem so tem acesso a uma colecao nao ve Relatórios", () => {
+    renderModules([], { colecoes: { "1": ["colecao.ver"] } });
+    expect(screen.queryByRole("link", { name: "Relatórios" })).toBeNull();
+  });
+
   it("quem pode ver os membros ve Gerenciar usuarios e nao a Administracao", () => {
     renderModules(["membros.ver"]);
     expect(link("Gerenciar usuários").getAttribute("href")).toBe("/users");
@@ -144,7 +180,7 @@ describe("SidebarModules", () => {
 
   it("administrador da plataforma ve todos os modulos", () => {
     renderModules([], { admin: true });
-    for (const nome of ["Gerenciar usuários", "Coleções", "Assinaturas", "Alertas", "Modo TV", "Administração", "Auditoria"]) {
+    for (const nome of ["Gerenciar usuários", "Coleções", "Assinaturas", "Alertas", "Relatórios", "Modo TV", "Administração", "Auditoria"]) {
       expect(link(nome)).toBeTruthy();
     }
   });

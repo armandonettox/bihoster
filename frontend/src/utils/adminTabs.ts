@@ -1,8 +1,9 @@
-export type AdminTab = "general" | "brand" | "auth" | "email" | "ai" | "updates" | "cache";
+export type AdminTab = "general" | "brand" | "auth" | "email" | "ai" | "updates" | "cache" | "services";
 
 /** As abas da Administracao (com o icone, um nome de Material Symbols) e os itens que mostram cada uma: aparece para quem tem ao menos um deles. A aba de IA aparece
- * com qualquer item de gerencia da IA. O servidor protege cada rota de qualquer jeito; aqui e so o que a pessoa ve. */
-export const ADMIN_TABS: { key: AdminTab; label: string; icon: string; keys: string[] }[] = [
+ * com qualquer item de gerencia da IA. A aba `adminOnly` e so do administrador da plataforma (as rotas dela nao tem permissao propria).
+ * O servidor protege cada rota de qualquer jeito; aqui e so o que a pessoa ve. */
+export const ADMIN_TABS: { key: AdminTab; label: string; icon: string; keys: string[]; adminOnly?: boolean }[] = [
   { key: "general", icon: "settings", label: "Geral", keys: ["sistema.geral"] },
   { key: "brand", icon: "palette", label: "Marca", keys: ["sistema.marca"] },
   { key: "auth", icon: "lock", label: "Autenticação", keys: ["sistema.autenticacao"] },
@@ -10,7 +11,13 @@ export const ADMIN_TABS: { key: AdminTab; label: string; icon: string; keys: str
   { key: "ai", icon: "smart_toy", label: "IA", keys: ["ia.chaves", "ia.modelos", "ia.bloqueios", "ia.registro", "ia.consumo"] },
   { key: "updates", icon: "system_update", label: "Atualizações", keys: ["sistema.versao"] },
   { key: "cache", icon: "speed", label: "Cache e capacidade", keys: ["sistema.cache"] },
+  { key: "services", icon: "hub", label: "Serviços", keys: [], adminOnly: true },
 ];
+
+/** A pessoa ve esta aba da Administracao? */
+export function canSeeAdminTab(tab: { keys: string[]; adminOnly?: boolean }, access: { isAdmin: boolean; canAny: (...keys: string[]) => boolean }): boolean {
+  return tab.adminOnly ? access.isAdmin : access.canAny(...tab.keys);
+}
 
 /** Os itens que abrem Gerenciar usuarios (pessoas, grupos e permissoes), que fica fora da Administracao */
 export const USERS_AREA_KEYS: string[] = ["membros.ver", "grupos.ver"];

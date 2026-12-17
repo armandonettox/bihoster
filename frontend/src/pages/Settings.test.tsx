@@ -15,6 +15,7 @@ vi.mock("./settings/EmailTab", async () => (await import("../test-stubs")).tabSt
 vi.mock("./settings/AiTab", async () => (await import("../test-stubs")).tabStub("tab:ai"));
 vi.mock("./settings/UpdatesTab", async () => (await import("../test-stubs")).tabStub("tab:updates"));
 vi.mock("./settings/CacheTab", async () => (await import("../test-stubs")).tabStub("tab:cache"));
+vi.mock("./settings/ServicesTab", async () => (await import("../test-stubs")).tabStub("tab:services"));
 
 function acesso(globais: string[] = [], opcoes: { carregando?: boolean; admin?: boolean } = {}) {
   const me: MyAccess = opcoes.admin ? ADMIN_ACCESS : { is_admin: false, global_permissions: globais, workspace_permissions: {} };
@@ -166,6 +167,7 @@ describe("Settings - administrador da plataforma", () => {
       IA: "smart_toy",
       Atualizações: "system_update",
       "Cache e capacidade": "speed",
+      Serviços: "hub",
     });
   });
 
@@ -184,7 +186,8 @@ describe("Settings - administrador da plataforma", () => {
     expect(labels).not.toContain("Permissoes"); // o catalogo de niveis foi removido
     expect(labels).not.toContain("Coleções"); // tem pagina propria
     expect(labels).not.toContain("Assinaturas"); // tem pagina propria
-    expect(labels).toHaveLength(7);
+    expect(labels).toContain("Serviços");
+    expect(labels).toHaveLength(8);
     expect(screen.getByText("Gerencie a marca, o e-mail, o login e as demais configurações do sistema.")).toBeTruthy();
   });
 
@@ -233,11 +236,43 @@ describe("Settings - administrador da plataforma", () => {
   });
 
   it("as setas do teclado percorrem as abas e voltam ao comeco depois da ultima", () => {
-    renderAt("/settings?tab=cache", admin());
+    renderAt("/settings?tab=services", admin());
     fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowRight" });
     expect(content()).toBe("tab:general");
     fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowLeft" });
-    expect(content()).toBe("tab:cache");
+    expect(content()).toBe("tab:services");
+  });
+
+  it("?tab=services abre a aba de Serviços", () => {
+    renderAt("/settings?tab=services", admin());
+    expect(content()).toBe("tab:services");
+  });
+});
+
+describe("Settings - a aba Serviços e so do administrador da plataforma", () => {
+  const todasAsPermissoes = [
+    "sistema.geral",
+    "sistema.marca",
+    "sistema.autenticacao",
+    "sistema.email",
+    "sistema.versao",
+    "sistema.cache",
+    "servico.acessar",
+  ];
+
+  it("quem tem todas as permissoes de administracao, mas nao e administrador, nao ve a aba", () => {
+    renderAt("/settings", acesso(todasAsPermissoes));
+    expect(rotulos()).not.toContain("Serviços");
+  });
+
+  it("?tab=services de quem nao e administrador cai na primeira aba que ele pode ver", () => {
+    renderAt("/settings?tab=services", acesso(todasAsPermissoes));
+    expect(content()).toBe("tab:general");
+  });
+
+  it("a permissao de acessar servicos sozinha nao abre a Administracao", () => {
+    renderAt("/settings", acesso(["servico.acessar"]));
+    expect(onAccountPage()).toBe(true);
   });
 });
 

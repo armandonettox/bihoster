@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import * as authApi from "../api/auth";
 import type { User } from "../api/auth";
+import { revokeGatewaySessions } from "../api/services";
 import { safeStorage } from "../utils/safeStorage";
 import { OUTSIDE_HOURS_EVENT, outsideHoursFrom } from "../utils/outsideHours";
 import type { OutsideHoursInfo } from "../utils/outsideHours";
@@ -118,6 +119,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function logout() {
+    // Sair do portal tambem corta as sessoes dos servicos abertos; se a chamada falhar, o token local sai do mesmo jeito
+    const token = safeStorage.getItem("token");
+    if (token) void revokeGatewaySessions(token).catch(() => {});
     safeStorage.removeItem("token");
     setUser(null);
   }
