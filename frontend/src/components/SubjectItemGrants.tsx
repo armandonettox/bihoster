@@ -5,6 +5,7 @@ import { extractErrorMessage } from "../api/client";
 import * as connectionsApi from "../api/powerbiConnections";
 import * as reportAccessApi from "../api/reportAccess";
 import type { Person } from "../api/reportAccess";
+import * as servicesApi from "../api/services";
 import * as catalogApi from "../api/workspaceCatalog";
 import type { CatalogItem } from "../api/workspaceCatalog";
 import { useToast } from "../context/ToastContext";
@@ -31,6 +32,7 @@ const TITLES: Record<PanelKind, { section: string; add: string; empty: string }>
   report: { section: "Relatórios", add: "Adicionar relatório", empty: "Nenhum relatório dado direto." },
   dataset: { section: "Modelos semânticos", add: "Adicionar modelo", empty: "Nenhum modelo dado direto." },
   connection: { section: "Contas do Power BI", add: "Adicionar conta", empty: "Nenhuma conta dada direto." },
+  service: { section: "Serviços", add: "Adicionar serviço", empty: "Nenhum serviço dado direto." },
 };
 
 function ItemSection({
@@ -94,7 +96,8 @@ function ItemSection({
       return;
     }
     let cancelled = false;
-    // Contas vem da lista de contas (precisa ver as conexoes); relatorios e modelos, do catalogo
+    // Contas vem da lista de contas (precisa ver as conexoes); servicos, da lista de opcoes (sem o endereco interno);
+    // relatorios e modelos, do catalogo
     const source: Promise<CatalogItem[]> =
       kind === "connection"
         ? connectionsApi.listConnections().then((list) =>
@@ -103,14 +106,26 @@ function ItemSection({
               .slice(0, 8)
               .map((c) => ({ id: c.id, name: c.name, pbi_workspace_name: c.tenant_id }) as CatalogItem),
           )
-        : catalogApi.listItems({ kind, search: text, pageSize: 8 }).then((result) => result.items);
+        : kind === "service"
+          ? servicesApi.listServiceOptions(text).then((list) => list.slice(0, 8).map((s) => ({ id: s.id, name: s.name, pbi_workspace_name: s.slug }) as CatalogItem))
+          : catalogApi.listItems({ kind, search: text, pageSize: 8 }).then((result) => result.items);
     source
       .then((found) => {
         if (cancelled) return;
         setOptions(found);
         setAddError(null);
       })
-      .catch(() => !cancelled && setAddError(kind === "connection" ? "Você não tem acesso à lista de contas para buscar." : "Você não tem acesso ao catálogo para buscar."));
+      .catch(
+        () =>
+          !cancelled &&
+          setAddError(
+            kind === "connection"
+              ? "Você não tem acesso à lista de contas para buscar."
+              : kind === "service"
+                ? "Você não tem acesso à lista de serviços para buscar."
+                : "Você não tem acesso ao catálogo para buscar.",
+          ),
+      );
     return () => {
       cancelled = true;
     };
@@ -306,9 +321,9 @@ export default function SubjectItemGrants({ subjectKind, subjectId, readOnly = f
 
   return (
     <div className="subject-item-grants">
-      <h3 style={{ margin: "18px 0 0", fontSize: 15 }}>Relatórios, modelos e contas</h3>
+      <h3 style={{ margin: "18px 0 0", fontSize: 15 }}>Relatórios, modelos, contas e serviços</h3>
       <p className="access-intro" style={{ margin: "4px 0 0" }}>
-        O que foi dado direto num relatório, modelo ou conta do Power BI. É o mesmo que o painel Gerenciar permissões mostra.
+        O que foi dado direto num relatório, modelo, conta do Power BI ou serviço. É o mesmo que o painel Gerenciar permissões mostra.
       </p>
       {undo && (
         <div className="rpt-undo" role="status" style={{ marginTop: 8 }}>
@@ -333,6 +348,7 @@ export default function SubjectItemGrants({ subjectKind, subjectId, readOnly = f
       <ItemSection kind="report" subjectKind={subjectKind} subjectId={subjectId} readOnly={readOnly} onUndo={offer} />
       <ItemSection kind="dataset" subjectKind={subjectKind} subjectId={subjectId} readOnly={readOnly} onUndo={offer} />
       <ItemSection kind="connection" subjectKind={subjectKind} subjectId={subjectId} readOnly={readOnly} onUndo={offer} />
+      <ItemSection kind="service" subjectKind={subjectKind} subjectId={subjectId} readOnly={readOnly} onUndo={offer} />
       {subjectKind === "user" && <PersonVision userId={subjectId} />}
     </div>
   );

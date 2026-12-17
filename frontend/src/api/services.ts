@@ -38,6 +38,18 @@ export async function listMyServices(): Promise<MyService[]> {
   return data;
 }
 
+/** O minimo para escolher um servico ao dar acesso: sem o endereco interno. Para quem edita permissoes. */
+export interface ServiceOption {
+  id: number;
+  name: string;
+  slug: string;
+}
+
+export async function listServiceOptions(search = ""): Promise<ServiceOption[]> {
+  const { data } = await api.get("/services/options", { params: { search: search || undefined } });
+  return data;
+}
+
 export async function listServices(): Promise<AdminService[]> {
   const { data } = await api.get("/services/");
   return data;

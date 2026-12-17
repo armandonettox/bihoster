@@ -24,6 +24,11 @@ def validate_keys(keys: list[str]) -> list[str]:
     return sorted(set(keys))
 
 
+def with_dependents(keys: set[str]) -> set[str]:
+    """Nao ha permissao que dependa de outra num servico: so existe "acessar"."""
+    return set(keys)
+
+
 def can_manage(access: EffectiveAccess) -> bool:
     return access.is_admin or access.has_global("permissoes.editar")
 

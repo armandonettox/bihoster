@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminService } from "../../api/services";
+import { AccessContext, buildAccess } from "../../context/AccessContext";
 import ServicesTab from "./ServicesTab";
 
 const mocks = vi.hoisted(() => ({
@@ -17,7 +18,18 @@ vi.mock("../../api/services", () => ({
   updateService: mocks.updateService,
   deleteService: mocks.deleteService,
 }));
+vi.mock("../../components/reports/PermissionsPanel", () => ({
+  default: (props: { kind: string; itemId: number; itemName: string }) => <div data-testid="painel">{`${props.kind}:${props.itemId}:${props.itemName}`}</div>,
+}));
 vi.mock("../../context/ToastContext", () => ({ useToast: () => ({ showToast: mocks.showToast }) }));
+
+function mostrar(me: Record<string, unknown> = {}) {
+  return render(
+    <AccessContext.Provider value={buildAccess({ is_admin: true, global_permissions: [], workspace_permissions: {}, ...me } as never)}>
+      <ServicesTab />
+    </AccessContext.Provider>,
+  );
+}
 
 function servico(extra: Partial<AdminService> = {}): AdminService {
   return {
@@ -52,7 +64,7 @@ beforeEach(() => {
 
 describe("ServicesTab - lista", () => {
   it("mostra o servico com o endereco de fora, o interno e como abre", async () => {
-    render(<ServicesTab />);
+    mostrar();
 
     expect(await screen.findByText("n8n")).toBeTruthy();
     expect(screen.getByText(/https:\/\/n8n\.app\.exemplo\.com -> http:\/\/n8n:5678/)).toBeTruthy();
@@ -61,14 +73,14 @@ describe("ServicesTab - lista", () => {
 
   it("sem servicos, diz que nao ha nenhum", async () => {
     mocks.listServices.mockResolvedValue([]);
-    render(<ServicesTab />);
+    mostrar();
 
     expect(await screen.findByText("Nenhum serviço cadastrado ainda.")).toBeTruthy();
   });
 
   it("servico desligado aparece marcado, e os caminhos publicos aparecem na linha", async () => {
     mocks.listServices.mockResolvedValue([servico({ enabled: false, open_in_new_tab: false, public_paths: ["/webhook"] })]);
-    render(<ServicesTab />);
+    mostrar();
 
     expect(await screen.findByText("(desligado)")).toBeTruthy();
     expect(screen.getByText(/Abre na mesma aba · Públicos: \/webhook/)).toBeTruthy();
@@ -76,7 +88,7 @@ describe("ServicesTab - lista", () => {
 
   it("se a busca falhar, avisa", async () => {
     mocks.listServices.mockRejectedValue(new Error("falhou"));
-    render(<ServicesTab />);
+    mostrar();
 
     await waitFor(() => expect(mocks.showToast).toHaveBeenCalledWith("Não foi possível carregar os serviços.", "error"));
   });
@@ -84,7 +96,7 @@ describe("ServicesTab - lista", () => {
 
 describe("ServicesTab - novo servico", () => {
   async function abrirFormulario() {
-    render(<ServicesTab />);
+    mostrar();
     fireEvent.click(await screen.findByRole("button", { name: "+ Novo serviço" }));
   }
 
@@ -146,7 +158,7 @@ describe("ServicesTab - novo servico", () => {
 
 describe("ServicesTab - editar, ligar e excluir", () => {
   it("editar: o endereco fica travado e o cadastro vai sem o slug", async () => {
-    render(<ServicesTab />);
+    mostrar();
     await abrirMenu("n8n");
     fireEvent.click(screen.getByRole("button", { name: /Editar/ }));
 
@@ -165,7 +177,7 @@ describe("ServicesTab - editar, ligar e excluir", () => {
   it("desligar manda so o enabled falso, e ligar manda verdadeiro", async () => {
     // Primeira busca: ligado. A recarga depois de desligar ja traz o servico desligado.
     mocks.listServices.mockResolvedValueOnce([servico()]).mockResolvedValue([servico({ enabled: false })]);
-    render(<ServicesTab />);
+    mostrar();
     await abrirMenu("n8n");
     fireEvent.click(screen.getByRole("button", { name: /Desligar/ }));
     await waitFor(() => expect(mocks.updateService).toHaveBeenCalledWith(1, { enabled: false }));
@@ -178,7 +190,7 @@ describe("ServicesTab - editar, ligar e excluir", () => {
   });
 
   it("excluir pede confirmacao e so apaga depois dela", async () => {
-    render(<ServicesTab />);
+    mostrar();
     await abrirMenu("n8n");
     fireEvent.click(screen.getByRole("button", { name: /Excluir/ }));
 
@@ -190,12 +202,29 @@ describe("ServicesTab - editar, ligar e excluir", () => {
   });
 
   it("cancelar a exclusao nao apaga nada", async () => {
-    render(<ServicesTab />);
+    mostrar();
     await abrirMenu("n8n");
     fireEvent.click(screen.getByRole("button", { name: /Excluir/ }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
 
     expect(mocks.deleteService).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("ServicesTab - permissoes de acesso", () => {
+  it("Gerenciar permissoes abre o painel do servico", async () => {
+    mostrar();
+    await abrirMenu("n8n");
+    fireEvent.click(screen.getByRole("button", { name: /Gerenciar permissões/ }));
+
+    expect(screen.getByTestId("painel").textContent).toBe("service:1:n8n");
+  });
+
+  it("quem nao edita permissoes nao ve o item", async () => {
+    mostrar({ is_admin: false });
+    await abrirMenu("n8n");
+
+    expect(screen.queryByRole("button", { name: /Gerenciar permissões/ })).toBeNull();
   });
 });

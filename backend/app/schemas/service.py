@@ -65,6 +65,14 @@ class ServiceOut(BaseModel):
     created_at: Optional[datetime] = None
 
 
+class ServiceOption(BaseModel):
+    """O minimo para escolher um servico numa lista de permissoes: sem endereco interno nem caminhos publicos."""
+
+    id: int
+    name: str
+    slug: str
+
+
 class ServiceMineOut(BaseModel):
     """Visao de quem usa o servico: nunca traz o endereco interno."""
 

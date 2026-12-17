@@ -22,12 +22,16 @@ PRESETS: dict[str, dict[str, tuple[str, ...]]] = {
     "connection": {
         "sincronizar": ("conexao.sincronizar",),
     },
+    "service": {
+        "acessar": ("servico.acessar",),
+    },
 }
 
 LABELS: dict[str, dict[str, str]] = {
     "report": {"ver": "Ver", "exportar": "Ver e exportar", "gerenciar": "Gerenciar"},
     "dataset": {"ver": "Ver", "atualizar": "Ver e atualizar", "gerenciar": "Gerenciar"},
     "connection": {"sincronizar": "Sincronizar"},
+    "service": {"acessar": "Acessar"},
 }
 
 

@@ -1,6 +1,6 @@
 import { api } from "./client";
 
-export type PanelKind = "report" | "dataset" | "connection";
+export type PanelKind = "report" | "dataset" | "connection" | "service";
 export type SubjectKind = "user" | "group";
 
 export interface Origin {

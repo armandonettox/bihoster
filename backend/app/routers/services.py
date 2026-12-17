@@ -3,11 +3,12 @@
 Cadastrar, editar e apagar nao e permissao delegavel: o endereco interno e uma superficie de ataque (ver
 core/service_upstream.py). O acesso de cada pessoa ou grupo e por permissao (`servico.acessar`, geral ou por servico)."""
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import gateway, service_access
+from app.core.access_engine import effective_access
 from app.core.audit import log_action
 from app.core.config import settings
 from app.core.database import get_db
@@ -17,7 +18,7 @@ from app.core.workspace_deps import require_platform_admin
 from app.models.service import Service, ServiceGrant
 from app.models.user import User
 from app.routers.auth import get_current_user
-from app.schemas.service import ServiceCreate, ServiceMineOut, ServiceOut, ServiceUpdate
+from app.schemas.service import ServiceCreate, ServiceMineOut, ServiceOption, ServiceOut, ServiceUpdate
 
 router = APIRouter(prefix="/services", tags=["services"])
 
@@ -64,6 +65,21 @@ def _unprocessable(error: ValueError) -> HTTPException:
 def my_services(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Os servicos ligados que a pessoa pode abrir. Nunca devolve o endereco interno."""
     return [_mine_out(service) for service in service_access.services_the_user_can_open(db, current_user.id)]
+
+
+@router.get("/options", response_model=list[ServiceOption])
+def service_options(
+    search: str = Query("", max_length=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Servicos para escolher ao dar acesso (nome e endereco, nunca o endereco interno). Para quem pode mudar os acessos de
+    servico: o administrador ou quem tem `permissoes.editar`; a lista completa do cadastro continua so do administrador."""
+    if not service_access.can_manage(effective_access(db, current_user.id)):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Voce nao pode mudar os acessos dos servicos")
+    like = "%" + search.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    query = db.query(Service).filter(Service.name.ilike(like, escape="\\")).order_by(Service.name).limit(20)
+    return [ServiceOption(id=s.id, name=s.name, slug=s.slug) for s in query.all()]
 
 
 @router.get("/", response_model=list[ServiceOut])

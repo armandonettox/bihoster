@@ -26,6 +26,9 @@ const LEVELS: Record<PanelKind, Level[]> = {
   connection: [
     { name: "Sincronizar", text: "Importa os relatórios e modelos desta conta do Power BI para o portal." },
   ],
+  service: [
+    { name: "Acessar", text: "Abre este serviço com o login do sistema. Não dá acesso aos outros serviços nem permite mudar o cadastro dele." },
+  ],
 };
 
 /** Interrogacao discreta no topo do painel: ao passar o mouse, focar ou clicar explica cada nivel de permissao. */

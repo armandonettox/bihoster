@@ -5,6 +5,8 @@ import { extractErrorMessage } from "../../api/client";
 import { useToast } from "../../context/ToastContext";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import KebabMenu from "../../components/KebabMenu";
+import PermissionsPanel from "../../components/reports/PermissionsPanel";
+import { useAccess } from "../../context/AccessContext";
 import MenuIcon from "../../components/MenuIcon";
 import Modal from "../../components/Modal";
 import { SkeletonList } from "../../components/Skeleton";
@@ -146,7 +148,10 @@ export default function ServicesTab() {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<AdminService | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState<AdminService | null>(null);
+  const [managing, setManaging] = useState<AdminService | null>(null);
   const { showToast } = useToast();
+  const access = useAccess();
+  const canManageAccess = access.can("permissoes.editar");
 
   async function load() {
     setServices(await servicesApi.listServices());
@@ -186,8 +191,8 @@ export default function ServicesTab() {
           <h2 className="settings-section-title">Serviços</h2>
           <p className="settings-section-desc">
             Serviços externos (como n8n e Grafana) que abrem pelo login do sistema, cada um no seu subdomínio. O sistema só cadastra o
-            serviço: o contêiner é iniciado por fora, numa rede interna. Quem pode abrir cada serviço é definido na permissão
-            "Acessar serviços", em Gerenciar usuários.
+            serviço: o contêiner é iniciado por fora, numa rede interna. Quem pode abrir cada serviço é definido em "Gerenciar
+            permissões" de cada um (ou pela permissão geral "Acessar serviços", em Gerenciar usuários).
           </p>
         </div>
         <button type="button" className="btn btn-primary btn-sm" onClick={() => setCreating(true)} style={{ whiteSpace: "nowrap" }}>
@@ -232,6 +237,18 @@ export default function ServicesTab() {
                       <MenuIcon name="edit" />
                       Editar
                     </button>
+                    {canManageAccess && (
+                      <button
+                        className="kebab-menu-item kebab-menu-item-with-icon"
+                        onClick={() => {
+                          close();
+                          setManaging(service);
+                        }}
+                      >
+                        <MenuIcon name="lock" />
+                        Gerenciar permissões
+                      </button>
+                    )}
                     <button
                       className="kebab-menu-item kebab-menu-item-with-icon"
                       onClick={() => {
@@ -260,6 +277,7 @@ export default function ServicesTab() {
         </div>
       )}
 
+      {managing && <PermissionsPanel kind="service" itemId={managing.id} itemName={managing.name} onClose={() => setManaging(null)} />}
       {creating && <ServiceForm onSaved={load} onClose={() => setCreating(false)} />}
       {editing && <ServiceForm service={editing} onSaved={load} onClose={() => setEditing(null)} />}
       {confirmingDelete && (
