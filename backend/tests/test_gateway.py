@@ -576,6 +576,55 @@ class TestAsk:
         assert client.get("/gateway/ask", params={"domain": HOST}, headers=cabecalho).status_code == 404
 
 
+def _pedido(headers: dict[str, str], cliente=("10.0.0.9", 5000)):
+    from starlette.requests import Request
+
+    scope = {
+        "type": "http", "method": "GET", "path": "/gateway/callback", "query_string": b"",
+        "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()], "client": cliente,
+    }
+    return Request(scope)
+
+
+class TestLimiteDoCallback:
+    """Atras do Caddy todo pedido vem do mesmo IP; o limite precisa ser por pessoa, sem deixar ninguem forjar o IP dos outros."""
+
+    def test_com_o_segredo_do_roteador_vale_o_ip_encaminhado(self):
+        from app.routers.gateway import router_client_key
+
+        chave = router_client_key(_pedido({"X-Gateway-Secret": SEGREDO, "X-Forwarded-For": "203.0.113.7"}))
+        assert chave == "203.0.113.7"
+
+    def test_so_o_primeiro_ip_da_lista_conta(self):
+        from app.routers.gateway import router_client_key
+
+        chave = router_client_key(_pedido({"X-Gateway-Secret": SEGREDO, "X-Forwarded-For": "203.0.113.7, 10.0.0.1"}))
+        assert chave == "203.0.113.7"
+
+    def test_sem_o_segredo_o_ip_encaminhado_e_ignorado(self):
+        from app.routers.gateway import router_client_key
+
+        assert router_client_key(_pedido({"X-Forwarded-For": "203.0.113.7"})) == "10.0.0.9"
+
+    def test_com_o_segredo_errado_o_ip_encaminhado_e_ignorado(self):
+        from app.routers.gateway import router_client_key
+
+        chave = router_client_key(_pedido({"X-Gateway-Secret": "errado", "X-Forwarded-For": "203.0.113.7"}))
+        assert chave == "10.0.0.9"
+
+    def test_com_o_segredo_mas_sem_ip_encaminhado_vale_o_da_conexao(self):
+        from app.routers.gateway import router_client_key
+
+        assert router_client_key(_pedido({"X-Gateway-Secret": SEGREDO})) == "10.0.0.9"
+
+    def test_portao_desligado_ignora_o_ip_encaminhado(self, monkeypatch):
+        from app.routers.gateway import router_client_key
+
+        monkeypatch.setattr(settings, "gateway_shared_secret", "")
+        chave = router_client_key(_pedido({"X-Gateway-Secret": "", "X-Forwarded-For": "203.0.113.7"}))
+        assert chave == "10.0.0.9"
+
+
 class TestNginxDoFrontend:
     def test_as_rotas_internas_do_portao_nao_passam_pelo_proxy_publico(self):
         conf = (Path(__file__).resolve().parents[2] / "frontend" / "nginx.conf").read_text(encoding="utf-8")

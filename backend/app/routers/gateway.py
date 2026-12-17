@@ -9,6 +9,7 @@ Tudo aqui falha fechado: segredo ou dominio nao configurados, erro ou duvida res
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
+from slowapi.util import get_remote_address
 from sqlalchemy.orm import Session
 
 from app.core import gateway
@@ -120,8 +121,18 @@ def check(request: Request, db: Session = Depends(get_db)):
     return response
 
 
+def router_client_key(request: Request) -> str:
+    """Chave do limite de taxa do `callback`. Atras do roteador todo pedido chega do mesmo IP (o do Caddy), e um balde so para
+    todo mundo deixaria uma pessoa travar a entrada de todas as outras. O Caddy sobrescreve o X-Forwarded-For com o IP real de
+    quem chamou, mas so se confia nele quando o pedido traz o segredo do roteador; sem o segredo, vale o IP da conexao."""
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded and gateway.enabled() and gateway.secret_ok(request.headers.get("x-gateway-secret")):
+        return forwarded.split(",")[0].strip() or get_remote_address(request)
+    return get_remote_address(request)
+
+
 @router.get("/callback")
-@limiter.limit("120/minute")
+@limiter.limit("120/minute", key_func=router_client_key)
 def callback(request: Request, code: str = "", db: Session = Depends(get_db)):
     """A pessoa volta do portal com o codigo: cria a sessao do servico e manda para onde ela queria ir. O roteador encaminha
     `/__gw/callback` de cada servico para ca, com o segredo."""
