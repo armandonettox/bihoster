@@ -61,6 +61,8 @@ No cadastro: endereco `n8n`, endereco interno `http://n8n:5678`, e em caminhos p
 
 - Servico com `ports:` publicado: ele ficaria alcancavel sem passar pelo portao. Confira com `docker ps`.
 - Os cabecalhos `X-BH-*` vindos do navegador: o Caddy apaga todos antes de perguntar ao backend.
+- O cookie de sessao do portao chegando ao servico: depois da pergunta ao backend, o Caddy o tira do pedido. Os
+  cookies do proprio servico passam intactos.
 - Chamar `/gateway/check`, `/gateway/callback` ou `/gateway/ask` pela internet: o nginx do frontend responde 404
   e o backend exige o segredo.
 
@@ -76,3 +78,12 @@ curl -k --resolve n8n.app.localhost:8443:127.0.0.1 https://n8n.app.localhost:844
 
 Servico cadastrado e sem sessao deve responder `302` para o portal; servico desconhecido nao deve nem
 completar o certificado. Teste com navegador pede o Caddy na porta 443 (ver o topo de `Caddyfile.local`).
+
+O endereco interno do servico precisa ser alcancavel pelo Caddy e nao pode ser `127.0.0.1` (o backend recusa de
+proposito, para ninguem apontar o portao para a propria maquina). Num teste local, suba o servico de teste no IP da
+rede (ex.: `192.168.x.x`) e cadastre esse endereco.
+
+Verificado com o Caddy 2.11 e o backend real: handshake completo, codigo de uso unico (um segundo uso e recusado),
+cabecalhos de identidade falsificados com e sem sessao, caminhos publicos e tentativas de escapar deles, nomes de
+dominio que nao existem (sem certificado), desligar o servico e sair da conta cortando a sessao na hora, state
+trocado entre navegadores, codigo escondido no log e cookie do portao removido antes do servico.

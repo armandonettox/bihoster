@@ -31,6 +31,11 @@
 			copy_headers X-BH-Upstream X-BH-User-Id X-BH-User-Email
 		}
 
+		# Os cookies do portao (sessao e state) so servem entre o navegador e o roteador. O backend ja os leu no forward_auth
+		# acima; o servico nao precisa deles e nao os recebe. Os cookies do proprio servico passam intactos.
+		request_header Cookie "(^|;\s*)(__Host-)?bh_gw(_state)?=[^;]*" ""
+		request_header Cookie "^;\s*" ""
+
 		# O endereco interno vem do backend (X-BH-Upstream) e so e aceito no formato exato esquema://host[:porta].
 		# Depois de lido, o cabecalho e apagado: o servico nao precisa saber nem recebe o endereco interno.
 		@up_http header_regexp up X-BH-Upstream ^http://([a-zA-Z0-9.-]+:[0-9]{1,5})$
