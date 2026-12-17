@@ -21,6 +21,7 @@ from app.models.catalog_sync import DatasetRoleGrant
 from app.models.connection_grant import ConnectionGrant
 from app.models.dataset_grant import DatasetGrant
 from app.models.report_grant import ReportGrant
+from app.models.service import ServiceGrant
 from app.models.favorite import Favorite
 from app.models.invite import GroupInvite
 from app.models.password_reset import PasswordResetToken
@@ -279,6 +280,7 @@ def delete_user(
     db.query(DatasetRoleGrant).filter(DatasetRoleGrant.user_id == user_id).delete(synchronize_session=False)
     db.query(DatasetGrant).filter(DatasetGrant.user_id == user_id).delete(synchronize_session=False)
     db.query(ConnectionGrant).filter(ConnectionGrant.user_id == user_id).delete(synchronize_session=False)
+    db.query(ServiceGrant).filter(ServiceGrant.user_id == user_id).delete(synchronize_session=False)
     db.query(AccessScheduleRange).filter(AccessScheduleRange.user_id == user_id).delete(synchronize_session=False)
     db.query(AccessExtensionRequest).filter(AccessExtensionRequest.user_id == user_id).delete(synchronize_session=False)
     db.query(AccessExtensionRequest).filter(AccessExtensionRequest.decided_by_id == user_id).update(

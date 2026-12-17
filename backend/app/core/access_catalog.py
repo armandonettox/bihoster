@@ -42,6 +42,8 @@ REPORT = "report"
 DATASET = "dataset"
 # `conexao.sincronizar` e global E pode ser dado so numa conta do Power BI (CONNECTION_CAPABLE).
 CONNECTION = "connection"
+# `servico.acessar` e global E pode ser dado so num servico de fora do portao de entrada (SERVICE_CAPABLE).
+SERVICE = "service"
 
 COLLECTION_VIEW = "colecao.ver"
 REPORT_VIEW = "relatorio.ver"
@@ -49,6 +51,7 @@ REPORT_SHARE = "relatorio.compartilhar"
 DATASET_VIEW = "modelo.ver"
 DATASET_SHARE = "modelo.compartilhar"
 DATASET_SECURITY = "modelo.seguranca"
+SERVICE_ACCESS = "servico.acessar"
 
 
 @dataclass(frozen=True)
@@ -209,6 +212,12 @@ CATALOG: tuple[Permission, ...] = (
         "Abrir a lista completa de modelos semânticos importados do Power BI. Não dá acesso ao conteúdo dos modelos.",
         "Catálogo do Power BI",
     ),
+    _global(
+        SERVICE_ACCESS,
+        "Acessar os serviços",
+        "Abrir os serviços de fora cadastrados no portal de entrada (como o n8n). Dada no geral vale em todos; dada num serviço só, vale nele. Cadastrar, editar e apagar serviços fica só com o administrador da plataforma.",
+        "Serviços",
+    ),
     _global("auditoria.ver", "Ver o log de atividades", "Abrir a auditoria geral e pesquisar as ações de todo o portal.", "Administração: auditoria", feature=_AUDIT),
     _global("auditoria.reverter", "Reverter ações", "Desfazer uma ação registrada na auditoria.", "Administração: auditoria", feature=_AUDIT, requires=("auditoria.ver",)),
     _global("sistema.geral", "Configurações gerais", "Mudar nome do portal e demais opções da aba Geral.", "Administração: sistema", feature=_SYSTEM),
@@ -340,6 +349,9 @@ def report_requires(key: str) -> tuple[str, ...]:
 
 CONNECTION_SYNC = "conexao.sincronizar"
 CONNECTION_CAPABLE: frozenset[str] = frozenset({CONNECTION_SYNC})
+
+# Itens que tambem podem ser dados so num servico do portao de entrada (so "acessar").
+SERVICE_CAPABLE: frozenset[str] = frozenset({SERVICE_ACCESS})
 
 DATASET_CAPABLE: frozenset[str] = frozenset({DATASET_VIEW, "modelo.atualizar", "modelo.historico", DATASET_SECURITY, DATASET_SHARE})
 

@@ -21,6 +21,7 @@ from app.core.access_catalog import (
     DATASET_VIEW,
     REPORT_CAPABLE,
     REPORT_VIEW,
+    SERVICE_CAPABLE,
     WORKSPACE,
     WORKSPACE_KEYS,
     scope_of,
@@ -34,6 +35,7 @@ from app.models.access_grant import AccessGrant
 from app.models.connection_grant import ConnectionGrant
 from app.models.dataset_grant import DatasetGrant
 from app.models.report_grant import ReportGrant
+from app.models.service import ServiceGrant
 from app.models.workspace import GroupMember, Workspace
 
 
@@ -51,6 +53,8 @@ class EffectiveAccess:
     by_dataset: dict[int, set[str]] = field(default_factory=dict)
     # O que foi dado direto a uma conta do Power BI (id da conta para as chaves); soma-se ao que as permissoes gerais dao
     by_connection: dict[int, set[str]] = field(default_factory=dict)
+    # O que foi dado direto a um servico do portao de entrada (id do servico para as chaves); soma-se ao que as gerais dao
+    by_service: dict[int, set[str]] = field(default_factory=dict)
 
     def has_global(self, key: str) -> bool:
         return self.is_admin or key in self.global_keys
@@ -100,6 +104,20 @@ class EffectiveAccess:
 
     def has_in_connection(self, key: str, connection_id: int) -> bool:
         return self.is_admin or key in self.connection_keys(connection_id)
+
+    def service_keys(self, service_id: int) -> set[str]:
+        """O que a pessoa pode num servico: o dado direto nele somado ao que as permissoes gerais dao (quem tem
+        "acessar os servicos" geral acessa todos). So soma."""
+        keys = set(self.by_service.get(service_id, ()))
+        keys |= {key for key in self.global_keys if key in SERVICE_CAPABLE}
+        return keys
+
+    def has_in_service(self, key: str, service_id: int) -> bool:
+        return self.is_admin or key in self.service_keys(service_id)
+
+    def services_with(self, key: str) -> set[int]:
+        """Servicos em que a pessoa tem o item por concessao direta (nao inclui o que vem das permissoes gerais)."""
+        return {sid for sid, keys in self.by_service.items() if key in keys}
 
     def connections_with(self, key: str) -> set[int]:
         """Contas em que a pessoa tem o item por concessao direta (nao inclui o que vem das permissoes gerais)."""
@@ -186,6 +204,17 @@ def effective_access(db: Session, user_id: int) -> EffectiveAccess:
         if key in CONNECTION_CAPABLE:
             raw_connection.setdefault(connection_id, set()).add(key)
     result.by_connection = raw_connection
+
+    # Concessoes dadas direto a servicos do portao de entrada
+    raw_service: dict[int, set[str]] = {}
+    for service_id, key in (
+        db.query(ServiceGrant.service_id, ServiceGrant.permission_key)
+        .filter(or_(ServiceGrant.user_id == user_id, ServiceGrant.group_id.in_(my_groups)))
+        .all()
+    ):
+        if key in SERVICE_CAPABLE:
+            raw_service.setdefault(service_id, set()).add(key)
+    result.by_service = raw_service
     return result
 
 
