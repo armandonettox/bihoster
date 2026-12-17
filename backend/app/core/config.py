@@ -52,6 +52,11 @@ class Settings(BaseSettings):
     # Agendador das assinaturas de relatorio (envio recorrente por e-mail). Desligue com
     # SUBSCRIPTIONS_ENABLED=false se quiser que nenhum envio programado rode neste servidor.
     subscriptions_enabled: bool = True
+    # Portao de entrada de servicos (n8n e outros): dominio-base dos subdominios, como "app.exemplo.com" (cada servico fica em
+    # slug.app.exemplo.com). Vazio = o portao nao monta enderecos publicos. gateway_blocked_hosts e uma lista, separada por
+    # virgula, de nomes de host que nunca podem ser alvo de um servico alem dos que ja vem bloqueados.
+    gateway_base_domain: str = ""
+    gateway_blocked_hosts: str = ""
 
     class Config:
         env_file = ".env"

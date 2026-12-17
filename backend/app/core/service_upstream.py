@@ -1,0 +1,154 @@
+"""Validacao do nome (slug) e do endereco interno de um servico do portao de entrada.
+
+O endereco interno e escrito pelo administrador e o roteador passa a repassar requisicoes para ele. Sem cuidado, isso vira
+SSRF: apontar o servico para o proprio backend, para o servico de metadados da nuvem (169.254.169.254) ou para uma porta de
+banco ou do Docker faria o portao entregar o que nunca deveria sair. As regras daqui valem como defesa em camadas, mesmo
+sendo so o administrador quem cadastra (uma sessao de administrador roubada nao pode virar acesso a rede interna).
+
+Pontos de atencao:
+- O nome do host NAO e resolvido so no cadastro para sempre: um nome pode passar a apontar para outro lugar depois (DNS
+  rebinding). Por isso a checagem tambem roda no roteador, a cada uso (fatia seguinte). Aqui e a primeira barreira.
+- Nome sem resolucao (como `n8n`, que so existe na rede do Docker) e aceito: ele so funciona dentro daquela rede.
+- Endereco IP escrito de forma estranha (decimal, octal, hexadecimal) e recusado: o sistema pode le-lo como outro IP."""
+
+import ipaddress
+import re
+import socket
+from collections.abc import Callable
+from urllib.parse import urlsplit
+
+from app.core.config import settings
+
+SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$")
+
+# Nomes que nunca podem ser de um servico: ou sao do proprio portao, ou de uso comum em dominio
+RESERVED_SLUGS = frozenset(
+    {
+        "www", "app", "apps", "api", "bi", "admin", "administrator", "auth", "login", "logout", "sso", "gateway", "gw",
+        "mail", "smtp", "imap", "pop", "ftp", "ns", "dns", "static", "assets", "cdn", "status", "health", "docs", "root",
+        "localhost", "internal", "test", "dev", "staging",
+    }
+)
+
+# Hosts que apontam para a propria maquina, para a nuvem ou para os servicos do proprio bihoster
+ALWAYS_BLOCKED_HOSTS = frozenset(
+    {
+        "localhost", "ip6-localhost", "host.docker.internal", "gateway.docker.internal", "metadata", "metadata.google.internal",
+        "instance-data", "kubernetes", "kubernetes.default", "backend", "frontend",
+    }
+)
+
+# Portas de servicos que nao falam HTTP e que seriam alvos de SSRF (SSH, e-mail, bancos, API do Docker)
+BLOCKED_PORTS = frozenset({22, 23, 25, 110, 143, 445, 465, 587, 2375, 2376, 3306, 5432, 6379, 11211, 27017})
+
+_HOST_RE = re.compile(r"^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$")
+_CGNAT = ipaddress.ip_network("100.64.0.0/10")  # inclui o endereco de metadados de algumas nuvens (100.100.100.200)
+_AWS_IPV6_METADATA = ipaddress.ip_network("fd00:ec2::/32")
+
+Resolver = Callable[[str], list[str]]
+
+
+def check_slug(slug: str) -> str:
+    """Devolve o nome pronto para usar como subdominio ou levanta ValueError dizendo o que esta errado."""
+    value = (slug or "").strip().lower()
+    if not SLUG_RE.fullmatch(value):
+        raise ValueError("O nome do subdominio usa so letras minusculas, numeros e hifen (1 a 30 caracteres), sem comecar nem terminar com hifen")
+    if value.startswith("xn--") or "--" in value:
+        raise ValueError("O nome do subdominio nao pode ter hifen duplo nem comecar com xn--")
+    if value in RESERVED_SLUGS:
+        raise ValueError(f"O nome '{value}' e reservado e nao pode ser usado por um servico")
+    return value
+
+
+def _resolve(host: str) -> list[str]:
+    """Os enderecos IP de um nome. Nome que nao resolve aqui (por exemplo, so existe na rede do Docker) devolve lista vazia."""
+    try:
+        return sorted({info[4][0] for info in socket.getaddrinfo(host, None)})
+    except (socket.gaierror, UnicodeError, OSError):
+        return []
+
+
+def _forbidden_reason(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> str | None:
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        return _forbidden_reason(ip.ipv4_mapped)
+    if ip.is_loopback:
+        return "loopback (a propria maquina)"
+    if ip.is_link_local:
+        return "link-local (inclui o servico de metadados da nuvem)"
+    if ip.is_unspecified:
+        return "endereco nao especificado"
+    if ip.is_multicast or ip.is_reserved:
+        return "endereco reservado ou multicast"
+    if isinstance(ip, ipaddress.IPv4Address) and ip in _CGNAT:
+        return "faixa 100.64.0.0/10 (usada por metadados de nuvem)"
+    if isinstance(ip, ipaddress.IPv6Address) and ip in _AWS_IPV6_METADATA:
+        return "metadados da nuvem (IPv6)"
+    return None
+
+
+def _extra_blocked_hosts() -> frozenset[str]:
+    return frozenset(h.strip().lower() for h in settings.gateway_blocked_hosts.split(",") if h.strip())
+
+
+def check_host_allowed(host: str, resolver: Resolver | None = None) -> None:
+    """Levanta ValueError se o host (IP ou nome) nao pode ser alvo de um servico. Tambem usada pelo roteador a cada uso."""
+    host = host.strip().lower().rstrip(".")
+    if not host:
+        raise ValueError("O endereco interno precisa de um host")
+    try:
+        literal = ipaddress.ip_address(host)
+    except ValueError:
+        literal = None
+    if literal is not None:
+        reason = _forbidden_reason(literal)
+        if reason:
+            raise ValueError(f"Esse endereco IP nao e permitido: {reason}")
+        return
+
+    if not _HOST_RE.fullmatch(host):
+        raise ValueError("O host do endereco interno tem caracteres que nao sao permitidos")
+    last_label = host.rsplit(".", 1)[-1]
+    if last_label.isdigit() or last_label.startswith("0x"):
+        raise ValueError("Endereco IP escrito de forma incompleta ou fora do padrao nao e permitido: use os quatro numeros separados por ponto")
+    if host in ALWAYS_BLOCKED_HOSTS or host in _extra_blocked_hosts() or host.endswith(".localhost"):
+        raise ValueError(f"O host '{host}' nao e permitido (e a propria maquina, a nuvem ou um servico do proprio bihoster)")
+
+    for address in (resolver or _resolve)(host):
+        try:
+            ip = ipaddress.ip_address(address.split("%", 1)[0])
+        except ValueError:
+            raise ValueError("O host resolve para um endereco que nao foi possivel conferir")
+        reason = _forbidden_reason(ip)
+        if reason:
+            raise ValueError(f"O host '{host}' aponta para um endereco nao permitido: {reason}")
+
+
+def check_upstream_url(url: str, resolver: Resolver | None = None) -> str:
+    """Confere o endereco interno e devolve a forma limpa (`esquema://host[:porta]`, sem caminho). Levanta ValueError
+    dizendo o que esta errado. So http e https, sem usuario e senha, sem caminho, consulta ou ancora."""
+    value = (url or "").strip()
+    if not value or len(value) > 300 or any(ord(char) < 33 or ord(char) == 127 for char in value):
+        raise ValueError("Endereco interno invalido")
+    try:
+        parts = urlsplit(value)
+        port = parts.port
+    except ValueError:
+        raise ValueError("Endereco interno invalido")
+    if parts.scheme not in ("http", "https"):
+        raise ValueError("O endereco interno precisa comecar com http:// ou https://")
+    if parts.username is not None or parts.password is not None or "@" in parts.netloc:
+        raise ValueError("O endereco interno nao pode ter usuario e senha")
+    if parts.path not in ("", "/") or parts.query or parts.fragment or "?" in value or "#" in value:
+        raise ValueError("O endereco interno e so o endereco do servico (esquema, host e porta), sem caminho")
+    host = (parts.hostname or "").lower().rstrip(".")
+    if not host:
+        raise ValueError("O endereco interno precisa de um host")
+    if port is not None and not 1 <= port <= 65535:
+        raise ValueError("Porta invalida")
+    if port in BLOCKED_PORTS:
+        raise ValueError(f"A porta {port} nao e permitida (nao e uma porta de aplicacao web)")
+
+    check_host_allowed(host, resolver)
+
+    shown_host = f"[{host}]" if ":" in host else host
+    return f"{parts.scheme}://{shown_host}" + (f":{port}" if port is not None else "")
