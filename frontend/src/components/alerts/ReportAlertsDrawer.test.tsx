@@ -15,6 +15,7 @@ const listar = vi.mocked(api.listReportAlerts);
 const criar = vi.mocked(api.createAlert);
 const atualizar = vi.mocked(api.updateAlert);
 const excluir = vi.mocked(api.deleteAlert);
+const verificar = vi.mocked(api.checkAlertNow);
 const medidasDoModelo = vi.mocked(api.listReportMeasures);
 const RELATORIO = makeReport(34, { name: "Vendas Mensal" });
 
@@ -547,6 +548,43 @@ describe("ReportAlertsDrawer - excluir, pausar e detalhes", () => {
     await waitFor(() => expect(atualizar).toHaveBeenCalledWith(3, 5, { name: "Meta" }));
   });
 
+  it("Verificar agora chama o servidor e mostra o valor encontrado", async () => {
+    listar.mockResolvedValue([alerta({ condition: ">", threshold: 500 })]);
+    verificar.mockResolvedValue(alerta({ condition: ">", threshold: 500, last_value: 612, last_status: "triggered" }));
+    abrir();
+    await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" });
+    fireEvent.click(screen.getByRole("button", { name: "Mais opções" }));
+    fireEvent.click(screen.getByRole("button", { name: "Verificar agora" }));
+
+    await waitFor(() => expect(verificar).toHaveBeenCalledWith(3, 5));
+    expect(await screen.findByText("Verificado: 612. A regra foi satisfeita.")).toBeTruthy();
+    // Recarrega a lista para o cartao mostrar o ultimo valor gravado
+    await waitFor(() => expect(listar).toHaveBeenCalledTimes(2));
+  });
+
+  it("Verificar agora, com regra nao satisfeita, diz que nao foi satisfeita", async () => {
+    listar.mockResolvedValue([alerta()]);
+    verificar.mockResolvedValue(alerta({ last_value: 7, last_status: "ok" }));
+    abrir();
+    await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" });
+    fireEvent.click(screen.getByRole("button", { name: "Mais opções" }));
+    fireEvent.click(screen.getByRole("button", { name: "Verificar agora" }));
+
+    expect(await screen.findByText("Verificado: 7. A regra não foi satisfeita.")).toBeTruthy();
+  });
+
+  it("Verificar agora que falha no Power BI mostra o motivo curto, sem toast de sucesso", async () => {
+    listar.mockResolvedValue([alerta()]);
+    verificar.mockResolvedValue(alerta({ last_status: "error", last_message: "Falha ao consultar medida: DatasetExecuteQueriesError" }));
+    abrir();
+    await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" });
+    fireEvent.click(screen.getByRole("button", { name: "Mais opções" }));
+    fireEvent.click(screen.getByRole("button", { name: "Verificar agora" }));
+
+    expect(await screen.findByText(/A verificação falhou: Não foi possível consultar a medida no Power BI/)).toBeTruthy();
+    expect(screen.queryByText(/^Verificado:/)).toBeNull();
+  });
+
   it("Exibir detalhes mostra a regra, os destinatarios e o ultimo valor", async () => {
     listar.mockResolvedValue([alerta({ condition: ">", threshold: 500, last_value: 612, last_status: "triggered", last_checked_at: "2026-12-09T12:00:00Z" })]);
     abrir();
@@ -569,6 +607,16 @@ describe("ReportAlertsDrawer - o que cada alerta permite a quem olha", () => {
     await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" });
 
     expect(botao(/^Excluir/)).toBeNull();
+  });
+
+  it("sem permissao de editar nao oferece Verificar agora", async () => {
+    listar.mockResolvedValue([alerta({ can_edit: false })]);
+    abrir();
+    await screen.findByRole("button", { name: "TOTAL DE CHAMADOS Alerta" });
+    fireEvent.click(screen.getByRole("button", { name: "Mais opções" }));
+
+    expect(botao("Verificar agora")).toBeNull();
+    expect(botao("Exibir detalhes")).not.toBeNull();
   });
 
   it("alerta de outra pessoa, sem as permissoes de outras, abre so para leitura", async () => {

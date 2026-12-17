@@ -67,6 +67,7 @@ export default function AlertCard({
   const [draft, setDraft] = useState<AlertDraft>(original);
   const [saving, setSaving] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [nameText, setNameText] = useState("");
 
   // Quando o servidor devolve o alerta de novo, o rascunho acompanha, a não ser que a pessoa esteja no meio de uma edição
@@ -120,6 +121,26 @@ export default function AlertCard({
       await onChanged();
     } catch (err) {
       onError(extractErrorMessage(err) || "Não foi possível alterar o alerta.");
+    }
+  }
+
+  async function checkNow() {
+    if (checking) return;
+    setChecking(true);
+    onError(null);
+    try {
+      const checked = await alertsApi.checkAlertNow(workspaceId, alert.id);
+      await onChanged();
+      if (checked.last_status === "error") {
+        onError(`A verificação falhou: ${summarizeAlertError(checked.last_message ?? "").summary}`);
+      } else {
+        const value = checked.last_value != null ? checked.last_value.toLocaleString("pt-BR") : "sem valor";
+        showToast(checked.last_status === "triggered" ? `Verificado: ${value}. A regra foi satisfeita.` : `Verificado: ${value}. A regra não foi satisfeita.`);
+      }
+    } catch (err) {
+      onError(extractErrorMessage(err) || "Não foi possível verificar o alerta.");
+    } finally {
+      setChecking(false);
     }
   }
 
@@ -183,6 +204,20 @@ export default function AlertCard({
                   >
                     <MenuIcon name="edit" />
                     Renomear alerta
+                  </button>
+                )}
+                {canEdit && (
+                  <button
+                    type="button"
+                    className="kebab-menu-item kebab-menu-item-with-icon"
+                    disabled={checking}
+                    onClick={() => {
+                      close();
+                      checkNow();
+                    }}
+                  >
+                    <MenuIcon name="play_arrow" />
+                    {checking ? "Verificando..." : "Verificar agora"}
                   </button>
                 )}
                 <button

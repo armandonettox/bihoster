@@ -1,11 +1,11 @@
-from datetime import timezone
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 
-from app.core import powerbi
+from app.core import alert_runner, powerbi
 from app.core.audit import log_action
-from app.core.database import get_db
+from app.core.database import SessionLocal, get_db
 from app.core.access_deps import DENIED_WORKSPACE, require_global_permission, require_report_permission
 from app.core.access_engine import can_in_workspace
 from app.core.access_ownership import can_act, can_in_report, require_can_act
@@ -24,6 +24,15 @@ router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["alerts"])
 admin_router = APIRouter(prefix="/alerts", tags=["alerts"])
 
 MAX_PER_REPORT = 20
+MIN_SECONDS_BETWEEN_CHECKS = 10
+
+
+def _new_session() -> Session:
+    return SessionLocal()
+
+
+def _as_utc(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
 
 
 def _isoformat(dt) -> str | None:
@@ -206,6 +215,27 @@ def update_alert(
     log_action(db, action="alert_updated", entity="alert", user_id=current_user.id,
                workspace_id=workspace_id, entity_id=str(alert_id),
                details=", ".join(sorted(changes.keys())))
+    return _out(db, alert, current_user)
+
+
+@router.post("/alerts/{alert_id}/check", response_model=AlertOut)
+def check_alert_now(
+    workspace_id: int, alert_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+):
+    """Verifica o alerta agora, sem esperar o intervalo. E a MESMA verificacao do monitor: consulta a medida, grava o
+    ultimo valor e, se a regra for satisfeita e o intervalo de aviso (cooldown) ja tiver passado, envia o e-mail."""
+    alert = _get_alert(db, workspace_id, alert_id, current_user, "alerta.editar")
+    require_can_act(db, current_user, workspace_id, alert.created_by_id, "alerta.editar", "Voce so verifica os alertas que voce criou.", db.get(Report, alert.report_id))
+    # Trava contra clique repetido: cada verificacao e uma consulta ao Power BI
+    if alert.last_checked_at is not None:
+        elapsed = (datetime.now(timezone.utc) - _as_utc(alert.last_checked_at)).total_seconds()
+        if elapsed < MIN_SECONDS_BETWEEN_CHECKS:
+            raise HTTPException(status_code=429, detail="Este alerta acabou de ser verificado. Aguarde alguns segundos e tente de novo.")
+    # O monitor grava e fecha a sessao que recebe: ele usa uma propria, e esta so relê o alerta depois
+    alert_runner.check_alert(alert_id, _new_session)
+    db.refresh(alert)
+    log_action(db, action="alert_checked_now", entity="alert", user_id=current_user.id,
+               workspace_id=workspace_id, entity_id=str(alert_id), details=alert.last_status or "")
     return _out(db, alert, current_user)
 
 

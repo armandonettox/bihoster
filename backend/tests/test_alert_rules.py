@@ -8,6 +8,7 @@ import pytest
 from app.core import alert_rules, alert_runner, powerbi
 from app.core.alert_rules import condition_met, describe_rule, normalize_rule, rule_error
 from app.models.alert import ReportAlert
+from app.routers import alerts as alerts_router
 from tests.test_modulos_alertas_e_assinaturas import _alerta
 from tests.test_subscriptions_api import cenario  # noqa: F401  (cenario e fixture)
 
@@ -255,6 +256,94 @@ class TestRunner:
         alerta_id = self._alerta_com(db_session, cenario)  # > 10
 
         assert self._checar(db_session, alerta_id, 11.0).last_status == "triggered"
+
+
+class _SessaoQueNaoFecha:
+    """A rota abre uma sessao propria para o monitor, que a fecha no fim. No teste o banco e a sessao isolada de
+    `db_session`: este invólucro a entrega ao monitor sem deixar fechar."""
+
+    def __init__(self, sessao):
+        self._sessao = sessao
+
+    def __getattr__(self, nome):
+        return getattr(self._sessao, nome)
+
+    def close(self):
+        pass
+
+
+@pytest.fixture(autouse=False)
+def _monitor_na_sessao_do_teste(db_session):
+    with patch.object(alerts_router, "_new_session", lambda: _SessaoQueNaoFecha(db_session)):
+        yield
+
+
+@pytest.mark.usefixtures("_monitor_na_sessao_do_teste")
+class TestVerificarAgora:
+    def _url_check(self, cenario, alerta_id):
+        return f"/workspaces/{cenario.ws_a['id']}/alerts/{alerta_id}/check"
+
+    def _verificar(self, client, cenario, alerta_id, valor, headers=None):
+        with (
+            patch.object(alert_runner, "load_smtp_config", return_value=None),
+            patch.object(powerbi, "get_report_details", return_value={"datasetId": "ds"}),
+            patch.object(powerbi, "query_measure_value", return_value=valor),
+        ):
+            return client.post(self._url_check(cenario, alerta_id), headers=headers or cenario.admin)
+
+    def test_grava_o_valor_e_devolve_o_alerta_atualizado(self, client, db_session, cenario):
+        alerta_id = _alerta(db_session, cenario.rel_a)  # > 10
+
+        resp = self._verificar(client, cenario, alerta_id, 5.0)
+
+        assert resp.status_code == 200, resp.text
+        corpo = resp.json()
+        assert corpo["id"] == alerta_id
+        assert corpo["last_value"] == 5.0 and corpo["last_status"] == "ok"
+        assert corpo["last_checked_at"] is not None
+
+    def test_regra_satisfeita_marca_como_disparado(self, client, db_session, cenario):
+        alerta_id = _alerta(db_session, cenario.rel_a)
+
+        corpo = self._verificar(client, cenario, alerta_id, 11.0).json()
+
+        assert corpo["last_status"] == "triggered" and corpo["last_triggered_at"] is not None
+
+    def test_falha_do_power_bi_aparece_na_resposta_sem_derrubar_a_rota(self, client, db_session, cenario):
+        alerta_id = _alerta(db_session, cenario.rel_a)
+        with (
+            patch.object(alert_runner, "load_smtp_config", return_value=None),
+            patch.object(powerbi, "get_report_details", return_value={"datasetId": "ds"}),
+            patch.object(powerbi, "query_measure_value", side_effect=powerbi.PowerBIError("modelo recusou")),
+        ):
+            resp = client.post(self._url_check(cenario, alerta_id), headers=cenario.admin)
+
+        assert resp.status_code == 200
+        assert resp.json()["last_status"] == "error"
+        assert "modelo recusou" in resp.json()["last_message"]
+
+    def test_clique_repetido_em_seguida_responde_429(self, client, db_session, cenario):
+        alerta_id = _alerta(db_session, cenario.rel_a)
+
+        assert self._verificar(client, cenario, alerta_id, 5.0).status_code == 200
+        assert self._verificar(client, cenario, alerta_id, 5.0).status_code == 429
+
+    def test_alerta_de_outra_pessoa_e_recusado(self, client, db_session, cenario):
+        alerta_id = _alerta(db_session, cenario.rel_a, nome="De outro")
+
+        resp = self._verificar(client, cenario, alerta_id, 5.0, headers=cenario.pessoa)
+
+        assert resp.status_code == 403
+        db_session.expire_all()
+        assert db_session.get(ReportAlert, alerta_id).last_checked_at is None
+
+    def test_alerta_que_nao_existe_responde_404(self, client, cenario):
+        assert client.post(self._url_check(cenario, 9999), headers=cenario.admin).status_code == 404
+
+    def test_sem_entrar_no_sistema_recusa(self, client, db_session, cenario):
+        alerta_id = _alerta(db_session, cenario.rel_a)
+
+        assert client.post(self._url_check(cenario, alerta_id)).status_code == 401
 
 
 def test_o_modulo_de_regras_nao_depende_do_banco():

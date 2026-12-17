@@ -172,6 +172,13 @@ export async function updateAlert(workspaceId: number, alertId: number, input: P
   return data;
 }
 
+/** Verifica o alerta agora, sem esperar o intervalo. E a mesma verificacao do monitor: grava o valor e, se a regra for
+ * satisfeita (e o aviso anterior ja estiver fora do intervalo de espera), envia o e-mail. Devolve o alerta atualizado. */
+export async function checkAlertNow(workspaceId: number, alertId: number): Promise<Alert> {
+  const { data } = await api.post(`/workspaces/${workspaceId}/alerts/${alertId}/check`);
+  return data;
+}
+
 export async function deleteAlert(workspaceId: number, alertId: number): Promise<void> {
   await api.delete(`/workspaces/${workspaceId}/alerts/${alertId}`);
 }
