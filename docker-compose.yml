@@ -14,8 +14,9 @@ services:
       # Requisicoes do navegador agora sao same-origin (via proxy do frontend), mas o valor
       # fica de fallback pra quem acessar a API do backend direto (ex: Swagger em localhost).
       CORS_ORIGINS: http://localhost:5173
-      # Desligado por padrao -- ligar exige entender o que os dois itens abaixo (socket +
-      # bind mount) dao de acesso. Ver aba Configuracoes > Atualizacoes e o README.
+      # Desligado por padrao. Ligar exige tambem o arquivo docker-compose.auto-update.yml (o socket
+      # do Docker do host e a pasta do projeto, que dao acesso root-equivalente ao host): sem ele a
+      # atualizacao automatica nao funciona de proposito. Ver aba Configuracoes > Atualizacoes e o README.
       ENABLE_AUTO_UPDATE: ${ENABLE_AUTO_UPDATE:-false}
       DEPLOY_DIR: /deploy
       # Desligado por padrao -- so ativar atras de reverse proxy proprio (ver README, secao
@@ -25,15 +26,19 @@ services:
       # Limite de duracao de uma sessao (horas desde o login). A sessao se renova sozinha, entao
       # sem esse teto ela nunca expiraria. 0 desliga o limite.
       SESSION_MAX_HOURS: ${SESSION_MAX_HOURS:-168}
+      # Portao de servicos (n8n, Grafana e outros atras do login do sistema). Tudo vazio = desligado:
+      # nenhum endereco de servico e montado e o roteador e recusado. Ver README, secao "Servicos".
+      GATEWAY_BASE_DOMAIN: ${GATEWAY_BASE_DOMAIN:-}
+      GATEWAY_PORTAL_URL: ${GATEWAY_PORTAL_URL:-}
+      GATEWAY_SHARED_SECRET: ${GATEWAY_SHARED_SECRET:-}
+      # So desligue em teste local sem https (o cookie do servico deixa de ser Secure)
+      GATEWAY_COOKIE_SECURE: ${GATEWAY_COOKIE_SECURE:-true}
+    # O socket do Docker e a pasta do projeto NAO ficam aqui: so o docker-compose.auto-update.yml
+    # os monta, para quem quer a atualizacao automatica. Assim a instalacao padrao nao entrega
+    # acesso root-equivalente ao host a um servico que fala com a internet.
     volumes:
       - backend_data:/app/data
       - backend_uploads:/app/static/uploads
-      # Os dois volumes abaixo so importam se ENABLE_AUTO_UPDATE=true. Sem eles o backend nao
-      # consegue rodar `docker compose pull/up` sozinho (aba Configuracoes > Atualizacoes) --
-      # com eles, o container ganha acesso ao Docker do host, que e root-equivalente. So ative
-      # se confiar no host e entender esse risco (ver README, secao "Atualizacao automatica").
-      - /var/run/docker.sock:/var/run/docker.sock
-      - .:/deploy:ro
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]

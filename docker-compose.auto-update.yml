@@ -1,0 +1,17 @@
+## Opcional: liga a atualizacao automatica pelo botao "Atualizar agora" (Configuracoes > Atualizacoes).
+##
+## ATENCAO: monta o socket do Docker do host no backend, o que da acesso root-equivalente ao
+## host. So use se confiar totalmente na maquina e entender esse risco (README, secao
+## "Atualizacao automatica"). Sem este arquivo o sistema funciona normalmente, so que a
+## atualizacao fica manual (`docker compose pull && docker compose up -d`).
+##
+## Como ligar, no .env ao lado do docker-compose.yml:
+##   ENABLE_AUTO_UPDATE=true
+##   COMPOSE_FILE=docker-compose.yml:docker-compose.auto-update.yml
+## e suba de novo: docker compose up -d
+## (O compose grava os dois arquivos nos rotulos do container, e o botao os usa ao atualizar.)
+services:
+  backend:
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/deploy:ro
