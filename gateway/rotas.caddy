@@ -19,7 +19,6 @@
 		rewrite * /gateway/callback
 		reverse_proxy {$GATEWAY_BACKEND_URL:http://backend:8000} {
 			header_up X-Gateway-Secret {$GATEWAY_SHARED_SECRET}
-			header_up X-Forwarded-Host {host}
 		}
 	}
 
@@ -29,7 +28,6 @@
 		forward_auth {$GATEWAY_BACKEND_URL:http://backend:8000} {
 			uri /gateway/check
 			header_up X-Gateway-Secret {$GATEWAY_SHARED_SECRET}
-			header_up X-Forwarded-Host {host}
 			copy_headers X-BH-Upstream X-BH-User-Id X-BH-User-Email
 		}
 
