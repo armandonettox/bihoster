@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core import service_access
+from app.core import gateway, service_access
 from app.core.audit import log_action
 from app.core.config import settings
 from app.core.database import get_db
@@ -38,6 +38,7 @@ def _admin_out(service: Service) -> ServiceOut:
         icon=service.icon,
         open_in_new_tab=service.open_in_new_tab is not False,
         enabled=service.enabled is not False,
+        public_paths=gateway.public_paths_of(service),
         url=public_url(service.slug),
         created_at=service.created_at,
     )
@@ -81,6 +82,7 @@ def create_service(
     try:
         slug = check_slug(data.slug)
         upstream_url = check_upstream_url(data.upstream_url)
+        public_paths = gateway.normalize_public_paths(data.public_paths)
     except ValueError as error:
         raise _unprocessable(error)
     if db.query(Service).filter(Service.slug == slug).first():
@@ -93,6 +95,7 @@ def create_service(
         icon=data.icon,
         open_in_new_tab=data.open_in_new_tab,
         enabled=data.enabled,
+        public_paths="\n".join(public_paths) or None,
         created_by=current_user.id,
     )
     db.add(service)
@@ -128,11 +131,21 @@ def update_service(
             raise _unprocessable(error)
     if "name" in changes and changes["name"] is None:
         raise HTTPException(status_code=422, detail="O nome nao pode ficar vazio")
+    if "public_paths" in changes:
+        try:
+            normalized = gateway.normalize_public_paths(changes.pop("public_paths"))
+        except ValueError as error:
+            raise _unprocessable(error)
+        changes["public_paths"] = "\n".join(normalized) or None
     upstream_changed = "upstream_url" in changes and changes["upstream_url"] != service.upstream_url
+    disabling = changes.get("enabled") is False and service.enabled is not False
     for field, value in changes.items():
         setattr(service, field, value)
     db.commit()
     db.refresh(service)
+    if disabling or upstream_changed:
+        # Desligar ou apontar para outro lugar corta as sessoes abertas na hora
+        gateway.revoke_sessions(db, service_id=service.id)
     detail = service.slug + (" (endereco interno alterado)" if upstream_changed else "")
     log_action(db, "service_update", "service", user_id=current_user.id, entity_id=service.id, details=detail)
     return _admin_out(service)
@@ -151,6 +164,7 @@ def delete_service(
         raise HTTPException(status_code=404, detail="Servico nao encontrado")
     slug = service.slug
     db.query(ServiceGrant).filter(ServiceGrant.service_id == service_id).delete(synchronize_session=False)
+    gateway.delete_for_service(db, service_id)
     db.delete(service)
     db.commit()
     log_action(db, "service_delete", "service", user_id=current_user.id, entity_id=service_id, details=slug)

@@ -15,6 +15,8 @@ class ServiceCreate(BaseModel):
     icon: Optional[str] = Field(default=None, pattern=ICON_PATTERN)
     open_in_new_tab: Optional[bool] = None
     enabled: Optional[bool] = None
+    # Caminhos que passam sem login (webhooks); cada um vale com o que vem depois dele
+    public_paths: Optional[list[str]] = Field(default=None, max_length=10)
 
     @field_validator("name")
     @classmethod
@@ -34,6 +36,7 @@ class ServiceUpdate(BaseModel):
     icon: Optional[str] = Field(default=None, pattern=ICON_PATTERN)
     open_in_new_tab: Optional[bool] = None
     enabled: Optional[bool] = None
+    public_paths: Optional[list[str]] = Field(default=None, max_length=10)
 
     @field_validator("name")
     @classmethod
@@ -57,6 +60,7 @@ class ServiceOut(BaseModel):
     icon: Optional[str] = None
     open_in_new_tab: bool
     enabled: bool
+    public_paths: list[str] = []
     url: Optional[str] = None
     created_at: Optional[datetime] = None
 

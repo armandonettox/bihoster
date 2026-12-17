@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, func
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
 
 from app.core.database import Base
 
@@ -20,6 +20,9 @@ class Service(Base):
     icon = Column(String, nullable=True)  # nome de um icone Material Symbols
     open_in_new_tab = Column(Boolean, nullable=True)
     enabled = Column(Boolean, nullable=True)
+    # Caminhos que passam sem login (como /webhook do n8n), um por linha. Cada um vale com o que vem depois dele
+    # (/webhook libera /webhook/abc). Vazio = nada e publico. Ver core/gateway.py para o rigor com que o caminho e lido.
+    public_paths = Column(Text, nullable=True)
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

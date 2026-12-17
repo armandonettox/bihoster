@@ -57,6 +57,20 @@ class Settings(BaseSettings):
     # virgula, de nomes de host que nunca podem ser alvo de um servico alem dos que ja vem bloqueados.
     gateway_base_domain: str = ""
     gateway_blocked_hosts: str = ""
+    # Segredo que so o roteador (Caddy) conhece: sem ele o backend recusa /gateway/check e /gateway/callback. Vazio desliga o
+    # portao inteiro (as rotas respondem como indisponiveis). Use um valor longo e aleatorio e o mesmo no roteador.
+    gateway_shared_secret: str = ""
+    # Endereco do proprio bihoster, para onde a pessoa sem sessao no servico e mandada fazer o handshake (sem barra no fim)
+    gateway_portal_url: str = ""
+    # Quanto dura a sessao de um servico, em horas (curta de proposito: renovar e invisivel enquanto a sessao do portal vale)
+    gateway_session_hours: int = 12
+    # Validade do codigo de uso unico, em segundos
+    gateway_code_seconds: int = 60
+    # Por quantos segundos uma decisao "pode" fica guardada em memoria antes de conferir de novo as permissoes. Tirar uma
+    # permissao so vale no servico depois desse tempo (0 confere a cada pedido).
+    gateway_cache_seconds: int = 30
+    # Cookies com Secure e prefixo __Host-. So desligue em desenvolvimento local sem HTTPS.
+    gateway_cookie_secure: bool = True
 
     class Config:
         env_file = ".env"
