@@ -34,6 +34,9 @@ O Caddy so repassa o que o backend liberou. Qualquer erro, falta de resposta ou 
    socket e a pasta do projeto deixam de ser montados e o botao quebra:
    `COMPOSE_FILE=docker-compose.yml:docker-compose.auto-update.yml:docker-compose.gateway.yml`.
 
+   Se voce tem um `docker-compose.override.yml`, ponha-o por ultimo na mesma linha: definir `COMPOSE_FILE` desliga a leitura
+   automatica dele, e as portas, o `CORS_ORIGINS` e os limites de memoria que ele define voltariam ao padrao.
+
    Ajustes opcionais (valor padrao entre parenteses): `GATEWAY_SESSION_HOURS` (12), `GATEWAY_CODE_SECONDS` (60),
    `GATEWAY_CACHE_SECONDS` (30) e `GATEWAY_BLOCKED_HOSTS` (vazio; nomes de host, separados por virgula, que nunca podem ser
    endereco interno de um servico, alem dos que ja vem bloqueados).

@@ -40,6 +40,8 @@ O acesso ao Docker do servidor e a pasta do projeto saíram do `docker-compose.y
 
 e rodar `docker compose up -d` de novo; sem isso o botão deixa de funcionar. Se também usar o roteador, a linha leva os três arquivos (`...:docker-compose.gateway.yml`). Quem não faz `git pull` e só usa o botão não é afetado.
 
+**Se você tem um `docker-compose.override.yml`** (portas só em `127.0.0.1` atrás de um proxy, limites de memória, `CORS_ORIGINS`), coloque-o por último na mesma linha, por exemplo `COMPOSE_FILE=docker-compose.yml:docker-compose.gateway.yml:docker-compose.override.yml`. Definir `COMPOSE_FILE` desliga a leitura automática do override: sem ele na lista, as portas voltam ao padrão e o proxy deixa de achar o sistema. Se o seu override já monta o socket do Docker e a pasta do projeto, não precisa do `docker-compose.auto-update.yml`.
+
 - Muda o banco só com tabelas novas; nenhuma coluna existente é alterada.
 
 ## 1.62.11 - 2026-12-17 - Alertas: Criar não trava mais quando o relatório não responde
