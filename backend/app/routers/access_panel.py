@@ -13,8 +13,8 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.core import access_catalog, connection_access, dataset_access, report_access
-from app.core.access_catalog import COLLECTION_VIEW, CONNECTION_CAPABLE, DATASET_CAPABLE, REPORT_CAPABLE, REPORT_VIEW
+from app.core import access_catalog, connection_access, dataset_access, report_access, service_access
+from app.core.access_catalog import COLLECTION_VIEW, CONNECTION_CAPABLE, DATASET_CAPABLE, REPORT_CAPABLE, REPORT_VIEW, SERVICE_CAPABLE
 from app.core.access_engine import effective_access, folders_of_report
 from app.core.access_presets import LABELS, PRESETS, preset_of
 from app.core.audit import log_action
@@ -29,13 +29,14 @@ from app.models.dataset_grant import DatasetGrant, DatasetInviteGrant
 from app.models.invite import GroupInvite
 from app.models.report import Report
 from app.models.report_grant import ReportGrant, ReportInviteGrant
+from app.models.service import Service, ServiceGrant
 from app.models.user import User
 from app.models.workspace import Group, Workspace
 from app.routers.auth import get_current_user
 
 router = APIRouter(prefix="/access-panel", tags=["access-panel"])
 
-Kind = Literal["report", "dataset", "connection"]
+Kind = Literal["report", "dataset", "connection", "service"]
 SubjectKind = Literal["user", "group"]
 MAX_SUBJECTS = 20
 
@@ -114,11 +115,11 @@ class InviteIn(BaseModel):
 
 def _mod(kind: Kind):
     """O modulo que grava e confere o acesso de cada tipo de item."""
-    return {"report": report_access, "dataset": dataset_access, "connection": connection_access}[kind]
+    return {"report": report_access, "dataset": dataset_access, "connection": connection_access, "service": service_access}[kind]
 
 
 def _capable(kind: Kind) -> frozenset[str]:
-    return {"report": REPORT_CAPABLE, "dataset": DATASET_CAPABLE, "connection": CONNECTION_CAPABLE}[kind]
+    return {"report": REPORT_CAPABLE, "dataset": DATASET_CAPABLE, "connection": CONNECTION_CAPABLE, "service": SERVICE_CAPABLE}[kind]
 
 
 def _item(db: Session, kind: Kind, item_id: int):
@@ -126,6 +127,8 @@ def _item(db: Session, kind: Kind, item_id: int):
         item = db.query(Report).get(item_id)
     elif kind == "connection":
         item = db.query(PowerBIConnection).get(item_id)
+    elif kind == "service":
+        item = db.query(Service).get(item_id)
     else:
         item = db.query(PbiDataset).get(item_id)
     if item is None:
@@ -150,6 +153,7 @@ def _grants(db: Session, kind: Kind, item_id: int) -> list[tuple[Optional[int], 
         "report": (ReportGrant, ReportGrant.report_id),
         "dataset": (DatasetGrant, DatasetGrant.dataset_id),
         "connection": (ConnectionGrant, ConnectionGrant.connection_id),
+        "service": (ServiceGrant, ServiceGrant.service_id),
     }[kind]
     return [(row[0], row[1], row[2]) for row in db.query(model.user_id, model.group_id, model.permission_key).filter(column == item_id)]
 
@@ -272,7 +276,7 @@ def get_panel(kind: Kind, item_id: int, db: Session = Depends(get_db), current_u
 
     ordered = [p for p in access_catalog.CATALOG if p.key in capable]
     return PanelOut(
-        item=ItemRef(kind=kind, id=item.id, name=item.name, subtitle=getattr(item, "pbi_workspace_name", None)),
+        item=ItemRef(kind=kind, id=item.id, name=item.name, subtitle=getattr(item, "pbi_workspace_name", None) or (item.slug if kind == "service" else None)),
         entries=entries,
         presets=[PresetOut(key=key, label=LABELS[kind][key], permissions=list(keys)) for key, keys in PRESETS[kind].items()],
         permissions=[PermissionItem(key=p.key, label=p.label, description=p.description) for p in ordered],
@@ -282,7 +286,7 @@ def get_panel(kind: Kind, item_id: int, db: Session = Depends(get_db), current_u
 
 def _audit(db: Session, actor: User, kind: Kind, item, details: str) -> None:
     workspace_id = report_access.collection_name_for_audit(db, item) if kind == "report" else None
-    log_action(db, action="update", entity={"report": "report_access", "dataset": "dataset_access", "connection": "connection_access"}[kind], user_id=actor.id, workspace_id=workspace_id, entity_id=str(item.id), details=details[:300])
+    log_action(db, action="update", entity={"report": "report_access", "dataset": "dataset_access", "connection": "connection_access", "service": "service_access"}[kind], user_id=actor.id, workspace_id=workspace_id, entity_id=str(item.id), details=details[:300])
 
 
 @router.put("/{kind}/{item_id}/{subject_kind}/{subject_id}")
@@ -335,6 +339,8 @@ def invite_by_email(kind: Kind, item_id: int, data: InviteIn, db: Session = Depe
     membros. Nenhum e-mail e enviado daqui: avise a pessoa para se cadastrar com este endereco."""
     if kind == "connection":
         raise HTTPException(status_code=400, detail="Contas do Power BI nao tem convite por e-mail: a pessoa precisa ja ter conta no portal")
+    if kind == "service":
+        raise HTTPException(status_code=400, detail="Servicos nao tem convite por e-mail: a pessoa precisa ja ter conta no portal")
     item = _item(db, kind, item_id)
     access = _require_manage(db, current_user, kind, item)
     mod = _mod(kind)
@@ -413,6 +419,8 @@ def items_of_subject(
         rows = db.query(ReportGrant.report_id, ReportGrant.permission_key).filter(getattr(ReportGrant, column) == subject_id).all()
     elif kind == "connection":
         rows = db.query(ConnectionGrant.connection_id, ConnectionGrant.permission_key).filter(getattr(ConnectionGrant, column) == subject_id).all()
+    elif kind == "service":
+        rows = db.query(ServiceGrant.service_id, ServiceGrant.permission_key).filter(getattr(ServiceGrant, column) == subject_id).all()
     else:
         rows = db.query(DatasetGrant.dataset_id, DatasetGrant.permission_key).filter(getattr(DatasetGrant, column) == subject_id).all()
     keys_by_item: dict[int, set[str]] = {}
@@ -424,6 +432,9 @@ def items_of_subject(
     elif kind == "connection":
         found = db.query(PowerBIConnection).filter(PowerBIConnection.id.in_(list(keys_by_item) or [-1])).all()
         entries = [(c.id, c.name, None, False) for c in found]
+    elif kind == "service":
+        found = db.query(Service).filter(Service.id.in_(list(keys_by_item) or [-1])).all()
+        entries = [(s.id, s.name, s.slug, False) for s in found]
     else:
         found = db.query(PbiDataset).filter(PbiDataset.id.in_(list(keys_by_item) or [-1])).all()
         entries = [(d.id, d.name, d.pbi_workspace_name, False) for d in found]

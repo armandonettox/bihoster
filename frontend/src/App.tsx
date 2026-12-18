@@ -39,6 +39,8 @@ const Tvs = lazy(() => import("./pages/Tvs"));
 const TvEditor = lazy(() => import("./pages/TvEditor"));
 const TvPlayer = lazy(() => import("./pages/TvPlayer"));
 const ReportFullscreen = lazy(() => import("./pages/ReportFullscreen"));
+const Services = lazy(() => import("./pages/Services"));
+const GatewayAuthorize = lazy(() => import("./pages/GatewayAuthorize"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 function WorkspaceGate() {
@@ -99,6 +101,8 @@ function RoutedContent() {
         <Route path="/register" element={<Register />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route element={<ChatShell />}>
+          {/* Parada do portao de servicos: o roteador manda para ca quem abre um servico sem sessao */}
+          <Route path="/gateway/authorize" element={<GatewayAuthorize />} />
           <Route
             path="/collection/:workspaceId/report/:reportId"
             element={
@@ -122,6 +126,7 @@ function RoutedContent() {
             <Route path="subscriptions" element={<Subscriptions />} />
             <Route path="alerts" element={<Alerts />} />
             <Route path="catalog" element={<Reports />} />
+            <Route path="services" element={<Services />} />
             <Route path="report-access" element={<Navigate to="/catalog" replace />} />
             <Route path="tv" element={<Tvs />} />
             <Route path="tv/:tvId" element={<TvEditor />} />

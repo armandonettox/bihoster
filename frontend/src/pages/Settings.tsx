@@ -2,7 +2,7 @@ import { useRef, type KeyboardEvent } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { useAccess } from "../context/AccessContext";
 import { useUrlTab } from "../hooks/useUrlTab";
-import { ADMIN_TABS, type AdminTab } from "../utils/adminTabs";
+import { ADMIN_TABS, canSeeAdminTab, type AdminTab } from "../utils/adminTabs";
 import PageLoading from "../components/PageLoading";
 import GeneralTab from "./settings/GeneralTab";
 import BrandTab from "./settings/BrandTab";
@@ -11,6 +11,7 @@ import EmailTab from "./settings/EmailTab";
 import UpdatesTab from "./settings/UpdatesTab";
 import CacheTab from "./settings/CacheTab";
 import AiTab from "./settings/AiTab";
+import ServicesTab from "./settings/ServicesTab";
 import PageTitle from "../components/PageTitle";
 
 type Tab = AdminTab;
@@ -21,7 +22,7 @@ export default function Settings() {
   const tabButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   // A conta da pessoa tem pagina propria (/account); aqui ficam so as abas de administracao que ela pode usar.
-  const tabs = ADMIN_TABS.filter((t) => access.canAny(...t.keys));
+  const tabs = ADMIN_TABS.filter((t) => canSeeAdminTab(t, access));
   const onlyAi = tabs.length === 1 && tabs[0].key === "ai";
 
   // Aba na URL (?tab=): recarregar mantem a aba e da pra compartilhar um link direto; lembra a ultima.
@@ -105,6 +106,7 @@ export default function Settings() {
         {tab === "ai" && <AiTab />}
         {tab === "updates" && <UpdatesTab />}
         {tab === "cache" && <CacheTab />}
+        {tab === "services" && <ServicesTab />}
       </div>
     </div>
   );

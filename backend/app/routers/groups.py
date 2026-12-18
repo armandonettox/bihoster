@@ -21,6 +21,7 @@ from app.models.catalog_sync import DatasetRoleGrant
 from app.models.connection_grant import ConnectionGrant
 from app.models.dataset_grant import DatasetGrant
 from app.models.report_grant import ReportGrant
+from app.models.service import ServiceGrant
 from app.models.user import User
 from app.models.workspace import Group, GroupMember, GroupWorkspaceAccess
 from app.routers.auth import get_current_user
@@ -92,6 +93,7 @@ def delete_group(
     db.query(DatasetRoleGrant).filter(DatasetRoleGrant.group_id == group_id).delete()
     db.query(DatasetGrant).filter(DatasetGrant.group_id == group_id).delete()
     db.query(ConnectionGrant).filter(ConnectionGrant.group_id == group_id).delete()
+    db.query(ServiceGrant).filter(ServiceGrant.group_id == group_id).delete()
     db.query(AccessScheduleRange).filter(AccessScheduleRange.group_id == group_id).delete()
     db.query(GroupMember).filter(GroupMember.group_id == group_id).delete()
     invited_emails = {row.email for row in db.query(GroupInvite.email).filter(GroupInvite.group_id == group_id).all()}

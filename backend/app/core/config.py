@@ -52,6 +52,25 @@ class Settings(BaseSettings):
     # Agendador das assinaturas de relatorio (envio recorrente por e-mail). Desligue com
     # SUBSCRIPTIONS_ENABLED=false se quiser que nenhum envio programado rode neste servidor.
     subscriptions_enabled: bool = True
+    # Portao de entrada de servicos (n8n e outros): dominio-base dos subdominios, como "app.exemplo.com" (cada servico fica em
+    # slug.app.exemplo.com). Vazio = o portao nao monta enderecos publicos. gateway_blocked_hosts e uma lista, separada por
+    # virgula, de nomes de host que nunca podem ser alvo de um servico alem dos que ja vem bloqueados.
+    gateway_base_domain: str = ""
+    gateway_blocked_hosts: str = ""
+    # Segredo que so o roteador (Caddy) conhece: sem ele o backend recusa /gateway/check e /gateway/callback. Vazio desliga o
+    # portao inteiro (as rotas respondem como indisponiveis). Use um valor longo e aleatorio e o mesmo no roteador.
+    gateway_shared_secret: str = ""
+    # Endereco do proprio bihoster, para onde a pessoa sem sessao no servico e mandada fazer o handshake (sem barra no fim)
+    gateway_portal_url: str = ""
+    # Quanto dura a sessao de um servico, em horas (curta de proposito: renovar e invisivel enquanto a sessao do portal vale)
+    gateway_session_hours: int = 12
+    # Validade do codigo de uso unico, em segundos
+    gateway_code_seconds: int = 60
+    # Por quantos segundos uma decisao "pode" fica guardada em memoria antes de conferir de novo as permissoes (0 confere a
+    # cada pedido). Mudar permissao, grupo, horario, bloqueio ou senha limpa esse cache na hora; o tempo so vale para o resto.
+    gateway_cache_seconds: int = 30
+    # Cookies com Secure e prefixo __Host-. So desligue em desenvolvimento local sem HTTPS.
+    gateway_cookie_secure: bool = True
 
     class Config:
         env_file = ".env"

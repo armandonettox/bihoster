@@ -146,13 +146,29 @@ Por padrão, atualizar continua sendo manual: `git pull` (se você clonou o repo
 os uploads e os segredos gerados automaticamente (`JWT_SECRET`/`ENCRYPTION_KEY`) ficam em
 volumes Docker nomeados, separados da imagem.
 
-Se quiser o botão **"Atualizar agora"** da aba fazendo isso sozinho, defina
-`ENABLE_AUTO_UPDATE=true` no `.env` antes de subir. Isso dá ao container do backend acesso ao
+Se quiser o botão **"Atualizar agora"** da aba fazendo isso sozinho, defina no `.env`, antes de subir:
+
+```
+ENABLE_AUTO_UPDATE=true
+COMPOSE_FILE=docker-compose.yml:docker-compose.auto-update.yml
+```
+
+`COMPOSE_FILE` é uma variável só: se você também usa o portão de serviços (`gateway/README.md`), a linha leva todos os
+arquivos, `docker-compose.yml:docker-compose.auto-update.yml:docker-compose.gateway.yml`. Faltar um deles tira o que ele monta.
+
+O segundo arquivo (`docker-compose.auto-update.yml`) é quem dá ao container do backend acesso ao
 socket do Docker do host (`/var/run/docker.sock`) para rodar `docker compose pull`/`up -d`
 sozinho — **é um acesso root-equivalente ao host**, então só ative se confiar totalmente na
-máquina onde está rodando. O container detecta sozinho, ao subir, o GID do grupo dono do
-socket montado e ajusta a própria permissão antes de trocar para o usuário sem privilégios
-(`docker-entrypoint.sh`) — não precisa rebuildar nem informar nada manualmente.
+máquina onde está rodando. Por isso o `docker-compose.yml` padrão não monta o socket: sem o
+arquivo opcional, a atualização automática fica desligada de verdade. O container detecta sozinho,
+ao subir, o GID do grupo dono do socket montado e ajusta a própria permissão antes de trocar para
+o usuário sem privilégios (`docker-entrypoint.sh`) — não precisa rebuildar nem informar nada manualmente.
+
+> **Quem já usava a atualização automática** e baixar este `docker-compose.yml` novo (`git pull`)
+> precisa acrescentar a linha `COMPOSE_FILE` acima ao `.env` e rodar `docker compose up -d` de novo;
+> sem isso o backend sobe sem o socket e a pasta do projeto, e o botão "Atualizar agora" falha com o
+> aviso de que não encontra o `docker-compose.yml` em `/deploy`.
+> Quem não faz `git pull` do arquivo continua como está.
 
 Como a atualização pelo botão funciona: o `docker compose` não roda dentro do backend (ele é
 recriado no meio da troca e levaria o comando junto), e sim num container auxiliar descartável,
@@ -160,8 +176,8 @@ que usa a mesma imagem e os mesmos volumes e se remove sozinho no fim. O nome do
 do projeto no servidor e os arquivos do compose (inclusive o `docker-compose.override.yml`, se
 você usa um) são lidos dos rótulos que o próprio compose gravou no container, então a pilha
 atualizada é a mesma que já está rodando. O backend precisa enxergar o socket do Docker e a pasta
-do projeto (`.:/deploy:ro`), como no `docker-compose.yml` da raiz; se o seu override troca a lista
-de volumes (`volumes: !override`), repita esses dois itens nele. O botão **não reescreve o `.env`**
+do projeto (`.:/deploy:ro`), como no `docker-compose.auto-update.yml`; se o seu override troca a
+lista de volumes (`volumes: !override`), repita esses dois itens nele. O botão **não reescreve o `.env`**
 (a pasta é só leitura): depois de atualizar pelo botão, o `APP_VERSION` do `.env` fica na versão
 antiga, então ajuste-o antes de rodar `docker compose up -d` à mão. O log de cada atualização fica
 em `update_logs/` no volume de dados.

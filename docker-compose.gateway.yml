@@ -1,0 +1,50 @@
+## Opcional: sobe o Caddy, o roteador do portao de servicos (n8n, Grafana e outros atras do login do sistema).
+## Use junto com o compose padrao e as variaveis do portao no .env (README, secao "Servicos"):
+##   COMPOSE_FILE=docker-compose.yml:docker-compose.gateway.yml
+##   (COMPOSE_FILE e uma variavel so: se tambem usa a atualizacao automatica, a linha leva os tres arquivos:
+##    docker-compose.yml:docker-compose.auto-update.yml:docker-compose.gateway.yml)
+##   GATEWAY_BASE_DOMAIN=app.exemplo.com    GATEWAY_PORTAL_URL=https://bi.exemplo.com    ACME_EMAIL=voce@exemplo.com
+##   GATEWAY_SHARED_SECRET=<gere com: python -c "import secrets; print(secrets.token_urlsafe(48))">
+## Os servicos (n8n etc.) entram na rede `bihoster-services` e NAO publicam portas: o unico caminho ate eles e o Caddy.
+## Precisa das portas 80 e 443 livres nesta maquina e de um registro DNS curinga (*.app) apontando para ela.
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    # Padrao: o Caddy ocupa as portas 80 e 443. Se um nginx ja usa essas portas, veja "Atras de um nginx" em gateway/README.md:
+    #   GATEWAY_HTTP_BIND=127.0.0.1:8080  GATEWAY_HTTPS_BIND=127.0.0.1:8443  GATEWAY_CADDYFILE=Caddyfile.atras-do-proxy
+    command: caddy run --config /etc/caddy/${GATEWAY_CADDYFILE:-Caddyfile} --adapter caddyfile
+    ports:
+      - "${GATEWAY_HTTP_BIND:-80}:80"
+      - "${GATEWAY_HTTPS_BIND:-443}:443"
+    environment:
+      GATEWAY_BASE_DOMAIN: ${GATEWAY_BASE_DOMAIN:?defina GATEWAY_BASE_DOMAIN no .env}
+      GATEWAY_PORTAL_URL: ${GATEWAY_PORTAL_URL:?defina GATEWAY_PORTAL_URL no .env}
+      GATEWAY_SHARED_SECRET: ${GATEWAY_SHARED_SECRET:?defina GATEWAY_SHARED_SECRET no .env}
+      ACME_EMAIL: ${ACME_EMAIL:?defina ACME_EMAIL no .env}
+      GATEWAY_ACME_CA: ${GATEWAY_ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
+      GATEWAY_PROXY_ALLOW: ${GATEWAY_PROXY_ALLOW:-172.16.0.0/12 192.168.0.0/16 127.0.0.1/32}
+    volumes:
+      - ./gateway:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - default
+      - services
+
+  # O backend entra na mesma rede so para resolver o nome do servico ao cadastra-lo (validacao do endereco interno)
+  backend:
+    networks:
+      - default
+      - services
+
+networks:
+  services:
+    name: bihoster-services
+
+volumes:
+  caddy_data:
+  caddy_config:

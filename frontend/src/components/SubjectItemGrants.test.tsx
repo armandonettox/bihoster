@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   getKindCatalog: vi.fn(),
   listItems: vi.fn(),
   listConnections: vi.fn(),
+  listServiceOptions: vi.fn(),
   getPerson: vi.fn(),
   showToast: vi.fn(),
 }));
@@ -19,6 +20,7 @@ vi.mock("../api/accessPanel", () => ({
 }));
 vi.mock("../api/workspaceCatalog", () => ({ listItems: mocks.listItems }));
 vi.mock("../api/powerbiConnections", () => ({ listConnections: mocks.listConnections }));
+vi.mock("../api/services", () => ({ listServiceOptions: mocks.listServiceOptions }));
 vi.mock("../api/reportAccess", () => ({ getPerson: mocks.getPerson }));
 vi.mock("../context/ToastContext", () => ({ useToast: () => ({ showToast: mocks.showToast }) }));
 
@@ -161,5 +163,35 @@ describe("SubjectItemGrants: contas do Power BI", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Adicionar conta" }), { target: { value: "x" } });
 
     expect(await screen.findByText(/lista de contas/)).toBeTruthy();
+  });
+});
+
+describe("SubjectItemGrants: servicos", () => {
+  it("adicionar busca na lista de opcoes de servico e da o preset acessar", async () => {
+    mocks.getKindCatalog.mockImplementation(async (kind: string) => ({
+      presets: kind === "service" ? [{ key: "acessar", label: "Acessar", permissions: ["servico.acessar"] }] : presets,
+      permissions: [],
+    }));
+    mocks.listServiceOptions.mockResolvedValue([{ id: 9, name: "Grafana", slug: "grafana" }]);
+    render(<SubjectItemGrants subjectKind="user" subjectId={5} />);
+    await screen.findByLabelText("Acesso a Resultado");
+
+    expect(screen.getByText("Nenhum serviço dado direto.")).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "Adicionar serviço" }), { target: { value: "graf" } });
+    fireEvent.click(await screen.findByRole("option", { name: /Grafana/ }));
+
+    await waitFor(() => expect(mocks.putSubject).toHaveBeenCalledWith("service", 9, "user", 5, { preset: "acessar" }));
+    expect(mocks.listServiceOptions).toHaveBeenCalledWith("graf");
+    expect(mocks.listItems).not.toHaveBeenCalledWith(expect.objectContaining({ kind: "service" }));
+  });
+
+  it("sem acesso a lista de servicos avisa em vez de falhar calado", async () => {
+    mocks.listServiceOptions.mockRejectedValue(new Error("403"));
+    render(<SubjectItemGrants subjectKind="user" subjectId={5} />);
+    await screen.findByLabelText("Acesso a Resultado");
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Adicionar serviço" }), { target: { value: "x" } });
+
+    expect(await screen.findByText("Você não tem acesso à lista de serviços para buscar.")).toBeTruthy();
   });
 });

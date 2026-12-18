@@ -1,0 +1,23 @@
+# Roteador do portao de servicos (producao). Atende *.app.seudominio, um servico por subdominio, sem criar
+# registro de DNS para cada um: basta um registro curinga (*.app) apontando para esta maquina.
+#
+# Variaveis (vem do .env, ver docker-compose.gateway.yml):
+#   GATEWAY_BASE_DOMAIN     ex.: app.bestsaude.best (o mesmo do backend)
+#   GATEWAY_PORTAL_URL      ex.: https://bi.bestsaude.best (sem barra no final)
+#   GATEWAY_SHARED_SECRET   o mesmo segredo do backend
+#   ACME_EMAIL              e-mail para os avisos do Let's Encrypt
+#   GATEWAY_BACKEND_URL     opcional, padrao http://backend:8000
+#   GATEWAY_ACME_CA         opcional, padrao o Let's Encrypt de producao (para testar: o endereco de staging)
+
+{
+	email {$ACME_EMAIL}
+	acme_ca {$GATEWAY_ACME_CA:https://acme-v02.api.letsencrypt.org/directory}
+
+	# Certificado sob demanda: o Caddy so emite para um nome depois de perguntar ao backend, que so aceita o dominio base
+	# e servicos cadastrados e ligados. Sem essa pergunta qualquer um forcaria a emissao de certificados para nomes inventados.
+	on_demand_tls {
+		ask {$GATEWAY_BACKEND_URL:http://backend:8000}/gateway/ask
+	}
+}
+
+import sites.caddy
