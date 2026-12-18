@@ -12,6 +12,14 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.63.1 - 2026-12-18 - Segurança dos serviços e aviso da atualização automática
+
+- **Serviços isolados do sistema:** o backend deixou de participar da rede `bihoster-services`. Só o roteador (Caddy) fica nas duas redes, então um serviço comprometido (n8n, Grafana) não alcança mais a API do portal. Quem usa o roteador precisa recriar os contêineres com `docker compose up -d` para valer.
+- **Endereço interno mais rígido:** o cadastro de serviço recusa agora os serviços do próprio bihoster em qualquer forma de nome (`caddy`, `backend.qualquer.coisa`, `bihoster-backend-1`) e as faixas de endereço que escondem um IPv4 (NAT64, 6to4, Teredo, entre outras). Endereços da rede privada do Docker continuam aceitos.
+- **Aviso na aba Atualizações:** com `ENABLE_AUTO_UPDATE=true` mas sem o socket do Docker ou sem o `docker-compose.yml` do servidor montado em `/deploy`, a administração vê o que falta e o botão "Atualizar agora" fica desligado, em vez de falhar só ao clicar.
+
+![Aba Atualizações avisando que a atualização automática está ligada, mas o socket do Docker não está montado (dados fictícios)](img/atualizacoes-aviso-automatica.jpg)
+
 ## 1.63.0 - 2026-12-17 - Serviços: n8n, Grafana e outros abrem pelo login do portal
 
 - **Botão de módulos vira lançador de serviços:** além dos módulos do portal, o botão mostra os serviços externos que a pessoa pode usar (n8n, Grafana e outros), com "Ver todos" para a lista completa. Cada serviço abre em nova aba ou na mesma, conforme a escolha de quem cadastrou.
