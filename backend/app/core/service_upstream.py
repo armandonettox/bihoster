@@ -34,9 +34,15 @@ RESERVED_SLUGS = frozenset(
 ALWAYS_BLOCKED_HOSTS = frozenset(
     {
         "localhost", "ip6-localhost", "host.docker.internal", "gateway.docker.internal", "metadata", "metadata.google.internal",
-        "instance-data", "kubernetes", "kubernetes.default", "backend", "frontend",
+        "instance-data", "kubernetes", "kubernetes.default", "backend", "frontend", "caddy", "docker", "dockerd",
     }
 )
+
+# Servicos do proprio bihoster: tambem valem como primeiro pedaco do nome (`backend.qualquer.coisa`) e na forma que o
+# Docker Compose da aos conteineres (`bihoster-backend-1`, `bihoster_backend_1`, `outro-projeto-caddy-2`)
+_STACK_SERVICES = frozenset({"backend", "frontend", "caddy"})
+_STACK_CONTAINER_RE = re.compile(r"^(?:[a-z0-9.-]*[-_])?(?:backend|frontend|caddy)[-_]\d+$")
+_STACK_PREFIXED_RE = re.compile(r"^bihoster[-_](?:backend|frontend|caddy)(?:[-_]\d+)?$")
 
 # Portas de servicos que nao falam HTTP e que seriam alvos de SSRF (SSH, e-mail, bancos, API do Docker)
 BLOCKED_PORTS = frozenset({22, 23, 25, 110, 143, 445, 465, 587, 2375, 2376, 3306, 5432, 6379, 11211, 27017})
@@ -44,6 +50,12 @@ BLOCKED_PORTS = frozenset({22, 23, 25, 110, 143, 445, 465, 587, 2375, 2376, 3306
 _HOST_RE = re.compile(r"^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$")
 _CGNAT = ipaddress.ip_network("100.64.0.0/10")  # inclui o endereco de metadados de algumas nuvens (100.100.100.200)
 _AWS_IPV6_METADATA = ipaddress.ip_network("fd00:ec2::/32")
+# Faixas que nunca sao de um servico: "esta rede", protocolos da IETF e as de traducao IPv4/IPv6 (NAT64, 6to4, Teredo),
+# que carregam um IPv4 escondido (64:ff9b::a9fe:a9fe vira 169.254.169.254), alem do IPv6 site-local ja abandonado
+_NEVER_ALLOWED_NETWORKS = tuple(
+    ipaddress.ip_network(net)
+    for net in ("0.0.0.0/8", "192.0.0.0/24", "64:ff9b::/96", "64:ff9b:1::/48", "2002::/16", "2001::/32", "fec0::/10")
+)
 
 Resolver = Callable[[str], list[str]]
 
@@ -83,6 +95,8 @@ def _forbidden_reason(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> str 
         return "faixa 100.64.0.0/10 (usada por metadados de nuvem)"
     if isinstance(ip, ipaddress.IPv6Address) and ip in _AWS_IPV6_METADATA:
         return "metadados da nuvem (IPv6)"
+    if any(ip.version == net.version and ip in net for net in _NEVER_ALLOWED_NETWORKS):
+        return "faixa reservada (rede local, protocolo interno ou traducao IPv4/IPv6)"
     return None
 
 
@@ -110,7 +124,14 @@ def check_host_allowed(host: str, resolver: Resolver | None = None) -> None:
     last_label = host.rsplit(".", 1)[-1]
     if last_label.isdigit() or last_label.startswith("0x"):
         raise ValueError("Endereco IP escrito de forma incompleta ou fora do padrao nao e permitido: use os quatro numeros separados por ponto")
-    if host in ALWAYS_BLOCKED_HOSTS or host in _extra_blocked_hosts() or host.endswith(".localhost"):
+    if (
+        host in ALWAYS_BLOCKED_HOSTS
+        or host in _extra_blocked_hosts()
+        or host.endswith(".localhost")
+        or host.split(".", 1)[0] in _STACK_SERVICES
+        or _STACK_CONTAINER_RE.fullmatch(host)
+        or _STACK_PREFIXED_RE.fullmatch(host)
+    ):
         raise ValueError(f"O host '{host}' nao e permitido (e a propria maquina, a nuvem ou um servico do proprio bihoster)")
 
     for address in (resolver or _resolve)(host):
