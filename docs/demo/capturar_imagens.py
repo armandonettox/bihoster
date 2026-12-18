@@ -612,6 +612,13 @@ def shot_services_permissions(page):
     page.wait_for_timeout(1800)
 
 
+def shot_updates_auto_warning(page):
+    """Atualizacao automatica ligada sem o socket do Docker: a aba avisa o que falta (o ambiente da demonstracao faz isso)."""
+    _open_admin(page, "Atualizações")
+    page.get_by_role("alert").wait_for()
+    page.wait_for_timeout(300)
+
+
 def shot_alert_change(page):
     _open_alerts_drawer(page)
     _alert_create_tab(page)
@@ -686,6 +693,7 @@ SHOTS = [
     ("servicos-ver-todos", "1.63.0", (1280, 420), shot_services_all),
     ("servicos-administracao", "1.63.0", (1280, 700), shot_services_admin),
     ("servicos-permissoes", "1.63.0", (1280, 860), shot_services_permissions),
+    ("atualizacoes-aviso-automatica", "1.63.1", (1280, 620), shot_updates_auto_warning),
 ]
 
 
@@ -731,7 +739,13 @@ def start_demo(log_dir: Path):
     def launch(script, name):
         out = (log_dir / f"{name}.log").open("w", encoding="utf-8")
         # O dominio ficticio faz os servicos mostrarem o endereco publico de cada um (as fotos de servicos usam)
-        env = dict(os.environ, GATEWAY_BASE_DOMAIN="app.exemplo.com")
+        # A atualizacao automatica fica ligada sem socket do Docker, para a aba Atualizacoes mostrar o aviso
+        env = dict(
+            os.environ,
+            GATEWAY_BASE_DOMAIN="app.exemplo.com",
+            ENABLE_AUTO_UPDATE="true",
+            DOCKER_HOST="unix:///nao-existe/docker.sock",
+        )
         proc = subprocess.Popen([py, str(DEMO / script)], cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT)
         procs.append(proc)
         return proc
