@@ -119,5 +119,30 @@ class TestEnderecoInterno:
         with pytest.raises(ValueError):
             check_upstream_url("http://BACKEND.:8000", resolver=_dns({}))
 
+    @pytest.mark.parametrize(
+        "host",
+        ["caddy", "docker", "backend.bihoster-services", "frontend.interno", "bihoster-backend-1", "bihoster_caddy_1", "outro-projeto-frontend-2", "bihoster-backend"],
+    )
+    def test_servicos_do_proprio_bihoster_sao_recusados_em_qualquer_forma_de_nome(self, host):
+        with pytest.raises(ValueError):
+            check_upstream_url(f"http://{host}:8000", resolver=_dns({}))
+
+    @pytest.mark.parametrize("host", ["meu-backend", "backend-novo", "caddyfile", "n8n-1", "grafana-2"])
+    def test_nomes_parecidos_mas_de_outros_servicos_continuam_aceitos(self, host):
+        assert check_upstream_url(f"http://{host}:8000", resolver=_dns({})) == f"http://{host}:8000"
+
+    @pytest.mark.parametrize(
+        "ip",
+        ["0.1.2.3", "192.0.0.192", "64:ff9b::a9fe:a9fe", "2002:a9fe:a9fe::1", "2001:0:4136:e378:8000:63bf:3fff:fdd2", "fec0::1"],
+    )
+    def test_faixas_de_traducao_e_reservadas_sao_recusadas(self, ip):
+        with pytest.raises(ValueError):
+            check_upstream_url(f"http://[{ip}]:8000", resolver=_dns({}))
+        with pytest.raises(ValueError):
+            check_upstream_url("http://nome.exemplo.com", resolver=_dns({"nome.exemplo.com": [ip]}))
+
+    def test_enderecos_de_rede_privada_do_docker_continuam_aceitos(self):
+        assert check_upstream_url("http://172.18.0.5:5678", resolver=_dns({})) == "http://172.18.0.5:5678"
+
     def test_o_resolvedor_padrao_nao_estoura_com_nome_inexistente(self):
         assert service_upstream._resolve("nome-que-nao-existe.invalid") == []

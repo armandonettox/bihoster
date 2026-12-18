@@ -41,6 +41,7 @@ def get_version_status(refresh: bool = False, _=Depends(require_global_permissio
         "has_update": has_update,
         "check_failed": check_failed,
         "auto_update_enabled": system_update.is_auto_update_enabled(),
+        "auto_update_problem": system_update.auto_update_problem(),
     }
 
 

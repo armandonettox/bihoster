@@ -152,6 +152,20 @@ describe("UpdatesTab - verificar e atualizar", () => {
     expect(screen.getByText("chegou a coisa nova")).toBeTruthy();
   });
 
+  it("com a atualização automática ligada mas sem o socket do Docker o botão fica desligado e o administrador vê o aviso", async () => {
+    await abrir(status({ has_update: true, latest: NOVA, auto_update_enabled: true, auto_update_problem: "sem_socket" }));
+
+    expect(botao("Atualizar agora").disabled).toBe(true);
+    expect(screen.getByRole("alert").textContent).toContain("socket do Docker não está montado");
+  });
+
+  it("com a atualização automática ligada mas sem o docker-compose.yml do servidor o aviso aponta o volume", async () => {
+    await abrir(status({ has_update: true, latest: NOVA, auto_update_enabled: true, auto_update_problem: "sem_deploy" }));
+
+    expect(botao("Atualizar agora").disabled).toBe(true);
+    expect(screen.getByRole("alert").textContent).toContain(".:/deploy:ro");
+  });
+
   it("com versão nova e atualização automática ligada o botão liga e pede confirmação", async () => {
     await abrir(status({ has_update: true, latest: NOVA, auto_update_enabled: true }));
 

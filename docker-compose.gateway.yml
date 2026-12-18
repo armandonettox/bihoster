@@ -6,6 +6,7 @@
 ##   GATEWAY_BASE_DOMAIN=app.exemplo.com    GATEWAY_PORTAL_URL=https://bi.exemplo.com    ACME_EMAIL=voce@exemplo.com
 ##   GATEWAY_SHARED_SECRET=<gere com: python -c "import secrets; print(secrets.token_urlsafe(48))">
 ## Os servicos (n8n etc.) entram na rede `bihoster-services` e NAO publicam portas: o unico caminho ate eles e o Caddy.
+## So o Caddy participa das duas redes. O backend fica fora de `bihoster-services`: um servico comprometido nao alcanca a API.
 ## Precisa das portas 80 e 443 livres nesta maquina e de um registro DNS curinga (*.app) apontando para ela.
 services:
   caddy:
@@ -31,12 +32,6 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    networks:
-      - default
-      - services
-
-  # O backend entra na mesma rede so para resolver o nome do servico ao cadastra-lo (validacao do endereco interno)
-  backend:
     networks:
       - default
       - services

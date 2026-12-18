@@ -15,6 +15,8 @@ export interface VersionStatus {
   /** true quando a consulta ao GitHub falhou: nao da pra afirmar que esta atualizado */
   check_failed: boolean;
   auto_update_enabled: boolean;
+  /** Com a atualização automática ligada, o que falta para ela funcionar (null quando está tudo certo ou desligada) */
+  auto_update_problem?: "sem_socket" | "sem_deploy" | null;
 }
 
 export interface ApplyUpdateResult {

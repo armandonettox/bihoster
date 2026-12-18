@@ -117,6 +117,7 @@ No cadastro: endereco `n8n`, endereco interno `http://n8n:5678`, e em caminhos p
 - Os cabecalhos `X-BH-*` vindos do navegador: o Caddy apaga todos antes de perguntar ao backend.
 - O cookie de sessao do portao chegando ao servico: depois da pergunta ao backend, o Caddy o tira do pedido. Os
   cookies do proprio servico passam intactos.
+- Um servico na rede `bihoster-services` alcancar o backend: so o Caddy fica nas duas redes e o backend nao entra em `bihoster-services`. Nao ponha o backend nem o frontend nessa rede, e nao ponha um servico na rede padrao do bihoster.
 - Chamar `/gateway/check`, `/gateway/callback` ou `/gateway/ask` pela internet: o nginx do frontend responde 404
   e o backend exige o segredo.
 
