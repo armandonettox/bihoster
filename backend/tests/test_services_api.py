@@ -131,6 +131,23 @@ class TestEdicao:
         assert client.put(f"/services/{servico['id']}", json={"name": None}, headers=cena["admin"]).status_code == 422
         assert client.put(f"/services/{servico['id']}", json={"name": "  "}, headers=cena["admin"]).status_code == 422
 
+    @pytest.mark.parametrize("campo", ["enabled", "open_in_new_tab"])
+    def test_ligado_e_nova_aba_nulos_dao_422_e_nao_religam(self, client, cena, campo):
+        servico = _criar(client, cena).json()
+        client.put(f"/services/{servico['id']}", json={"enabled": False}, headers=cena["admin"])
+
+        assert client.put(f"/services/{servico['id']}", json={campo: None}, headers=cena["admin"]).status_code == 422
+
+        lista = {s["id"]: s for s in client.get("/services/", headers=cena["admin"]).json()}
+        assert lista[servico["id"]]["enabled"] is False  # continua desligado
+
+    def test_descricao_e_icone_podem_ser_limpos_com_nulo(self, client, cena):
+        servico = client.post("/services/", json={"name": "n8n", "slug": "n8n", "upstream_url": "http://n8n:5678", "description": "Fluxos", "icon": "hub"}, headers=cena["admin"]).json()
+
+        corpo = client.put(f"/services/{servico['id']}", json={"description": None, "icon": None}, headers=cena["admin"]).json()
+
+        assert corpo["description"] is None and corpo["icon"] is None
+
     def test_servico_que_nao_existe_da_404(self, client, cena):
         assert client.put("/services/999", json={"name": "x"}, headers=cena["admin"]).status_code == 404
         assert client.delete("/services/999", headers=cena["admin"]).status_code == 404

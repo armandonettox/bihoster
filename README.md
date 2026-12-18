@@ -153,6 +153,9 @@ ENABLE_AUTO_UPDATE=true
 COMPOSE_FILE=docker-compose.yml:docker-compose.auto-update.yml
 ```
 
+`COMPOSE_FILE` é uma variável só: se você também usa o portão de serviços (`gateway/README.md`), a linha leva todos os
+arquivos, `docker-compose.yml:docker-compose.auto-update.yml:docker-compose.gateway.yml`. Faltar um deles tira o que ele monta.
+
 O segundo arquivo (`docker-compose.auto-update.yml`) é quem dá ao container do backend acesso ao
 socket do Docker do host (`/var/run/docker.sock`) para rodar `docker compose pull`/`up -d`
 sozinho — **é um acesso root-equivalente ao host**, então só ative se confiar totalmente na

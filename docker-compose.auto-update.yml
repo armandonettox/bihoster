@@ -10,6 +10,8 @@
 ##   COMPOSE_FILE=docker-compose.yml:docker-compose.auto-update.yml
 ## e suba de novo: docker compose up -d
 ## (O compose grava os dois arquivos nos rotulos do container, e o botao os usa ao atualizar.)
+## COMPOSE_FILE e uma variavel so: se tambem usa o portao de servicos, liste todos os arquivos na mesma linha
+## (docker-compose.yml:docker-compose.auto-update.yml:docker-compose.gateway.yml). Faltar um tira o que ele monta.
 services:
   backend:
     volumes:

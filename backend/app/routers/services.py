@@ -147,6 +147,10 @@ def update_service(
             raise _unprocessable(error)
     if "name" in changes and changes["name"] is None:
         raise HTTPException(status_code=422, detail="O nome nao pode ficar vazio")
+    # Nulo nestes dois campos seria lido como "ligado" e "nova aba": religaria um servico desligado sem passar pela trava
+    for field in ("enabled", "open_in_new_tab"):
+        if field in changes and changes[field] is None:
+            raise HTTPException(status_code=422, detail="Informe verdadeiro ou falso")
     if "public_paths" in changes:
         try:
             normalized = gateway.normalize_public_paths(changes.pop("public_paths"))

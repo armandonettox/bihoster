@@ -11,11 +11,13 @@ import pytest
 from app.core import gateway, service_upstream
 from app.core.access_schedule import Decision
 from app.core.config import settings
+from app.core.security import hash_password
 from app.models.access_grant import AccessGrant
 from app.models.audit_log import AuditLog
 from app.models.gateway import GatewayCode, GatewaySession
 from app.models.service import Service, ServiceGrant
 from app.models.user import User
+from app.models.workspace import Group, GroupMember
 
 PASSWORD = "SenhaForte123"
 SEGREDO = "segredo-de-teste-bem-longo-0123456789"
@@ -105,6 +107,19 @@ def _entrar_no_servico(client, quem, slug="n8n", next="/"):
     resposta = _callback(client, code, host=f"{slug}.app.exemplo.com")
     assert resposta.status_code == 303, resposta.text
     return f"{gateway.session_cookie_name()}={_set_cookies(resposta)[gateway.session_cookie_name()].value}"
+
+
+def _contar_conferencias(monkeypatch) -> list[int]:
+    """Anota cada vez que a permissao e conferida de verdade (fora do cache)."""
+    chamadas: list[int] = []
+    original = gateway.denial_reason
+
+    def contando(*args, **kwargs):
+        chamadas.append(1)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(gateway, "denial_reason", contando)
+    return chamadas
 
 
 class TestFuncoesPuras:
@@ -420,16 +435,18 @@ class TestDecisaoDeCadaPedido:
         monkeypatch.setattr(gateway, "evaluate_schedule", lambda db, user: Decision(allowed=False))
         assert _check(client, cookie=cookie).status_code == 403
 
-    def test_a_decisao_fica_em_cache_por_pouco_tempo_e_limpar_o_cache_vale_na_hora(self, client, db_session, cena, monkeypatch):
+    def test_a_decisao_fica_em_cache_por_pouco_tempo_e_limpar_o_cache_vale_na_hora(self, client, cena, monkeypatch):
         monkeypatch.setattr(settings, "gateway_cache_seconds", 30)
         cookie = _entrar_no_servico(client, cena["ana"])
-        assert _check(client, cookie=cookie).status_code == 200
-        db_session.query(ServiceGrant).delete()
-        db_session.commit()
+        conferencias = _contar_conferencias(monkeypatch)
 
-        assert _check(client, cookie=cookie).status_code == 200  # ainda em cache (ate 30 s)
+        assert _check(client, cookie=cookie).status_code == 200
+        assert _check(client, cookie=cookie).status_code == 200
+        assert len(conferencias) == 1  # o segundo pedido saiu do cache, sem conferir a permissao de novo
+
         gateway.clear_cache()
-        assert _check(client, cookie=cookie).status_code == 403
+        assert _check(client, cookie=cookie).status_code == 200
+        assert len(conferencias) == 2
 
     def test_cache_zero_confere_a_cada_pedido(self, client, db_session, cena):
         cookie = _entrar_no_servico(client, cena["ana"])
@@ -463,6 +480,29 @@ class TestDecisaoDeCadaPedido:
         assert resposta.status_code == 403 and "x-bh-upstream" not in resposta.headers
 
 
+class TestEmailNoCabecalho:
+    def test_email_com_acento_nao_derruba_a_resposta_e_vai_codificado(self, client, db_session, cena):
+        cookie = _entrar_no_servico(client, cena["ana"])
+        db_session.get(User, cena["ana_id"]).email = "josé@exemplo.com.br"
+        db_session.commit()
+
+        resposta = _check(client, cookie=cookie)
+
+        assert resposta.status_code == 200
+        assert resposta.headers["x-bh-user-email"] == "jos%C3%A9@exemplo.com.br"
+
+    def test_email_comum_vai_como_esta(self, client, cena):
+        cookie = _entrar_no_servico(client, cena["ana"])
+
+        assert _check(client, cookie=cookie).headers["x-bh-user-email"] == "ana@example.com"
+
+    @pytest.mark.parametrize("email", ["ana+teste@example.com", "o'neil@example.com", "a.b_c-d@example.com"])
+    def test_caracteres_comuns_de_email_nao_mudam(self, email):
+        from app.routers.gateway import _header_safe
+
+        assert _header_safe(email) == email
+
+
 class TestCaminhosPublicos:
     def test_webhook_passa_sem_login_e_sem_dados_de_pessoa(self, client, cena):
         resposta = _check(client, uri="/webhook/abc-123?x=1")
@@ -483,6 +523,112 @@ class TestCaminhosPublicos:
         cena["n8n"].enabled = False
         db_session.commit()
         assert _check(client, uri="/webhook/abc").status_code == 404
+
+
+class TestCacheLimpoQuandoOAcessoMuda:
+    """Com o cache ligado (30 s), tirar o acesso de alguem vale no pedido seguinte, nao so depois dos segundos de validade."""
+
+    @pytest.fixture
+    def logada(self, client, cena, monkeypatch):
+        monkeypatch.setattr(settings, "gateway_cache_seconds", 30)
+        cookie = _entrar_no_servico(client, cena["ana"])
+        conferencias = _contar_conferencias(monkeypatch)
+        assert _check(client, cookie=cookie).status_code == 200
+        assert len(conferencias) == 1
+        assert _check(client, cookie=cookie).status_code == 200
+        assert len(conferencias) == 1  # confirma que o cache esta valendo antes da mudanca
+        return cookie, conferencias
+
+    def test_tirar_a_permissao_em_lote(self, client, db_session, logada):
+        cookie, _ = logada
+        db_session.query(ServiceGrant).delete()
+        db_session.commit()
+
+        assert _check(client, cookie=cookie).status_code == 403
+
+    def test_tirar_a_permissao_pelo_painel(self, client, cena, logada):
+        cookie, _ = logada
+        pedido = client.put(f"/access-panel/service/{cena['n8n'].id}/user/{cena['ana_id']}", json={"permissions": []}, headers=cena["admin"])
+
+        assert pedido.status_code == 200
+        assert _check(client, cookie=cookie).status_code == 403
+
+    def test_bloquear_a_pessoa(self, client, cena, logada):
+        cookie, _ = logada
+        assert client.post(f"/users/{cena['ana_id']}/block", headers=cena["admin"]).status_code == 204
+
+        assert _check(client, cookie=cookie).status_code == 403
+
+    def test_trocar_a_senha_derruba_a_sessao(self, client, db_session, cena, logada):
+        cookie, _ = logada
+        db_session.get(User, cena["ana_id"]).hashed_password = hash_password("OutraSenha12345")
+        db_session.commit()
+
+        assert _check(client, cookie=cookie).status_code == 302  # volta ao login do portal
+
+    def test_sair_do_grupo_que_dava_o_acesso(self, client, db_session, cena, monkeypatch):
+        monkeypatch.setattr(settings, "gateway_cache_seconds", 30)
+        grupo = Group(name="Automacao")
+        db_session.add(grupo)
+        db_session.flush()
+        db_session.add_all([
+            GroupMember(group_id=grupo.id, user_id=cena["ana_id"]),
+            ServiceGrant(service_id=cena["n8n"].id, group_id=grupo.id, permission_key="servico.acessar"),
+        ])
+        db_session.query(ServiceGrant).filter(ServiceGrant.user_id == cena["ana_id"]).delete()
+        db_session.commit()
+        cookie = _entrar_no_servico(client, cena["ana"])
+        assert _check(client, cookie=cookie).status_code == 200
+
+        db_session.query(GroupMember).filter(GroupMember.user_id == cena["ana_id"]).delete()  # em lote
+        db_session.commit()
+
+        assert _check(client, cookie=cookie).status_code == 403
+
+    def test_apagar_um_membro_objeto_a_objeto(self, client, db_session, cena, monkeypatch):
+        monkeypatch.setattr(settings, "gateway_cache_seconds", 30)
+        grupo = Group(name="Automacao")
+        db_session.add(grupo)
+        db_session.flush()
+        membro = GroupMember(group_id=grupo.id, user_id=cena["ana_id"])
+        db_session.add_all([membro, ServiceGrant(service_id=cena["n8n"].id, group_id=grupo.id, permission_key="servico.acessar")])
+        db_session.query(ServiceGrant).filter(ServiceGrant.user_id == cena["ana_id"]).delete()
+        db_session.commit()
+        cookie = _entrar_no_servico(client, cena["ana"])
+        assert _check(client, cookie=cookie).status_code == 200
+
+        db_session.delete(membro)  # pelo flush, nao em lote
+        db_session.commit()
+
+        assert _check(client, cookie=cookie).status_code == 403
+
+    def test_mudanca_que_nao_mexe_no_acesso_nao_limpa_o_cache(self, client, db_session, cena, logada):
+        cookie, conferencias = logada
+        db_session.get(Service, cena["n8n"].id).description = "so uma descricao nova"
+        db_session.commit()
+
+        assert _check(client, cookie=cookie).status_code == 200
+        assert len(conferencias) == 1  # continuou saindo do cache
+
+    def test_entradas_vencidas_saem_da_memoria_quando_o_cache_enche(self, client, cena, monkeypatch):
+        monkeypatch.setattr(settings, "gateway_cache_seconds", 30)
+        monkeypatch.setattr(gateway, "_ALLOW_CACHE_SWEEP_AT", 5)
+        for numero in range(5):
+            gateway._allow_cache[f"vencida-{numero}"] = (0.0, 1, 1)  # venceu faz tempo e o cookie nunca mais volta
+        cookie = _entrar_no_servico(client, cena["ana"])
+
+        assert _check(client, cookie=cookie).status_code == 200
+
+        assert not [chave for chave in gateway._allow_cache if chave.startswith("vencida-")]
+        assert len(gateway._allow_cache) == 1  # so a entrada nova e valida
+
+    def test_mudanca_desfeita_nao_limpa_o_cache(self, client, db_session, logada):
+        cookie, conferencias = logada
+        db_session.query(ServiceGrant).delete()
+        db_session.rollback()
+
+        assert _check(client, cookie=cookie).status_code == 200
+        assert len(conferencias) == 1
 
 
 class TestRevogacao:

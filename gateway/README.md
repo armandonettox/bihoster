@@ -29,6 +29,14 @@ O Caddy so repassa o que o backend liberou. Qualquer erro, falta de resposta ou 
    ```
 
    `GATEWAY_PORTAL_URL` sem barra no final. Em Windows o separador do `COMPOSE_FILE` e `;`.
+
+   `COMPOSE_FILE` e uma variavel so. Se voce tambem usa o botao "Atualizar agora", a linha leva os tres arquivos, senao o
+   socket e a pasta do projeto deixam de ser montados e o botao quebra:
+   `COMPOSE_FILE=docker-compose.yml:docker-compose.auto-update.yml:docker-compose.gateway.yml`.
+
+   Ajustes opcionais (valor padrao entre parenteses): `GATEWAY_SESSION_HOURS` (12), `GATEWAY_CODE_SECONDS` (60),
+   `GATEWAY_CACHE_SECONDS` (30) e `GATEWAY_BLOCKED_HOSTS` (vazio; nomes de host, separados por virgula, que nunca podem ser
+   endereco interno de um servico, alem dos que ja vem bloqueados).
 3. `docker compose up -d`. As portas 80 e 443 da maquina precisam estar livres.
 4. Suba o servico (exemplo abaixo), cadastre em Administracao > Servicos e de acesso pela permissao
    "Acessar servicos".

@@ -7,6 +7,8 @@
 
 Tudo aqui falha fechado: segredo ou dominio nao configurados, erro ou duvida resultam em recusa."""
 
+from urllib.parse import quote
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from slowapi.util import get_remote_address
@@ -82,6 +84,16 @@ def revoke_my_sessions(request: Request, db: Session = Depends(get_db), current_
     gateway.revoke_sessions(db, user_id=current_user.id)
 
 
+def _header_safe(value: str) -> str:
+    """Cabecalho HTTP so leva latin-1: um e-mail com acento ou outro alfabeto derrubaria a resposta (erro 500 em todo pedido).
+    Fora do ASCII, o valor vai codificado em UTF-8 com porcentagem, como numa URL."""
+    try:
+        value.encode("ascii")
+        return value
+    except UnicodeEncodeError:
+        return quote(value, safe="@+._-")
+
+
 @router.get("/check")
 def check(request: Request, db: Session = Depends(get_db)):
     """Pergunta do roteador antes de repassar cada pedido. 200 libera (e diz para onde repassar), 302 manda fazer o handshake,
@@ -105,7 +117,7 @@ def check(request: Request, db: Session = Depends(get_db)):
         headers = {**_NO_STORE, "X-BH-Upstream": verdict.service.upstream_url}
         if verdict.user is not None:
             headers["X-BH-User-Id"] = str(verdict.user.id)
-            headers["X-BH-User-Email"] = verdict.user.email
+            headers["X-BH-User-Email"] = _header_safe(verdict.user.email)
         return Response(status_code=200, headers=headers)
 
     # Sem sessao valida: handshake. So navegacao (GET e HEAD) e redirecionada; o resto recebe 401.

@@ -23,7 +23,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
-from sqlalchemy import update
+from sqlalchemy import event, update
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import Session
 
 from app.core.access_catalog import SERVICE_ACCESS
@@ -32,9 +33,13 @@ from app.core.access_schedule import evaluate_schedule
 from app.core.config import settings
 from app.core.security import password_fingerprint
 from app.core.service_upstream import SLUG_RE, check_upstream_url
+from app.models.access_extension import AccessExtensionRequest
+from app.models.access_grant import AccessGrant
+from app.models.access_schedule import AccessScheduleRange
 from app.models.gateway import GatewayCode, GatewaySession
-from app.models.service import Service
+from app.models.service import Service, ServiceGrant
 from app.models.user import User
+from app.models.workspace import Group, GroupMember
 
 CALLBACK_PATH = "/__gw/callback"
 STATE_COOKIE_SECONDS = 600
@@ -171,13 +176,24 @@ def path_is_public(uri: str | None, prefixes: list[str]) -> bool:
 
 # ---------------------------------------------------------------- cache de decisoes (em memoria, curto)
 
+# Os caches vivem na memoria de UM processo. Isso so e correto porque o backend roda com um worker so (`--workers 1` no
+# Dockerfile, que ja e obrigatorio por outros motivos). Com varios workers, limpar o cache num deles nao limparia nos outros:
+# aí seria preciso um cache compartilhado (banco ou redis) ou aceitar que tirar o acesso demora o tempo do cache.
 _allow_cache: dict[str, tuple[float, int, int]] = {}  # hash do cookie -> (vale ate, id da pessoa, id do servico)
 _upstream_cache: dict[tuple[int, str], float] = {}
+_ALLOW_CACHE_SWEEP_AT = 2000  # a partir daqui, cada insercao varre as entradas vencidas
 
 
 def clear_cache() -> None:
     _allow_cache.clear()
     _upstream_cache.clear()
+
+
+def _sweep_allow_cache() -> None:
+    """Tira do cache o que ja venceu. Sem isso, uma entrada cujo cookie nunca mais volta ficaria na memoria para sempre."""
+    now = time.monotonic()
+    for key in [key for key, (expires, _, _) in _allow_cache.items() if expires <= now]:
+        _allow_cache.pop(key, None)
 
 
 def _upstream_is_safe(service: Service) -> bool:
@@ -365,5 +381,54 @@ def evaluate_request(db: Session, host: str | None, uri: str | None, session_coo
     ttl = max(0, settings.gateway_cache_seconds)
     if ttl:
         remaining = (_aware(session.expires_at) - _now()).total_seconds()
+        if len(_allow_cache) >= _ALLOW_CACHE_SWEEP_AT:
+            _sweep_allow_cache()
         _allow_cache[token_hash] = (time.monotonic() + min(ttl, remaining), user.id, service.id)
     return Verdict("allow", service, user)
+
+
+# ---------------------------------------------------------------- cache limpo quando o acesso muda
+
+# O que a decisao "pode abrir?" consulta: permissao, grupos, horario e a conta em si. Qualquer gravacao nestas tabelas
+# invalida o cache de decisoes (que guarda so "pode") na hora, em vez de esperar os segundos de validade.
+_WATCHED_MODELS = (AccessGrant, ServiceGrant, GroupMember, Group, AccessScheduleRange, AccessExtensionRequest)
+_USER_FIELDS = ("is_blocked", "locked_until", "hashed_password")
+_DIRTY_FLAG = "gateway_cache_dirty"
+
+
+def _user_changed(user: User) -> bool:
+    state = sa_inspect(user)
+    return any(state.attrs[name].history.has_changes() for name in _USER_FIELDS)
+
+
+@event.listens_for(Session, "before_flush")
+def _mark_when_flushing_access_changes(session, flush_context, instances):
+    """Gravacao objeto a objeto: marca a sessao se mexeu em algo que muda quem pode abrir o que."""
+    if session.info.get(_DIRTY_FLAG):
+        return
+    for obj in (*session.new, *session.dirty, *session.deleted):
+        if isinstance(obj, _WATCHED_MODELS) or (isinstance(obj, User) and (obj in session.deleted or _user_changed(obj))):
+            session.info[_DIRTY_FLAG] = True
+            return
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _mark_when_bulk_access_changes(state):
+    """Gravacao em lote (`query.update/delete`), que nao passa pelo flush acima."""
+    if not (state.is_update or state.is_delete) or state.bind_mapper is None:
+        return
+    model = state.bind_mapper.class_
+    if issubclass(model, _WATCHED_MODELS) or issubclass(model, User):
+        state.session.info[_DIRTY_FLAG] = True
+
+
+@event.listens_for(Session, "after_commit")
+def _clear_cache_after_commit(session):
+    # So depois do commit: limpar antes deixaria um pedido repovoar o cache com a decisao antiga
+    if session.info.pop(_DIRTY_FLAG, False):
+        clear_cache()
+
+
+@event.listens_for(Session, "after_rollback")
+def _forget_after_rollback(session):
+    session.info.pop(_DIRTY_FLAG, None)

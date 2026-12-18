@@ -33,6 +33,13 @@ services:
       GATEWAY_SHARED_SECRET: ${GATEWAY_SHARED_SECRET:-}
       # So desligue em teste local sem https (o cookie do servico deixa de ser Secure)
       GATEWAY_COOKIE_SECURE: ${GATEWAY_COOKIE_SECURE:-true}
+      # Ajustes opcionais do portao (os valores abaixo sao os padroes do backend). Sem estas linhas, o .env deste arquivo
+      # nao chega ao container e mudar o valor la nao teria efeito.
+      # Nomes de host que nunca podem ser endereco interno de um servico, alem dos que ja vem bloqueados (separados por virgula)
+      GATEWAY_BLOCKED_HOSTS: ${GATEWAY_BLOCKED_HOSTS:-}
+      GATEWAY_SESSION_HOURS: ${GATEWAY_SESSION_HOURS:-12}
+      GATEWAY_CODE_SECONDS: ${GATEWAY_CODE_SECONDS:-60}
+      GATEWAY_CACHE_SECONDS: ${GATEWAY_CACHE_SECONDS:-30}
     # O socket do Docker e a pasta do projeto NAO ficam aqui: so o docker-compose.auto-update.yml
     # os monta, para quem quer a atualizacao automatica. Assim a instalacao padrao nao entrega
     # acesso root-equivalente ao host a um servico que fala com a internet.

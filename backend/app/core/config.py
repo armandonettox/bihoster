@@ -66,8 +66,8 @@ class Settings(BaseSettings):
     gateway_session_hours: int = 12
     # Validade do codigo de uso unico, em segundos
     gateway_code_seconds: int = 60
-    # Por quantos segundos uma decisao "pode" fica guardada em memoria antes de conferir de novo as permissoes. Tirar uma
-    # permissao so vale no servico depois desse tempo (0 confere a cada pedido).
+    # Por quantos segundos uma decisao "pode" fica guardada em memoria antes de conferir de novo as permissoes (0 confere a
+    # cada pedido). Mudar permissao, grupo, horario, bloqueio ou senha limpa esse cache na hora; o tempo so vale para o resto.
     gateway_cache_seconds: int = 30
     # Cookies com Secure e prefixo __Host-. So desligue em desenvolvimento local sem HTTPS.
     gateway_cookie_secure: bool = True

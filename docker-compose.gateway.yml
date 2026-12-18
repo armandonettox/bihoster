@@ -1,6 +1,8 @@
 ## Opcional: sobe o Caddy, o roteador do portao de servicos (n8n, Grafana e outros atras do login do sistema).
 ## Use junto com o compose padrao e as variaveis do portao no .env (README, secao "Servicos"):
 ##   COMPOSE_FILE=docker-compose.yml:docker-compose.gateway.yml
+##   (COMPOSE_FILE e uma variavel so: se tambem usa a atualizacao automatica, a linha leva os tres arquivos:
+##    docker-compose.yml:docker-compose.auto-update.yml:docker-compose.gateway.yml)
 ##   GATEWAY_BASE_DOMAIN=app.exemplo.com    GATEWAY_PORTAL_URL=https://bi.exemplo.com    ACME_EMAIL=voce@exemplo.com
 ##   GATEWAY_SHARED_SECRET=<gere com: python -c "import secrets; print(secrets.token_urlsafe(48))">
 ## Os servicos (n8n etc.) entram na rede `bihoster-services` e NAO publicam portas: o unico caminho ate eles e o Caddy.
