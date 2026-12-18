@@ -12,6 +12,36 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.63.0 - 2026-12-17 - Serviços: n8n, Grafana e outros abrem pelo login do portal
+
+- **Botão de módulos vira lançador de serviços:** além dos módulos do portal, o botão mostra os serviços externos que a pessoa pode usar (n8n, Grafana e outros), com "Ver todos" para a lista completa. Cada serviço abre em nova aba ou na mesma, conforme a escolha de quem cadastrou.
+
+![Botão de serviços aberto, com Grafana, n8n e Ver todos (dados fictícios)](img/servicos-lancador.jpg)
+
+![Página Serviços com os serviços que a pessoa pode abrir (dados fictícios)](img/servicos-ver-todos.jpg)
+
+- **Administração > Serviços:** cadastro de cada serviço com nome, endereço interno, caminhos públicos (como `/webhook` do n8n, que não pedem login), ligar ou desligar e escolher a aba. O portal só cadastra: ele não sobe nem para os contêineres.
+
+![Administração, aba Serviços, com o endereço de cada serviço (dados fictícios)](img/servicos-administracao.jpg)
+
+- **Quem pode abrir:** nova permissão "Acessar serviços", dada por serviço em Gerenciar permissões, para pessoas e grupos. Sem permissão, o serviço não aparece e não abre.
+
+![Gerenciar permissões de um serviço, com um grupo que pode acessar (dados fictícios)](img/servicos-permissoes.jpg)
+
+- **Um login só:** cada serviço ganha o próprio endereço (`n8n.app.seudominio.com`) e quem não tem sessão passa pelo login do portal e volta ao serviço. Bloquear a pessoa, trocar a senha ou tirar a permissão derruba o acesso no pedido seguinte.
+- **Roteador opcional:** o roteador (Caddy, com certificado automático por serviço, sem criar registro de DNS a cada um) vem em `docker-compose.gateway.yml` e só sobe se você pedir. Também funciona atrás de um nginx que já usa as portas 80 e 443. Passo a passo em `gateway/README.md`.
+- Sem o roteador configurado, nada muda para você: o botão de módulos segue como antes.
+
+### Atenção a quem usa o botão "Atualizar agora"
+
+O acesso ao Docker do servidor e a pasta do projeto saíram do `docker-compose.yml` padrão e agora só entram pelo arquivo opcional `docker-compose.auto-update.yml`. Quem já usa a atualização automática e fizer `git pull` precisa acrescentar ao `.env`:
+
+`COMPOSE_FILE=docker-compose.yml:docker-compose.auto-update.yml`
+
+e rodar `docker compose up -d` de novo; sem isso o botão deixa de funcionar. Se também usar o roteador, a linha leva os três arquivos (`...:docker-compose.gateway.yml`). Quem não faz `git pull` e só usa o botão não é afetado.
+
+- Muda o banco só com tabelas novas; nenhuma coluna existente é alterada.
+
 ## 1.62.11 - 2026-12-17 - Alertas: Criar não trava mais quando o relatório não responde
 
 - **Criar alerta sem travar:** ao criar um alerta o portal lê os filtros que estão aplicados no relatório. Se o relatório não respondia a essa leitura, o botão Criar ficava em "Criando..." para sempre. Agora a leitura tem limite de 8 segundos: passado o tempo, o alerta é criado sem os filtros e o aviso diz que 1 filtro não pôde ser aplicado.

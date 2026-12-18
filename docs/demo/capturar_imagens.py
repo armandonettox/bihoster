@@ -554,6 +554,64 @@ def shot_alert_check_now(page):
     page.wait_for_timeout(300)
 
 
+def _make_services():
+    """Cadastra dois servicos de exemplo (so enderecos ficticios: o roteador nao existe na demonstracao)."""
+    token = _admin_token()
+    if _api("GET", "/services/", token=token):
+        return
+    _api("POST", "/services/", {
+        "name": "n8n", "slug": "n8n", "upstream_url": "http://n8n:5678", "icon": "account_tree",
+        "description": "Automação de fluxos", "open_in_new_tab": True, "public_paths": ["/webhook", "/webhook-test"],
+    }, token=token)
+    _api("POST", "/services/", {
+        "name": "Grafana", "slug": "grafana", "upstream_url": "http://grafana:3000", "icon": "monitoring",
+        "description": "Painéis de monitoramento", "open_in_new_tab": False,
+    }, token=token)
+
+
+def _grant_service_access():
+    """Da acesso ao Grafana a um grupo da demonstracao, para o painel de permissoes aparecer com alguem na lista."""
+    token = _admin_token()
+    grafana = next(s for s in _api("GET", "/services/", token=token) if s["slug"] == "grafana")
+    # A busca ignora texto vazio e ja deixa de fora o grupo de administradores
+    grupos = [s for s in _api("GET", "/access-panel/subjects?q=a", token=token) if s["kind"] == "group"]
+    if not grupos:
+        raise SystemExit("A demonstracao nao tem grupo para receber o acesso de exemplo ao servico")
+    if grupos:
+        _api("PUT", f"/access-panel/service/{grafana['id']}/group/{grupos[0]['id']}", {"permissions": ["servico.acessar"]}, token=token)
+
+
+def shot_services_launcher(page):
+    _make_services()
+    page.goto(WEB + "/")
+    page.wait_for_timeout(1800)
+    page.get_by_role("button", name="Serviços", exact=True).click()
+    page.get_by_role("button", name="Ver todos").wait_for()
+    page.wait_for_timeout(300)
+
+
+def shot_services_all(page):
+    _make_services()
+    page.goto(WEB + "/services")
+    page.wait_for_timeout(1500)
+
+
+def shot_services_admin(page):
+    _make_services()
+    _open_admin(page, "Serviços")
+    page.get_by_text("Abre em nova aba").first.wait_for()
+    page.wait_for_timeout(300)
+
+
+def shot_services_permissions(page):
+    _make_services()
+    _grant_service_access()
+    _open_admin(page, "Serviços")
+    page.get_by_role("button", name="Mais opções", exact=True).first.click()
+    page.get_by_role("button", name="Gerenciar permissões").click()
+    page.wait_for_timeout(1800)
+
+
 def shot_alert_change(page):
     _open_alerts_drawer(page)
     _alert_create_tab(page)
@@ -624,6 +682,10 @@ SHOTS = [
     ("alerta-menu-rodape", "1.62.2", (1480, 734), shot_alert_footer_menu),
     ("alerta-ajuda", "1.62.6", (1480, 734), shot_alert_help),
     ("alerta-verificar-agora", "1.62.10", (1480, 734), shot_alert_check_now),
+    ("servicos-lancador", "1.63.0", (1280, 480), shot_services_launcher),
+    ("servicos-ver-todos", "1.63.0", (1280, 420), shot_services_all),
+    ("servicos-administracao", "1.63.0", (1280, 700), shot_services_admin),
+    ("servicos-permissoes", "1.63.0", (1280, 860), shot_services_permissions),
 ]
 
 
@@ -668,7 +730,9 @@ def start_demo(log_dir: Path):
 
     def launch(script, name):
         out = (log_dir / f"{name}.log").open("w", encoding="utf-8")
-        proc = subprocess.Popen([py, str(DEMO / script)], cwd=ROOT, stdout=out, stderr=subprocess.STDOUT)
+        # O dominio ficticio faz os servicos mostrarem o endereco publico de cada um (as fotos de servicos usam)
+        env = dict(os.environ, GATEWAY_BASE_DOMAIN="app.exemplo.com")
+        proc = subprocess.Popen([py, str(DEMO / script)], cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT)
         procs.append(proc)
         return proc
 
