@@ -157,6 +157,23 @@ def is_auto_update_enabled() -> bool:
     return os.environ.get("ENABLE_AUTO_UPDATE", "false").strip().lower() in ("1", "true", "yes")
 
 
+def auto_update_problem() -> str | None:
+    """Com a atualizacao automatica ligada, diz o que falta para ela funcionar: `sem_socket` (o socket do Docker nao esta
+    montado neste container) ou `sem_deploy` (o docker-compose.yml do servidor nao esta montado). None quando esta tudo
+    certo ou quando a atualizacao automatica esta desligada (nao ha o que avisar)."""
+    if not is_auto_update_enabled():
+        return None
+    docker_host = os.environ.get("DOCKER_HOST", "").strip()
+    # DOCKER_HOST apontando para um endereco de rede (tcp://, ssh://) dispensa o socket local
+    if not docker_host or docker_host.startswith("unix://"):
+        socket_path = Path(docker_host.removeprefix("unix://") or "/var/run/docker.sock")
+        if not socket_path.is_socket():
+            return "sem_socket"
+    if not (_deploy_dir() / "docker-compose.yml").is_file():
+        return "sem_deploy"
+    return None
+
+
 def _parse_version(raw: str) -> tuple[int, ...]:
     """'v1.4.0' ou '1.4.0' -> (1, 4, 0). Sufixos nao numericos (ex: '1.4.0-beta') cortam
     a partir dali -- comparacao so cobre release estavel, que e o unico formato publicado."""

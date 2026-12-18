@@ -102,15 +102,18 @@ export default function UpdatesTab() {
 
   const hasUpdate = Boolean(status?.has_update && status.latest);
   const autoUpdate = Boolean(status?.auto_update_enabled);
-  const canApply = hasUpdate && autoUpdate && isAdmin && !applying;
+  const updateProblem = autoUpdate ? status?.auto_update_problem ?? null : null;
+  const canApply = hasUpdate && autoUpdate && !updateProblem && isAdmin && !applying;
   // Por que o botao de atualizar esta desligado (ele aparece sempre, para o administrador saber onde fica)
   const applyHint = !hasUpdate
     ? "Você já está na versão mais recente."
     : !autoUpdate
       ? "A atualização automática está desligada neste servidor."
-      : !isAdmin
-        ? "Só o administrador da plataforma aplica a atualização."
-        : null;
+      : updateProblem
+        ? "A atualização automática está ligada, mas falta configurar o servidor (veja o aviso abaixo)."
+        : !isAdmin
+          ? "Só o administrador da plataforma aplica a atualização."
+          : null;
 
   const visible = showAll ? history : history.slice(0, VISIBLE_VERSIONS);
   const hidden = history.length - visible.length;
@@ -160,6 +163,24 @@ export default function UpdatesTab() {
           <p className="field-hint" style={{ margin: "10px 0 0", textAlign: "right" }}>
             {applyHint}
           </p>
+        )}
+
+        {isAdmin && updateProblem && (
+          <div className="auth-error" role="alert" style={{ marginTop: 12 }}>
+            {updateProblem === "sem_socket" ? (
+              <>
+                <code>ENABLE_AUTO_UPDATE=true</code> está definido, mas o socket do Docker não está montado neste
+                container, então o botão não consegue atualizar. Suba o sistema com o arquivo{" "}
+                <code>docker-compose.auto-update.yml</code> (ver README).
+              </>
+            ) : (
+              <>
+                <code>ENABLE_AUTO_UPDATE=true</code> está definido, mas o <code>docker-compose.yml</code> do servidor não
+                está montado em <code>/deploy</code>, então o botão não consegue atualizar. Confira o volume{" "}
+                <code>.:/deploy:ro</code> do serviço backend (ver README).
+              </>
+            )}
+          </div>
         )}
 
         {hasUpdate && status?.latest && (

@@ -160,3 +160,38 @@ def test_apply_update_nao_admin_e_bloqueado(client, monkeypatch):
     resp = client.post("/system/version/apply", headers=_auth_headers(viewer_token))
 
     assert resp.status_code == 403
+
+
+class TestProblemaDaAtualizacaoAutomatica:
+    def test_desligada_nao_avisa_nada(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("ENABLE_AUTO_UPDATE", "false")
+        monkeypatch.setenv("DEPLOY_DIR", str(tmp_path))
+        assert system_update.auto_update_problem() is None
+
+    def test_ligada_sem_o_socket_do_docker_avisa(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("ENABLE_AUTO_UPDATE", "true")
+        monkeypatch.setenv("DOCKER_HOST", f"unix://{tmp_path / 'nao-existe.sock'}")
+        (tmp_path / "docker-compose.yml").write_text("services: {}")
+        monkeypatch.setenv("DEPLOY_DIR", str(tmp_path))
+        assert system_update.auto_update_problem() == "sem_socket"
+
+    def test_ligada_com_socket_mas_sem_o_compose_do_servidor_avisa(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("ENABLE_AUTO_UPDATE", "true")
+        monkeypatch.setenv("DOCKER_HOST", "tcp://docker.interno:2375")
+        monkeypatch.setenv("DEPLOY_DIR", str(tmp_path))
+        assert system_update.auto_update_problem() == "sem_deploy"
+
+    def test_ligada_e_completa_nao_avisa(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("ENABLE_AUTO_UPDATE", "true")
+        monkeypatch.setenv("DOCKER_HOST", "tcp://docker.interno:2375")
+        (tmp_path / "docker-compose.yml").write_text("services: {}")
+        monkeypatch.setenv("DEPLOY_DIR", str(tmp_path))
+        assert system_update.auto_update_problem() is None
+
+    def test_o_status_da_versao_traz_o_problema(self, client, monkeypatch):
+        admin_token = _register_and_login(client, "admin@example.com")
+        monkeypatch.setattr(system_update, "auto_update_problem", lambda: "sem_socket")
+        fake_release = ReleaseInfo(version="1.0.0", name="v1.0.0", changelog="", published_at=None)
+        with patch.object(system_update, "fetch_latest_release", return_value=fake_release):
+            resp = client.get("/system/version", headers=_auth_headers(admin_token))
+        assert resp.json()["auto_update_problem"] == "sem_socket"
