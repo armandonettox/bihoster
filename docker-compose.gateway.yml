@@ -25,6 +25,7 @@ services:
       ACME_EMAIL: ${ACME_EMAIL:?defina ACME_EMAIL no .env}
       GATEWAY_ACME_CA: ${GATEWAY_ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
       GATEWAY_PROXY_ALLOW: ${GATEWAY_PROXY_ALLOW:-172.16.0.0/12 192.168.0.0/16 127.0.0.1/32}
+      GATEWAY_STRIP_COOKIES: "${GATEWAY_STRIP_COOKIES:-_ga[^=;]*|_gid|_gat[^=;]*|_gcl[^=;]*|_fbp|_hj[^=;]*|rl_[^=;]*|ajs_[^=;]*|ph_[^=;]*|g_state}"
     volumes:
       - ./gateway:/etc/caddy:ro
       - caddy_data:/data

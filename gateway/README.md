@@ -117,6 +117,15 @@ No cadastro: endereco `n8n`, endereco interno `http://n8n:5678`, e em caminhos p
 - Os cabecalhos `X-BH-*` vindos do navegador: o Caddy apaga todos antes de perguntar ao backend.
 - O cookie de sessao do portao chegando ao servico: depois da pergunta ao backend, o Caddy o tira do pedido. Os
   cookies do proprio servico passam intactos.
+- Cookies do dominio pai chegando ao servico: outros sites do mesmo dominio (`.empresa.com`) gravam cookies de analise
+  (Google Analytics, RudderStack, PostHog) e o navegador os manda a todo servico do portao. Alguns carregam dado de
+  pessoa (`rl_user_id`, `rl_trait`), e o servico pode ser de terceiros. O Caddy os apaga antes de repassar o pedido; os
+  cookies do proprio servico passam intactos. A lista e a variavel `GATEWAY_STRIP_COOKIES` do `.env`: um trecho de
+  expressao regular com os nomes, separados por `|`, no formato `nome|prefixo[^=;]*` (o padrao cobre `_ga*`, `_gid`,
+  `_gat*`, `_gcl*`, `_fbp`, `_hj*`, `rl_*`, `ajs_*`, `ph_*` e `g_state`). Se os sites da sua empresa gravam outros cookies no
+  dominio pai, acrescente os nomes (a variavel substitui o padrao inteiro). Para desligar, use um nome que nunca existe.
+  Cookie de LOGIN de outro site no dominio pai (principalmente `HttpOnly`, que o JavaScript nao ve) tambem chegaria ao
+  servico: confira no navegador (Application > Cookies) e ponha o nome na lista antes de ligar um servico de terceiros.
 - Um servico na rede `bihoster-services` alcancar o backend: so o Caddy fica nas duas redes e o backend nao entra em `bihoster-services`. Nao ponha o backend nem o frontend nessa rede, e nao ponha um servico na rede padrao do bihoster.
 - Chamar `/api/gateway/check`, `/api/gateway/callback` ou `/api/gateway/ask` pela internet: o nginx do frontend responde
   404 e o backend exige o segredo. **Se o seu nginx da frente manda `/api/` direto ao backend** (sem passar pelo container

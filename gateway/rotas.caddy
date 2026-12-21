@@ -34,6 +34,10 @@
 		# Os cookies do portao (sessao e state) so servem entre o navegador e o roteador. O backend ja os leu no forward_auth
 		# acima; o servico nao precisa deles e nao os recebe. Os cookies do proprio servico passam intactos.
 		request_header Cookie "(^|;\s*)(__Host-)?bh_gw(_state)?=[^;]*" ""
+		# Cookies de analise e de login do Google que outros sites do mesmo dominio gravam no dominio pai (.empresa.com): o
+		# navegador os manda a todo servico do portao, e alguns (rl_user_id, rl_trait) carregam dado de pessoa. Saem daqui
+		# antes do servico (n8n, Grafana e outros, que podem ser de terceiros). A lista e GATEWAY_STRIP_COOKIES (README).
+		request_header Cookie "(^|;\s*)({$GATEWAY_STRIP_COOKIES:_ga[^=;]*|_gid|_gat[^=;]*|_gcl[^=;]*|_fbp|_hj[^=;]*|rl_[^=;]*|ajs_[^=;]*|ph_[^=;]*|g_state})=[^;]*" ""
 		request_header Cookie "^;\s*" ""
 
 		# O endereco interno vem do backend (X-BH-Upstream) e so e aceito no formato exato esquema://host[:porta].
