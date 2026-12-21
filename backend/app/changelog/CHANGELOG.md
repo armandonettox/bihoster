@@ -12,6 +12,15 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.63.3 - 2026-12-21 - O portão fixa o IP do serviço contra DNS rebinding
+
+- **O que mudou:** o backend conferia o endereço interno de cada serviço a cada minuto, mas era o roteador (Caddy) que resolvia o nome de novo na hora de conectar. Um nome sob controle de outra pessoa podia apontar para um lugar permitido na conferência e para um proibido na conexão (por exemplo, o serviço de metadados da nuvem). Agora o backend resolve o nome, confere todos os IPs e entrega ao roteador o **IP já conferido** no lugar do nome: o roteador não resolve mais nada.
+- **Nomes da rede do Docker** (como `n8n`) não mudam: o backend não está na rede dos serviços, não os resolve, e o roteador segue usando o DNS interno do Docker.
+- **Serviços em `https`** continuam validando o certificado pelo nome do serviço, e o serviço continua recebendo o nome no cabeçalho `Host`.
+- **IPv6** passa a ser aceito no roteador, entre colchetes.
+- **Limites:** havendo vários IPs para o mesmo nome, o portão fixa um só (IPv4 primeiro) e perde o balanceamento. Mudar o IP de um serviço cujo nome o backend resolve pode levar até 1 minuto para o roteador seguir. O `gateway/README.md` explica.
+- **Quem usa o roteador** precisa recriar o Caddy e o backend depois de atualizar: `docker compose up -d caddy` (o backend recria junto). Sem o roteador, nada muda.
+
 ## 1.63.2 - 2026-12-21 - Serviços não recebem mais os cookies de análise do domínio pai
 
 - **Cookies do domínio pai:** outros sites do mesmo domínio da empresa gravam cookies de análise (Google Analytics, RudderStack, PostHog) no domínio pai, e o navegador os mandava a todo serviço do portão. Alguns carregam dado de pessoa, e o serviço (n8n, Grafana) pode ser de terceiros. O roteador agora apaga esses cookies antes de repassar o pedido; os cookies do próprio serviço passam intactos.

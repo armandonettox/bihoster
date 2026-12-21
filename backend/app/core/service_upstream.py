@@ -7,7 +7,8 @@ sendo so o administrador quem cadastra (uma sessao de administrador roubada nao 
 
 Pontos de atencao:
 - O nome do host NAO e resolvido so no cadastro para sempre: um nome pode passar a apontar para outro lugar depois (DNS
-  rebinding). Por isso a checagem tambem roda no roteador, a cada uso (fatia seguinte). Aqui e a primeira barreira.
+  rebinding). Por isso a checagem roda de novo a cada minuto no portao, e `pin_upstream` entrega ao roteador o IP ja
+  conferido no lugar do nome, para ele nao resolver nada na hora de conectar. Aqui no cadastro e a primeira barreira.
 - Nome sem resolucao (como `n8n`, que so existe na rede do Docker) e aceito: ele so funciona dentro daquela rede.
 - Endereco IP escrito de forma estranha (decimal, octal, hexadecimal) e recusado: o sistema pode le-lo como outro IP."""
 
@@ -15,6 +16,7 @@ import ipaddress
 import re
 import socket
 from collections.abc import Callable
+from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from app.core.config import settings
@@ -173,3 +175,51 @@ def check_upstream_url(url: str, resolver: Resolver | None = None) -> str:
 
     shown_host = f"[{host}]" if ":" in host else host
     return f"{parts.scheme}://{shown_host}" + (f":{port}" if port is not None else "")
+
+
+@dataclass(frozen=True)
+class PinnedUpstream:
+    """O endereco que o roteador deve usar. `url` e o que vai no cabecalho X-BH-Upstream: quando o nome foi resolvido aqui, e o IP
+    ja conferido (o roteador nao resolve nada). `server_name` e o nome original, so quando o endereco e https e foi trocado por IP:
+    o roteador precisa dele para validar o certificado, que e emitido para o nome e nao para o IP."""
+
+    url: str
+    server_name: str | None = None
+
+
+def pin_upstream(url: str, resolver: Resolver | None = None) -> PinnedUpstream:
+    """Confere o endereco interno (como `check_upstream_url`) e, se o nome resolve aqui, devolve o IP conferido no lugar do nome.
+
+    Fixar o IP fecha a janela do DNS rebinding: sem isso, o nome e conferido aqui e resolvido de novo pelo roteador na hora de
+    conectar, e um nome sob controle de outra pessoa pode apontar para um lugar permitido na conferencia e para um proibido na
+    conexao. O nome e resolvido UMA vez: a lista conferida e a mesma da qual sai o IP fixado.
+
+    Nome que nao resolve aqui (como `n8n`, que so existe na rede do Docker) segue como nome: o backend nao esta na rede dos
+    servicos e o DNS interno do Docker e do administrador. Havendo varios IPs, fixa um so (IPv4 primeiro), sem balanceamento."""
+    addresses = (resolver or _resolve)(_host_of(url))
+    clean = check_upstream_url(url, lambda _host: addresses)
+    parts = urlsplit(clean)
+    host = (parts.hostname or "").lower()
+    try:
+        ipaddress.ip_address(host)
+        return PinnedUpstream(clean)  # ja e um IP, nada a fixar
+    except ValueError:
+        pass
+    parsed = []
+    for address in addresses:
+        parsed.append(ipaddress.ip_address(address.split("%", 1)[0]))  # ja validados por check_upstream_url
+    if not parsed:
+        return PinnedUpstream(clean)
+    chosen = sorted(parsed, key=lambda ip: (ip.version != 4, int(ip)))[0]
+    shown = f"[{chosen}]" if chosen.version == 6 else str(chosen)
+    pinned = f"{parts.scheme}://{shown}" + (f":{parts.port}" if parts.port is not None else "")
+    return PinnedUpstream(pinned, host if parts.scheme == "https" else None)
+
+
+def _host_of(url: str) -> str:
+    """O host de um endereco ja cadastrado, so para resolver antes da conferencia. Endereco estranho devolve vazio e a
+    conferencia que vem depois recusa com a mensagem certa."""
+    try:
+        return (urlsplit((url or "").strip()).hostname or "").lower().rstrip(".")
+    except ValueError:
+        return ""

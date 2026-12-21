@@ -225,7 +225,7 @@ class TestHandshakeCompleto:
         cookie = f"{gateway.session_cookie_name()}={_set_cookies(retorno)[gateway.session_cookie_name()].value}"
         liberado = _check(client, uri="/workflows", cookie=cookie)
         assert liberado.status_code == 200
-        assert liberado.headers["x-bh-upstream"] == "http://n8n:5678"
+        assert liberado.headers["x-bh-upstream"] == "http://172.18.0.5:5678"  # o nome resolve aqui: sai o IP conferido
         assert liberado.headers["x-bh-user-id"] == str(cena["ana_id"]) and liberado.headers["x-bh-user-email"] == "ana@example.com"
 
     def test_o_state_e_reaproveitado_enquanto_o_cookie_existe(self, client, cena):
@@ -471,6 +471,67 @@ class TestDecisaoDeCadaPedido:
         assert _check(client, cookie=cookie).status_code == 403
         assert _check(client, uri="/webhook/abc").status_code == 403  # nem o caminho publico escapa
 
+    def test_nome_que_resolve_chega_ao_roteador_como_ip_conferido(self, client, db_session, cena, monkeypatch):
+        cena["n8n"].upstream_url = "http://n8n.interno.exemplo.com:5678"
+        db_session.commit()
+        monkeypatch.setattr(service_upstream, "_resolve", lambda host: ["10.0.0.7"])
+        gateway.clear_cache()
+
+        resposta = _check(client, uri="/webhook/abc")
+
+        assert resposta.status_code == 200 and resposta.headers["x-bh-upstream"] == "http://10.0.0.7:5678"
+        assert "x-bh-upstream-sni" not in resposta.headers
+
+    def test_nome_do_docker_que_o_backend_nao_resolve_segue_como_nome(self, client, cena, monkeypatch):
+        """Em producao o backend nao esta na rede dos servicos: `n8n` nao resolve aqui e o roteador usa o DNS interno do Docker."""
+        monkeypatch.setattr(service_upstream, "_resolve", lambda host: [])
+        gateway.clear_cache()
+
+        resposta = _check(client, uri="/webhook/abc")
+
+        assert resposta.headers["x-bh-upstream"] == "http://n8n:5678" and "x-bh-upstream-sni" not in resposta.headers
+
+    def test_https_com_ip_fixado_manda_o_nome_para_o_certificado(self, client, db_session, cena, monkeypatch):
+        cena["n8n"].upstream_url = "https://n8n.interno.exemplo.com"
+        db_session.commit()
+        monkeypatch.setattr(service_upstream, "_resolve", lambda host: ["10.0.0.7"])
+        gateway.clear_cache()
+
+        resposta = _check(client, uri="/webhook/abc")
+
+        assert resposta.headers["x-bh-upstream"] == "https://10.0.0.7"
+        assert resposta.headers["x-bh-upstream-sni"] == "n8n.interno.exemplo.com"
+
+    def test_rebinding_entre_uma_conferencia_e_outra_nao_muda_o_ip_ate_a_proxima(self, client, db_session, cena, monkeypatch):
+        """O nome passa a apontar para lugar proibido logo depois da conferencia: o roteador segue recebendo o IP bom (sem
+        resolver nada) e, na conferencia seguinte (a cada minuto), o servico e recusado."""
+        cena["n8n"].upstream_url = "http://n8n.interno.exemplo.com:5678"
+        db_session.commit()
+        monkeypatch.setattr(service_upstream, "_resolve", lambda host: ["10.0.0.7"])
+        gateway.clear_cache()
+        assert _check(client, uri="/webhook/abc").headers["x-bh-upstream"] == "http://10.0.0.7:5678"
+
+        monkeypatch.setattr(service_upstream, "_resolve", lambda host: ["169.254.169.254"])
+        # dentro do minuto: segue o IP ja conferido, o endereco novo nunca chega ao roteador
+        resposta = _check(client, uri="/webhook/abc")
+        assert resposta.status_code == 200 and resposta.headers["x-bh-upstream"] == "http://10.0.0.7:5678"
+        assert "169.254" not in str(resposta.headers)
+
+        gateway._upstream_cache.clear()  # passa o minuto
+        assert _check(client, uri="/webhook/abc").status_code == 403
+
+    def test_liberado_sem_endereco_nunca_repassa(self, client, cena, monkeypatch):
+        original = gateway.evaluate_request
+
+        def sem_endereco(*args, **kwargs):
+            verdict = original(*args, **kwargs)
+            verdict.upstream = None
+            return verdict
+
+        monkeypatch.setattr("app.routers.gateway.gateway.evaluate_request", sem_endereco)
+        resposta = _check(client, uri="/webhook/abc")
+        assert resposta.status_code == 403 and "x-bh-upstream" not in resposta.headers
+
     def test_erro_inesperado_nunca_libera(self, client, cena, monkeypatch):
         def quebra(*args, **kwargs):
             raise RuntimeError("falha")
@@ -506,7 +567,7 @@ class TestEmailNoCabecalho:
 class TestCaminhosPublicos:
     def test_webhook_passa_sem_login_e_sem_dados_de_pessoa(self, client, cena):
         resposta = _check(client, uri="/webhook/abc-123?x=1")
-        assert resposta.status_code == 200 and resposta.headers["x-bh-upstream"] == "http://n8n:5678"
+        assert resposta.status_code == 200 and resposta.headers["x-bh-upstream"] == "http://172.18.0.5:5678"
         assert "x-bh-user-id" not in resposta.headers and "x-bh-user-email" not in resposta.headers
 
     @pytest.mark.parametrize("uri", ["/", "/rest/login", "/webhookx", "/webhook/../rest/x", "/webhook/%2e%2e/rest/x", "/webhook%2f..%2frest", "//webhook/x", "/webhook\\..\\rest"])
