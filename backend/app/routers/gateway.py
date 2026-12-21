@@ -114,7 +114,12 @@ def check(request: Request, db: Session = Depends(get_db)):
     if verdict.kind == "deny":
         return _plain(403, "Voce nao tem acesso a este servico")
     if verdict.kind == "allow":
-        headers = {**_NO_STORE, "X-BH-Upstream": verdict.service.upstream_url}
+        upstream = verdict.upstream
+        if upstream is None:
+            return _plain(403, "Acesso negado")  # liberado sem endereco: nunca repassa
+        headers = {**_NO_STORE, "X-BH-Upstream": upstream.url}
+        if upstream.server_name:
+            headers["X-BH-Upstream-Sni"] = upstream.server_name
         if verdict.user is not None:
             headers["X-BH-User-Id"] = str(verdict.user.id)
             headers["X-BH-User-Email"] = _header_safe(verdict.user.email)

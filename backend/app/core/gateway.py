@@ -32,7 +32,7 @@ from app.core.access_engine import effective_access
 from app.core.access_schedule import evaluate_schedule
 from app.core.config import settings
 from app.core.security import password_fingerprint
-from app.core.service_upstream import SLUG_RE, check_upstream_url
+from app.core.service_upstream import SLUG_RE, PinnedUpstream, pin_upstream
 from app.models.access_extension import AccessExtensionRequest
 from app.models.access_grant import AccessGrant
 from app.models.access_schedule import AccessScheduleRange
@@ -180,7 +180,7 @@ def path_is_public(uri: str | None, prefixes: list[str]) -> bool:
 # Dockerfile, que ja e obrigatorio por outros motivos). Com varios workers, limpar o cache num deles nao limparia nos outros:
 # aí seria preciso um cache compartilhado (banco ou redis) ou aceitar que tirar o acesso demora o tempo do cache.
 _allow_cache: dict[str, tuple[float, int, int]] = {}  # hash do cookie -> (vale ate, id da pessoa, id do servico)
-_upstream_cache: dict[tuple[int, str], float] = {}
+_upstream_cache: dict[tuple[int, str], tuple[float, PinnedUpstream]] = {}
 _ALLOW_CACHE_SWEEP_AT = 2000  # a partir daqui, cada insercao varre as entradas vencidas
 
 
@@ -196,20 +196,21 @@ def _sweep_allow_cache() -> None:
         _allow_cache.pop(key, None)
 
 
-def _upstream_is_safe(service: Service) -> bool:
-    """O endereco interno continua permitido? Conferido de novo a cada minuto, porque um nome pode passar a apontar para outro
-    lugar depois do cadastro (DNS rebinding)."""
+def _pinned_upstream(service: Service) -> PinnedUpstream | None:
+    """O endereco para onde o roteador deve repassar, ou None se o endereco interno deixou de ser permitido. Conferido de novo
+    a cada minuto, porque um nome pode passar a apontar para outro lugar depois do cadastro (DNS rebinding). Quando o nome
+    resolve aqui, o que sai e o IP ja conferido: o roteador nao resolve de novo e nao ha janela entre conferir e conectar."""
     key = (service.id, service.upstream_url)
-    expires = _upstream_cache.get(key, 0.0)
-    if expires > time.monotonic():
-        return True
+    cached = _upstream_cache.get(key)
+    if cached is not None and cached[0] > time.monotonic():
+        return cached[1]
     try:
-        check_upstream_url(service.upstream_url)
+        pinned = pin_upstream(service.upstream_url)
     except ValueError:
         _upstream_cache.pop(key, None)
-        return False
-    _upstream_cache[key] = time.monotonic() + UPSTREAM_RECHECK_SECONDS
-    return True
+        return None
+    _upstream_cache[key] = (time.monotonic() + UPSTREAM_RECHECK_SECONDS, pinned)
+    return pinned
 
 
 # ---------------------------------------------------------------- pessoa e permissao
@@ -324,6 +325,7 @@ class Verdict:
     service: Service | None = None
     user: User | None = None
     reason: str = ""
+    upstream: PinnedUpstream | None = None  # so no "allow": para onde o roteador repassa
 
 
 def portal_login_url(slug: str, state: str, next_path: str) -> str | None:
@@ -341,11 +343,12 @@ def evaluate_request(db: Session, host: str | None, uri: str | None, session_coo
     service = db.query(Service).filter(Service.slug == slug).first()
     if service is None or service.enabled is False:
         return Verdict("unknown")
-    if not _upstream_is_safe(service):
+    upstream = _pinned_upstream(service)
+    if upstream is None:
         return Verdict("deny", service, reason="endereco interno nao permitido")
 
     if path_is_public(uri, public_paths_of(service)):
-        return Verdict("allow", service)
+        return Verdict("allow", service, upstream=upstream)
 
     if not session_cookie:
         return Verdict("login", service)
@@ -355,7 +358,7 @@ def evaluate_request(db: Session, host: str | None, uri: str | None, session_coo
     if cached is not None and cached[0] > time.monotonic() and cached[2] == service.id:
         user = db.get(User, cached[1])
         if user is not None:
-            return Verdict("allow", service, user)
+            return Verdict("allow", service, user, upstream=upstream)
     _allow_cache.pop(token_hash, None)
 
     session = db.query(GatewaySession).filter(GatewaySession.token_hash == token_hash).first()
@@ -384,7 +387,7 @@ def evaluate_request(db: Session, host: str | None, uri: str | None, session_coo
         if len(_allow_cache) >= _ALLOW_CACHE_SWEEP_AT:
             _sweep_allow_cache()
         _allow_cache[token_hash] = (time.monotonic() + min(ttl, remaining), user.id, service.id)
-    return Verdict("allow", service, user)
+    return Verdict("allow", service, user, upstream=upstream)
 
 
 # ---------------------------------------------------------------- cache limpo quando o acesso muda

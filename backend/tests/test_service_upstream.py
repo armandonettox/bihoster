@@ -3,7 +3,7 @@
 import pytest
 
 from app.core import service_upstream
-from app.core.service_upstream import check_host_allowed, check_slug, check_upstream_url
+from app.core.service_upstream import PinnedUpstream, check_host_allowed, check_slug, check_upstream_url, pin_upstream
 
 
 def _dns(tabela: dict[str, list[str]]):
@@ -146,3 +146,57 @@ class TestEnderecoInterno:
 
     def test_o_resolvedor_padrao_nao_estoura_com_nome_inexistente(self):
         assert service_upstream._resolve("nome-que-nao-existe.invalid") == []
+
+
+class TestFixarOIp:
+    """O roteador recebe o IP ja conferido no lugar do nome: sem resolver de novo, nao ha janela para o DNS rebinding."""
+
+    def test_nome_que_resolve_vira_o_ip_conferido(self):
+        resolver = _dns({"grafana.interno.empresa.com": ["10.0.0.7"]})
+        assert pin_upstream("http://grafana.interno.empresa.com:3000", resolver) == PinnedUpstream("http://10.0.0.7:3000")
+
+    def test_https_leva_o_nome_original_para_validar_o_certificado(self):
+        resolver = _dns({"grafana.interno.empresa.com": ["10.0.0.7"]})
+        assert pin_upstream("https://grafana.interno.empresa.com", resolver) == PinnedUpstream("https://10.0.0.7", "grafana.interno.empresa.com")
+
+    def test_http_nao_leva_nome_de_certificado(self):
+        resolver = _dns({"a.exemplo.com": ["10.0.0.7"]})
+        assert pin_upstream("http://a.exemplo.com", resolver).server_name is None
+
+    def test_nome_do_docker_que_nao_resolve_aqui_segue_como_nome(self):
+        assert pin_upstream("http://n8n:5678", _dns({})) == PinnedUpstream("http://n8n:5678")
+        assert pin_upstream("https://n8n:5678", _dns({})) == PinnedUpstream("https://n8n:5678")
+
+    def test_ip_escrito_no_cadastro_nao_muda(self):
+        assert pin_upstream("http://172.18.0.5:5678", _dns({})) == PinnedUpstream("http://172.18.0.5:5678")
+
+    def test_varios_ips_fixa_um_so_e_prefere_ipv4(self):
+        resolver = _dns({"a.exemplo.com": ["2001:db8::5", "10.0.0.9", "10.0.0.7"]})
+        assert pin_upstream("http://a.exemplo.com:80", resolver).url == "http://10.0.0.7:80"
+
+    def test_so_ipv6_sai_entre_colchetes(self):
+        resolver = _dns({"a.exemplo.com": ["2001:db8::5"]})
+        assert pin_upstream("http://a.exemplo.com:8080", resolver) == PinnedUpstream("http://[2001:db8::5]:8080")
+        assert pin_upstream("https://a.exemplo.com", resolver) == PinnedUpstream("https://[2001:db8::5]", "a.exemplo.com")
+
+    def test_um_ip_proibido_entre_varios_recusa_tudo(self):
+        resolver = _dns({"a.exemplo.com": ["10.0.0.7", "169.254.169.254"]})
+        with pytest.raises(ValueError, match="nao permitido"):
+            pin_upstream("http://a.exemplo.com", resolver)
+
+    @pytest.mark.parametrize("url", ["http://localhost:8000", "http://backend:8000", "ftp://a.exemplo.com", "http://a.exemplo.com:22", "", "http://"])
+    def test_o_que_a_conferencia_recusa_continua_recusado(self, url):
+        with pytest.raises(ValueError):
+            pin_upstream(url, _dns({"a.exemplo.com": ["10.0.0.7"]}))
+
+    def test_o_nome_e_resolvido_uma_vez_so_e_o_ip_e_da_lista_conferida(self):
+        """Um resolvedor que muda de resposta a cada chamada (o rebinding) nao pode fazer o IP fixado diferir do conferido."""
+        respostas = iter([["10.0.0.7"], ["169.254.169.254"], ["169.254.169.254"]])
+        chamadas = []
+
+        def resolver(host):
+            chamadas.append(host)
+            return next(respostas)
+
+        assert pin_upstream("http://a.exemplo.com", resolver).url == "http://10.0.0.7"
+        assert chamadas == ["a.exemplo.com"]

@@ -126,6 +126,14 @@ No cadastro: endereco `n8n`, endereco interno `http://n8n:5678`, e em caminhos p
   dominio pai, acrescente os nomes (a variavel substitui o padrao inteiro). Para desligar, use um nome que nunca existe.
   Cookie de LOGIN de outro site no dominio pai (principalmente `HttpOnly`, que o JavaScript nao ve) tambem chegaria ao
   servico: confira no navegador (Application > Cookies) e ponha o nome na lista antes de ligar um servico de terceiros.
+- Um nome sob controle de outra pessoa passar a apontar para um lugar proibido depois de conferido (DNS rebinding). O
+  backend resolve o nome do endereco interno, confere todos os IPs (loopback, metadados da nuvem e outras faixas
+  proibidas) e entrega ao Caddy o **IP ja conferido** no lugar do nome: o Caddy nao resolve nada na hora de conectar. A
+  conferencia se repete a cada minuto. Nome que o backend nao resolve (como `n8n`, que so existe na rede do Docker)
+  segue como nome e usa o DNS interno do Docker. Em `https` com IP fixado, o nome original vai so para validar o
+  certificado e o servico continua recebendo o nome no `Host`. Limites: com varios IPs no mesmo nome, fixa um so (IPv4
+  primeiro) e perde o balanceamento; mudar o IP do servico (recriar o conteiner, por exemplo) pode levar ate 1 minuto
+  para o Caddy seguir o novo endereco, quando o nome e resolvido pelo backend.
 - Um servico na rede `bihoster-services` alcancar o backend: so o Caddy fica nas duas redes e o backend nao entra em `bihoster-services`. Nao ponha o backend nem o frontend nessa rede, e nao ponha um servico na rede padrao do bihoster.
 - Chamar `/api/gateway/check`, `/api/gateway/callback` ou `/api/gateway/ask` pela internet: o nginx do frontend responde
   404 e o backend exige o segredo. **Se o seu nginx da frente manda `/api/` direto ao backend** (sem passar pelo container

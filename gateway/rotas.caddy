@@ -6,6 +6,7 @@
 	# O que so o portao pode dizer nunca vem de fora: apaga qualquer cabecalho de identidade que o navegador mande.
 	# O Caddy so volta a preencher os X-BH-* a partir da resposta do backend (copy_headers mais abaixo).
 	request_header -X-BH-Upstream
+	request_header -X-BH-Upstream-Sni
 	request_header -X-BH-User-Id
 	request_header -X-BH-User-Email
 	request_header -X-Gateway-Secret
@@ -28,7 +29,7 @@
 		forward_auth {$GATEWAY_BACKEND_URL:http://backend:8000} {
 			uri /gateway/check
 			header_up X-Gateway-Secret {$GATEWAY_SHARED_SECRET}
-			copy_headers X-BH-Upstream X-BH-User-Id X-BH-User-Email
+			copy_headers X-BH-Upstream X-BH-Upstream-Sni X-BH-User-Id X-BH-User-Email
 		}
 
 		# Os cookies do portao (sessao e state) so servem entre o navegador e o roteador. O backend ja os leu no forward_auth
@@ -40,40 +41,86 @@
 		request_header Cookie "(^|;\s*)({$GATEWAY_STRIP_COOKIES:_ga[^=;]*|_gid|_gat[^=;]*|_gcl[^=;]*|_fbp|_hj[^=;]*|rl_[^=;]*|ajs_[^=;]*|ph_[^=;]*|g_state})=[^;]*" ""
 		request_header Cookie "^;\s*" ""
 
-		# O endereco interno vem do backend (X-BH-Upstream) e so e aceito no formato exato esquema://host[:porta].
-		# Depois de lido, o cabecalho e apagado: o servico nao precisa saber nem recebe o endereco interno.
-		@up_http header_regexp up X-BH-Upstream ^http://([a-zA-Z0-9.-]+:[0-9]{1,5})$
+		# O endereco interno vem do backend (X-BH-Upstream) e so e aceito no formato exato esquema://host[:porta]. O host e um
+		# nome (servico na rede do Docker) ou um IP ja conferido pelo backend, IPv6 entre colchetes. Quando o backend resolve o
+		# nome, ele manda o IP no lugar do nome: o Caddy nao resolve nada na hora de conectar, e um nome que passe a apontar
+		# para um lugar proibido (DNS rebinding) nao chega ao servico. Em https com IP, X-BH-Upstream-Sni leva o nome original
+		# so para validar o certificado (tls_server_name). Depois de lido, o cabecalho e apagado: o servico nao precisa saber
+		# nem recebe o endereco interno.
+		@up_http header_regexp up X-BH-Upstream ^http://((?:[a-zA-Z0-9.-]+|\[[0-9a-fA-F:.]+\]):[0-9]{1,5})$
 		handle @up_http {
 			request_header -X-BH-Upstream
 			reverse_proxy {re.up.1} {
 				flush_interval -1
+				header_up -X-BH-Upstream-Sni
 			}
 		}
 
-		@up_http_sem_porta header_regexp up X-BH-Upstream ^http://([a-zA-Z0-9.-]+)$
+		@up_http_sem_porta header_regexp up X-BH-Upstream ^http://([a-zA-Z0-9.-]+|\[[0-9a-fA-F:.]+\])$
 		handle @up_http_sem_porta {
 			request_header -X-BH-Upstream
 			reverse_proxy {re.up.1}:80 {
 				flush_interval -1
+				header_up -X-BH-Upstream-Sni
 			}
 		}
 
-		@up_https header_regexp up X-BH-Upstream ^https://([a-zA-Z0-9.-]+:[0-9]{1,5})$
+		# https com IP fixado: o certificado e do nome, nao do IP, entao o backend manda o nome em X-BH-Upstream-Sni e ele vira o
+		# tls_server_name. Tambem devolve o Host ao nome (o Caddy troca o Host pelo endereco do upstream quando e https, e o
+		# servico passaria a receber o IP no lugar do nome, diferente de quando o Caddy resolvia). Fica em handlers a parte porque um placeholder vazio (https por nome, sem X-BH-Upstream-Sni) faz o
+		# Caddy recusar a conexao: estes so casam quando o cabecalho existe, e vem antes dos comuns.
+		@up_https_sni {
+			header_regexp up X-BH-Upstream ^https://([a-zA-Z0-9.-]+|\[[0-9a-fA-F:.]+\]):([0-9]{1,5})$
+			header_regexp sni X-BH-Upstream-Sni ^([a-zA-Z0-9.-]+)$
+		}
+		handle @up_https_sni {
+			request_header -X-BH-Upstream
+			reverse_proxy {re.up.1}:{re.up.2} {
+				flush_interval -1
+				header_up -X-BH-Upstream-Sni
+				header_up Host {re.sni.1}:{re.up.2}
+				transport http {
+					tls
+					tls_server_name {re.sni.1}
+				}
+			}
+		}
+
+		@up_https_sni_sem_porta {
+			header_regexp up X-BH-Upstream ^https://([a-zA-Z0-9.-]+|\[[0-9a-fA-F:.]+\])$
+			header_regexp sni X-BH-Upstream-Sni ^([a-zA-Z0-9.-]+)$
+		}
+		handle @up_https_sni_sem_porta {
+			request_header -X-BH-Upstream
+			reverse_proxy {re.up.1}:443 {
+				flush_interval -1
+				header_up -X-BH-Upstream-Sni
+				header_up Host {re.sni.1}:443
+				transport http {
+					tls
+					tls_server_name {re.sni.1}
+				}
+			}
+		}
+
+		@up_https header_regexp up X-BH-Upstream ^https://((?:[a-zA-Z0-9.-]+|\[[0-9a-fA-F:.]+\]):[0-9]{1,5})$
 		handle @up_https {
 			request_header -X-BH-Upstream
 			reverse_proxy {re.up.1} {
 				flush_interval -1
+				header_up -X-BH-Upstream-Sni
 				transport http {
 					tls
 				}
 			}
 		}
 
-		@up_https_sem_porta header_regexp up X-BH-Upstream ^https://([a-zA-Z0-9.-]+)$
+		@up_https_sem_porta header_regexp up X-BH-Upstream ^https://([a-zA-Z0-9.-]+|\[[0-9a-fA-F:.]+\])$
 		handle @up_https_sem_porta {
 			request_header -X-BH-Upstream
 			reverse_proxy {re.up.1}:443 {
 				flush_interval -1
+				header_up -X-BH-Upstream-Sni
 				transport http {
 					tls
 				}
