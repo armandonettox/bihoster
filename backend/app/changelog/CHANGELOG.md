@@ -12,6 +12,13 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.63.2 - 2026-12-21 - Serviços não recebem mais os cookies de análise do domínio pai
+
+- **Cookies do domínio pai:** outros sites do mesmo domínio da empresa gravam cookies de análise (Google Analytics, RudderStack, PostHog) no domínio pai, e o navegador os mandava a todo serviço do portão. Alguns carregam dado de pessoa, e o serviço (n8n, Grafana) pode ser de terceiros. O roteador agora apaga esses cookies antes de repassar o pedido; os cookies do próprio serviço passam intactos.
+- **Lista configurável:** a variável `GATEWAY_STRIP_COOKIES` do `.env` guarda os nomes a apagar (o padrão cobre `_ga*`, `_gid`, `_gat*`, `_gcl*`, `_fbp`, `_hj*`, `rl_*`, `ajs_*`, `ph_*` e `g_state`). Se os sites da sua empresa gravam outros cookies no domínio pai, acrescente os nomes. O `gateway/README.md` explica o formato.
+- **Cookies de login de outros sites:** cookies `HttpOnly` não aparecem para o JavaScript, então confira no navegador (Application > Cookies) e ponha o nome na lista antes de ligar um serviço de terceiros.
+- **Quem usa o roteador** precisa recriar só o Caddy depois de atualizar: `docker compose up -d caddy`. Sem o roteador, nada muda.
+
 ## 1.63.1 - 2026-12-18 - Segurança dos serviços e aviso da atualização automática
 
 - **Serviços isolados do sistema:** o backend deixou de participar da rede `bihoster-services`. Só o roteador (Caddy) fica nas duas redes, então um serviço comprometido (n8n, Grafana) não alcança mais a API do portal. Quem usa o roteador precisa recriar os contêineres com `docker compose up -d` para valer.
