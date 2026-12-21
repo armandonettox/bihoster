@@ -118,8 +118,18 @@ No cadastro: endereco `n8n`, endereco interno `http://n8n:5678`, e em caminhos p
 - O cookie de sessao do portao chegando ao servico: depois da pergunta ao backend, o Caddy o tira do pedido. Os
   cookies do proprio servico passam intactos.
 - Um servico na rede `bihoster-services` alcancar o backend: so o Caddy fica nas duas redes e o backend nao entra em `bihoster-services`. Nao ponha o backend nem o frontend nessa rede, e nao ponha um servico na rede padrao do bihoster.
-- Chamar `/gateway/check`, `/gateway/callback` ou `/gateway/ask` pela internet: o nginx do frontend responde 404
-  e o backend exige o segredo.
+- Chamar `/api/gateway/check`, `/api/gateway/callback` ou `/api/gateway/ask` pela internet: o nginx do frontend responde
+  404 e o backend exige o segredo. **Se o seu nginx da frente manda `/api/` direto ao backend** (sem passar pelo container
+  do frontend), a regra do frontend e pulada e essas rotas chegam ao backend (que responde 403 por falta do segredo, o que
+  protege, mas deixa de ser a segunda camada). Nesse caso repita a regra no site do nginx da frente, dentro do `server` do
+  portal:
+
+  ```nginx
+  location ~ ^/api/gateway/(check|callback|ask)(/|$) { return 404; }
+  ```
+
+  Depois do `nginx -t` e do reload, confira de fora (sem login) que as tres rotas dao 404. Teste so depois de alguns
+  segundos do reload: logo depois, processos antigos do nginx ainda podem atender com a configuracao antiga.
 
 ## Teste local
 
