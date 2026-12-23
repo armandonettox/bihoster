@@ -21,7 +21,7 @@ def _info(**labels) -> dict:
     base.update(labels)
     return {
         "Id": "abc123def456",
-        "Config": {"Image": "ghcr.io/armandonettox/bihoster-backend:1.33.0", "Labels": {k: v for k, v in base.items() if v is not None}},
+        "Config": {"Image": "ghcr.io/bihoster/bihoster-backend:1.33.0", "Labels": {k: v for k, v in base.items() if v is not None}},
     }
 
 
@@ -49,7 +49,7 @@ class TestComandoDoAuxiliar:
 
         assert comando[:4] == ["docker", "run", "-d", "--rm"]
         assert comando[comando.index("--volumes-from") + 1] == "abc123def456"
-        assert "ghcr.io/armandonettox/bihoster-backend:1.33.0" in comando
+        assert "ghcr.io/bihoster/bihoster-backend:1.33.0" in comando
         assert comando[comando.index("--user") + 1] == "root"
         assert comando[comando.index("--entrypoint") + 1] == "sh"
         assert comando[comando.index("--name") + 1] == "bihoster-updater-1"

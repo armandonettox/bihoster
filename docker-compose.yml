@@ -1,6 +1,6 @@
 services:
   backend:
-    image: ghcr.io/armandonettox/bihoster-backend:${APP_VERSION:-latest}
+    image: ghcr.io/bihoster/bihoster-backend:${APP_VERSION:-latest}
     # Nao exposta ao host: o frontend fala com o backend pela rede interna do compose,
     # via proxy reverso no Nginx do proprio frontend (VITE_API_URL=/api, ver frontend/nginx.conf).
     # So o frontend (porta 5173) fica publicado.
@@ -54,7 +54,7 @@ services:
       retries: 5
 
   frontend:
-    image: ghcr.io/armandonettox/bihoster-frontend:${APP_VERSION:-latest}
+    image: ghcr.io/bihoster/bihoster-frontend:${APP_VERSION:-latest}
     ports:
       - "5173:80"
     depends_on:

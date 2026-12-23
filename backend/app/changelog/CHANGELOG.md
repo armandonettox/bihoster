@@ -12,6 +12,14 @@ Aceita .png, .jpg e .gif (o GIF anima sozinho). Mantenha cada arquivo abaixo de 
 Toda tag nova precisa de uma seção aqui antes de ser criada.
 -->
 
+## 1.64.0 - 2026-12-23 - O BIHoster mudou para a organização bihoster
+
+- **Endereço novo:** o código está em [github.com/bihoster/bihoster](https://github.com/bihoster/bihoster) e as imagens em `ghcr.io/bihoster/bihoster-backend` e `ghcr.io/bihoster/bihoster-frontend`.
+- **Quem já tem o sistema instalado precisa atualizar à mão uma única vez.** As versões até a 1.63.3 não enxergam esta atualização, e o botão "Atualizar agora" delas aponta para as imagens antigas.
+- **Como atualizar**, na pasta da instalação: faça uma cópia do banco e do `.env`; rode `git remote set-url origin https://github.com/bihoster/bihoster.git` e `git pull`; se o `.env` tiver `APP_VERSION`, mude para `1.64.0`; rode `docker compose pull` e `docker compose up -d`.
+- **Sem `git`:** baixe o `docker-compose.yml` novo, ou troque `ghcr.io/armandonettox/` por `ghcr.io/bihoster/` nas duas linhas `image:` do seu, e siga os demais passos.
+- Os dados continuam nos mesmos volumes. Depois desta vez, o botão volta a funcionar normalmente.
+
 ## 1.63.3 - 2026-12-21 - O portão fixa o IP do serviço contra DNS rebinding
 
 - **O que mudou:** o backend conferia o endereço interno de cada serviço a cada minuto, mas era o roteador (Caddy) que resolvia o nome de novo na hora de conectar. Um nome sob controle de outra pessoa podia apontar para um lugar permitido na conferência e para um proibido na conexão (por exemplo, o serviço de metadados da nuvem). Agora o backend resolve o nome, confere todos os IPs e entrega ao roteador o **IP já conferido** no lugar do nome: o roteador não resolve mais nada.

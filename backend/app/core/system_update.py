@@ -17,7 +17,7 @@ from sqlalchemy.engine import make_url
 from app.core import changelog
 from app.core.config import settings
 
-GITHUB_REPO = "armandonettox/bihoster"
+GITHUB_REPO = "bihoster/bihoster"
 GITHUB_API_BASE = f"https://api.github.com/repos/{GITHUB_REPO}"
 # Sem autenticacao -- endpoint publico de um repo publico, rate limit de 60 req/h por IP.
 _HTTP_TIMEOUT = 10.0

@@ -45,7 +45,7 @@ def test_imagem_do_historico_vira_endereco_do_repositorio_na_tag(release_notes):
     body = release_notes.with_absolute_images("![tela](img/tela.png)", "v1.2.0")
 
     assert body == (
-        "![tela](https://raw.githubusercontent.com/armandonettox/bihoster/v1.2.0/backend/app/changelog/img/tela.png)"
+        "![tela](https://raw.githubusercontent.com/bihoster/bihoster/v1.2.0/backend/app/changelog/img/tela.png)"
     )
 
 

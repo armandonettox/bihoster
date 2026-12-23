@@ -11,10 +11,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/armandonettox/bihoster/actions/workflows/ci.yml"><img src="https://github.com/armandonettox/bihoster/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/armandonettox/bihoster/releases"><img src="https://img.shields.io/github/v/release/armandonettox/bihoster" alt="Última versão"></a>
+  <a href="https://github.com/bihoster/bihoster/actions/workflows/ci.yml"><img src="https://github.com/bihoster/bihoster/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/bihoster/bihoster/releases"><img src="https://img.shields.io/github/v/release/bihoster/bihoster" alt="Última versão"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licença-AGPL%20v3-blue" alt="Licença AGPL v3"></a>
-  <a href="https://github.com/armandonettox/bihoster/pkgs/container/bihoster-backend"><img src="https://img.shields.io/badge/imagem-ghcr.io-2496ED?logo=docker&logoColor=white" alt="Imagem Docker"></a>
+  <a href="https://github.com/bihoster/bihoster/pkgs/container/bihoster-backend"><img src="https://img.shields.io/badge/imagem-ghcr.io-2496ED?logo=docker&logoColor=white" alt="Imagem Docker"></a>
 </p>
 
 <p align="center">
@@ -71,7 +71,7 @@ frontend, tudo em Docker.
 ## Início rápido
 
 ```bash
-git clone https://github.com/armandonettox/bihoster.git
+git clone https://github.com/bihoster/bihoster.git
 cd bihoster
 docker compose up -d
 ```
@@ -85,7 +85,7 @@ atualizações) estão logo abaixo.
 Requisitos: [Docker](https://docs.docker.com/get-docker/) e [Docker Compose](https://docs.docker.com/compose/install/).
 
 ```bash
-git clone https://github.com/armandonettox/bihoster.git
+git clone https://github.com/bihoster/bihoster.git
 cd bihoster
 docker compose up -d
 ```

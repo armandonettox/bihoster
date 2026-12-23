@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 CHANGELOG = Path(__file__).resolve().parents[2] / "backend" / "app" / "changelog" / "CHANGELOG.md"
-REPO = "armandonettox/bihoster"
+REPO = "bihoster/bihoster"
 IMAGES_PATH = "backend/app/changelog/img"
 _HEADING = re.compile(r"^## (\d+\.\d+\.\d+) - (\d{4}-\d{2}-\d{2}) - (.+?)\s*$")
 _COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)

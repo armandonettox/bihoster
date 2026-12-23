@@ -24,10 +24,10 @@ describe("ChangelogMarkdown", () => {
   });
 
   it("link http abre em outra aba sem passar a janela de origem", () => {
-    render(<ChangelogMarkdown text={"- veja [o projeto](https://github.com/armandonettox/bihoster)"} />);
+    render(<ChangelogMarkdown text={"- veja [o projeto](https://github.com/bihoster/bihoster)"} />);
 
     const link = screen.getByRole("link", { name: "o projeto" });
-    expect(link.getAttribute("href")).toBe("https://github.com/armandonettox/bihoster");
+    expect(link.getAttribute("href")).toBe("https://github.com/bihoster/bihoster");
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toContain("noopener");
   });
